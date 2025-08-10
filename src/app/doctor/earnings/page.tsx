@@ -67,7 +67,7 @@ export default function DoctorEarningsPage() {
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">Completed Appointments</CardTitle>
                     <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
-                </Header>
+                </CardHeader>
                 <CardContent>
                     <div className="text-2xl font-bold text-accent">{myPayments.completedAppointments}</div>
                     <p className="text-xs text-muted-foreground">Earning {formatCurrency(myPayments.feePerAppointment * myPayments.doctorSharePercentage)} per appointment</p>
