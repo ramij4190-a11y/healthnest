@@ -24,6 +24,7 @@ import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Patient } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/hooks/use-toast';
 
 // Assuming logged in doctor is Dr. Benjamin Lee (doc2)
 const LOGGED_IN_DOCTOR_ID = 'doc2';
@@ -31,6 +32,7 @@ const LOGGED_IN_DOCTOR_ID = 'doc2';
 export default function DoctorPatientsPage() {
   const [myPatients, setMyPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
 
   useEffect(() => {
     const fetchMyPatients = async () => {
@@ -42,12 +44,17 @@ export default function DoctorPatientsPage() {
         );
       } catch(error) {
         console.error("Error fetching patients:", error);
+        toast({
+          title: "Error",
+          description: "Could not fetch your patients.",
+          variant: "destructive",
+        })
       } finally {
         setLoading(false);
       }
     };
     fetchMyPatients();
-  }, []);
+  }, [toast]);
 
   if (loading) {
     return (
@@ -94,7 +101,7 @@ export default function DoctorPatientsPage() {
                   <TableCell className="font-medium">
                     <div className="flex items-center gap-3">
                       <Avatar>
-                        <AvatarImage src={patient.avatar} alt={patient.name} />
+                        <AvatarImage src={patient.profile_image_url} alt={patient.name} />
                         <AvatarFallback>
                           {patient.name.charAt(0)}
                         </AvatarFallback>

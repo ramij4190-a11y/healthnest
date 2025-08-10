@@ -27,7 +27,16 @@ export type Patient = {
   assignedDoctorId: string;
   lastVisit: string;
   medicalHistory: string;
-  avatar: string;
+  profile_image_url: string;
+  address: string;
+  city: string;
+  dob: string;
+  email: string;
+  phone: string;
+  height_feet: number;
+  height_inch: number;
+  weight: number;
+  uid?: string;
 };
 
 export type AppointmentStatus = 'Pending' | 'Completed' | 'Cancelled';

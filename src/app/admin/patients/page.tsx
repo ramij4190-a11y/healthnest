@@ -25,39 +25,79 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlusCircle, MoreHorizontal } from 'lucide-react';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, getDocs, deleteDoc, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Patient, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
+import { PatientFormDialog } from './_components/patient-form-dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { useToast } from '@/hooks/use-toast';
 
 export default function PatientsPage() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const { toast } = useToast();
+
+  const fetchPatients = async () => {
+    setLoading(true);
+    try {
+      const [patientsSnapshot, doctorsSnapshot] = await Promise.all([
+        getDocs(collection(db, 'patient')),
+        getDocs(collection(db, 'doctor')),
+      ]);
+
+      setPatients(
+        patientsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Patient))
+      );
+      setDoctors(
+        doctorsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Doctor))
+      );
+    } catch (error) {
+      console.error("Error fetching data:", error);
+      toast({ title: 'Error', description: 'Could not fetch patients.', variant: 'destructive' });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [patientsSnapshot, doctorsSnapshot] = await Promise.all([
-          getDocs(collection(db, 'patient')),
-          getDocs(collection(db, 'doctor')),
-        ]);
-
-        setPatients(
-          patientsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Patient))
-        );
-        setDoctors(
-          doctorsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Doctor))
-        );
-      } catch (error) {
-        console.error("Error fetching data:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
+    fetchPatients();
   }, []);
-  
+
+  const handleAddClick = () => {
+    setSelectedPatient(null);
+    setIsFormOpen(true);
+  };
+
+  const handleEditClick = (patient: Patient) => {
+    setSelectedPatient(patient);
+    setIsFormOpen(true);
+  };
+
+  const handleDelete = async (patientId: string) => {
+    try {
+      await deleteDoc(doc(db, 'patient', patientId));
+      toast({ title: 'Success', description: 'Patient removed successfully.' });
+      fetchPatients(); // Refresh the list
+    } catch (error) {
+      console.error("Error deleting patient:", error);
+      toast({ title: 'Error', description: 'Failed to remove patient.', variant: 'destructive' });
+    }
+  }
+
   if (loading) {
     return (
         <Card>
@@ -77,6 +117,7 @@ export default function PatientsPage() {
   }
 
   return (
+    <>
     <Card>
       <CardHeader>
         <div className="flex justify-between items-center">
@@ -86,7 +127,7 @@ export default function PatientsPage() {
               View, add, or edit patient records.
             </CardDescription>
           </div>
-          <Button>
+          <Button onClick={handleAddClick}>
             <PlusCircle className="mr-2 h-4 w-4" /> Add Patient
           </Button>
         </div>
@@ -96,10 +137,9 @@ export default function PatientsPage() {
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
-              <TableHead>Gender</TableHead>
-              <TableHead>Age</TableHead>
+              <TableHead>Email</TableHead>
+              <TableHead>Phone</TableHead>
               <TableHead>Assigned Doctor</TableHead>
-              <TableHead>Last Visit</TableHead>
               <TableHead>
                 <span className="sr-only">Actions</span>
               </TableHead>
@@ -115,7 +155,7 @@ export default function PatientsPage() {
                   <TableCell className="font-medium">
                     <div className="flex items-center gap-3">
                       <Avatar>
-                        <AvatarImage src={patient.avatar} alt={patient.name} />
+                        <AvatarImage src={patient.profile_image_url} alt={patient.name} />
                         <AvatarFallback>
                           {patient.name.charAt(0)}
                         </AvatarFallback>
@@ -123,26 +163,41 @@ export default function PatientsPage() {
                       <span>{patient.name}</span>
                     </div>
                   </TableCell>
-                  <TableCell>{patient.gender}</TableCell>
-                  <TableCell>{patient.age}</TableCell>
+                  <TableCell>{patient.email}</TableCell>
+                  <TableCell>{patient.phone}</TableCell>
                   <TableCell>{doctor?.name || 'N/A'}</TableCell>
-                  <TableCell>{patient.lastVisit}</TableCell>
                   <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button aria-haspopup="true" size="icon" variant="ghost">
-                          <MoreHorizontal className="h-4 w-4" />
-                          <span className="sr-only">Toggle menu</span>
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem>View Details</DropdownMenuItem>
-                        <DropdownMenuItem>Edit</DropdownMenuItem>
-                        <DropdownMenuItem className="text-destructive">
-                          Delete
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    <AlertDialog>
+                        <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button aria-haspopup="true" size="icon" variant="ghost">
+                            <MoreHorizontal className="h-4 w-4" />
+                            <span className="sr-only">Toggle menu</span>
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => handleEditClick(patient)}>Edit</DropdownMenuItem>
+                            <AlertDialogTrigger asChild>
+                                <DropdownMenuItem className="text-destructive">
+                                    Delete
+                                </DropdownMenuItem>
+                            </AlertDialogTrigger>
+                        </DropdownMenuContent>
+                        </DropdownMenu>
+                         <AlertDialogContent>
+                            <AlertDialogHeader>
+                            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                This action cannot be undone. This will permanently delete the patient
+                                and all associated data.
+                            </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => handleDelete(patient.id)}>Continue</AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
                   </TableCell>
                 </TableRow>
               );
@@ -151,5 +206,13 @@ export default function PatientsPage() {
         </Table>
       </CardContent>
     </Card>
+      <PatientFormDialog
+        isOpen={isFormOpen}
+        onOpenChange={setIsFormOpen}
+        patient={selectedPatient}
+        onFormSubmit={fetchPatients}
+        doctors={doctors}
+      />
+    </>
   );
 }

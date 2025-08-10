@@ -100,7 +100,7 @@ export default function PatientDetailPage({ params }: { params: { id: string } }
         <Card>
           <CardHeader className="flex-row gap-4 items-center">
              <Avatar className="h-20 w-20 border">
-                <AvatarImage src={patient.avatar} alt={patient.name} />
+                <AvatarImage src={patient.profile_image_url} alt={patient.name} />
                 <AvatarFallback>{patient.name.charAt(0)}</AvatarFallback>
             </Avatar>
             <div>
