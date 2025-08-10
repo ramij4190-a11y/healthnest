@@ -223,3 +223,5 @@ export const seedDatabase = async (db: Firestore) => {
     console.log('No data to seed.');
   }
 };
+
+    
