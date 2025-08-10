@@ -412,5 +412,3 @@ export function DoctorFormDialog({
     </Dialog>
   );
 }
-
-    
