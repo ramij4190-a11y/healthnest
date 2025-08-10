@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import {
   Table,
   TableBody,
@@ -30,9 +33,68 @@ import {
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { PlusCircle, MoreHorizontal, Search, Filter } from 'lucide-react';
-import { appointments, patients, doctors } from '@/lib/mock-data';
+import { collection, getDocs } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { Appointment, Patient, Doctor } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export default function AppointmentsPage() {
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const [
+          appointmentsSnapshot,
+          patientsSnapshot,
+          doctorsSnapshot,
+        ] = await Promise.all([
+          getDocs(collection(db, 'appointment')),
+          getDocs(collection(db, 'patient')),
+          getDocs(collection(db, 'doctor')),
+        ]);
+
+        setAppointments(
+          appointmentsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Appointment))
+        );
+        setPatients(
+          patientsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Patient))
+        );
+        setDoctors(
+          doctorsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Doctor))
+        );
+      } catch (error) {
+        console.error('Error fetching data:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
+
+  if (loading) {
+    return (
+        <Card>
+            <CardHeader>
+                <Skeleton className="h-8 w-1/4" />
+                <Skeleton className="h-4 w-1/2" />
+            </CardHeader>
+            <CardContent>
+                <div className="space-y-4">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-20 w-full" />
+                    <Skeleton className="h-20 w-full" />
+                    <Skeleton className="h-20 w-full" />
+                </div>
+            </CardContent>
+        </Card>
+    );
+  }
+
   return (
     <Card>
       <CardHeader>

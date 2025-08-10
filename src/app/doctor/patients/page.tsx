@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Table,
@@ -17,13 +20,52 @@ import {
 } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ArrowRight } from 'lucide-react';
-import { patients } from '@/lib/mock-data';
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { Patient } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
 
 // Assuming logged in doctor is Dr. Benjamin Lee (doc2)
 const LOGGED_IN_DOCTOR_ID = 'doc2';
 
 export default function DoctorPatientsPage() {
-  const myPatients = patients.filter(p => p.assignedDoctorId === LOGGED_IN_DOCTOR_ID);
+  const [myPatients, setMyPatients] = useState<Patient[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchMyPatients = async () => {
+      try {
+        const q = query(collection(db, 'patient'), where('assignedDoctorId', '==', LOGGED_IN_DOCTOR_ID));
+        const querySnapshot = await getDocs(q);
+        setMyPatients(
+          querySnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Patient))
+        );
+      } catch(error) {
+        console.error("Error fetching patients:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchMyPatients();
+  }, []);
+
+  if (loading) {
+    return (
+        <Card>
+            <CardHeader>
+                <Skeleton className="h-8 w-1/4" />
+                <Skeleton className="h-4 w-1/2" />
+            </CardHeader>
+            <CardContent>
+                <div className="space-y-4">
+                    <Skeleton className="h-12 w-full" />
+                    <Skeleton className="h-20 w-full" />
+                    <Skeleton className="h-20 w-full" />
+                </div>
+            </CardContent>
+        </Card>
+    );
+  }
 
   return (
     <Card>

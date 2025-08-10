@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Card,
@@ -14,22 +17,74 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Users, Calendar, ArrowRight } from 'lucide-react';
-import { appointments, patients } from '@/lib/mock-data';
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { Appointment, Patient } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
+
 
 // Assuming logged in doctor is Dr. Benjamin Lee (doc2)
 const LOGGED_IN_DOCTOR_ID = 'doc2';
 
 export default function DoctorDashboard() {
-  const assignedPatientsCount = patients.filter(
-    (p) => p.assignedDoctorId === LOGGED_IN_DOCTOR_ID
-  ).length;
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [loading, setLoading] = useState(true);
 
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const patientQuery = query(collection(db, 'patient'), where('assignedDoctorId', '==', LOGGED_IN_DOCTOR_ID));
+        const appointmentQuery = query(collection(db, 'appointment'), where('doctorId', '==', LOGGED_IN_DOCTOR_ID));
+        
+        const [patientSnapshot, appointmentSnapshot] = await Promise.all([
+            getDocs(patientQuery),
+            getDocs(appointmentQuery)
+        ]);
+
+        setPatients(patientSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient)));
+        setAppointments(appointmentSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment)));
+
+      } catch (error) {
+        console.error("Error fetching doctor's data:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
+
+  const assignedPatientsCount = patients.length;
   const upcomingAppointments = appointments.filter(
-    (a) => a.doctorId === LOGGED_IN_DOCTOR_ID && a.status === 'Pending'
+    (a) => a.status === 'Pending'
   );
+  
+  if (loading) {
+    return (
+        <div className="flex flex-col gap-6">
+            <div className="space-y-1">
+                <Skeleton className="h-8 w-1/3" />
+                <Skeleton className="h-4 w-1/2" />
+            </div>
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <Card><CardHeader><Skeleton className="h-5 w-3/4" /></CardHeader><CardContent><Skeleton className="h-8 w-1/2" /></CardContent></Card>
+                <Card><CardHeader><Skeleton className="h-5 w-3/4" /></CardHeader><CardContent><Skeleton className="h-8 w-1/2" /></CardContent></Card>
+            </div>
+            <Card>
+                <CardHeader>
+                    <Skeleton className="h-8 w-1/4" />
+                    <Skeleton className="h-4 w-1/2" />
+                </CardHeader>
+                <CardContent>
+                    <Skeleton className="h-40 w-full" />
+                </CardContent>
+            </Card>
+        </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-6">

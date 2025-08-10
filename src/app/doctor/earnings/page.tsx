@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import {
   Card,
   CardContent,
@@ -14,14 +17,53 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { DollarSign, CheckCircle2 } from 'lucide-react';
-import { appointments, payments } from '@/lib/mock-data';
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { Appointment, Payment } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
 
 // Assuming logged in doctor is Dr. Benjamin Lee (doc2)
 const LOGGED_IN_DOCTOR_ID = 'doc2';
 
 export default function DoctorEarningsPage() {
-  const myPayments = payments.find(p => p.doctorId === LOGGED_IN_DOCTOR_ID);
-  const myCompletedAppointments = appointments.filter(a => a.doctorId === LOGGED_IN_DOCTOR_ID && a.status === 'Completed');
+  const [myPayments, setMyPayments] = useState<Payment | null>(null);
+  const [myCompletedAppointments, setMyCompletedAppointments] = useState<Appointment[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const paymentsQuery = query(collection(db, 'payment'), where('doctorId', '==', LOGGED_IN_DOCTOR_ID));
+        const appointmentsQuery = query(
+            collection(db, 'appointment'), 
+            where('doctorId', '==', LOGGED_IN_DOCTOR_ID),
+            where('status', '==', 'Completed')
+        );
+
+        const [paymentsSnapshot, appointmentsSnapshot] = await Promise.all([
+          getDocs(paymentsQuery),
+          getDocs(appointmentsQuery)
+        ]);
+
+        if (!paymentsSnapshot.empty) {
+          const paymentData = paymentsSnapshot.docs[0].data() as Payment;
+          setMyPayments({ id: paymentsSnapshot.docs[0].id, ...paymentData });
+        }
+
+        setMyCompletedAppointments(
+          appointmentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment))
+        );
+
+      } catch (error) {
+        console.error("Error fetching earnings data:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
+
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-IN', {
@@ -29,6 +71,32 @@ export default function DoctorEarningsPage() {
       currency: 'INR',
     }).format(amount);
   };
+  
+  if (loading) {
+    return (
+        <div className="flex flex-col gap-6">
+            <Card>
+                <CardHeader>
+                    <Skeleton className="h-8 w-1/4" />
+                    <Skeleton className="h-4 w-1/2" />
+                </CardHeader>
+                <CardContent className="grid gap-4 md:grid-cols-2">
+                    <Skeleton className="h-24 w-full" />
+                    <Skeleton className="h-24 w-full" />
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader>
+                    <Skeleton className="h-8 w-1/3" />
+                </CardHeader>
+                <CardContent>
+                    <Skeleton className="h-40 w-full" />
+                </CardContent>
+            </Card>
+        </div>
+    );
+  }
+
 
   if (!myPayments) {
     return (

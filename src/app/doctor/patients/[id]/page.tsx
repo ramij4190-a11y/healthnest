@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import {
   Card,
   CardContent,
@@ -21,20 +24,75 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { UploadCloud, Save } from 'lucide-react';
-import { patients, appointments } from '@/lib/mock-data';
-import type { Patient } from '@/lib/types';
+import { doc, getDoc, collection, getDocs, query, where } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { Patient, Appointment } from '@/lib/types';
 import { notFound } from 'next/navigation';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export default function PatientDetailPage({ params }: { params: { id: string } }) {
-  const patient = patients.find((p) => p.id === params.id) as Patient | undefined;
+  const [patient, setPatient] = useState<Patient | null>(null);
+  const [patientAppointments, setPatientAppointments] = useState<Appointment[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  if (!patient) {
-    notFound();
+  useEffect(() => {
+    const fetchPatientData = async () => {
+      if (!params.id) return;
+      try {
+        const patientDocRef = doc(db, 'patient', params.id);
+        const patientDoc = await getDoc(patientDocRef);
+
+        if (patientDoc.exists()) {
+          setPatient({ id: patientDoc.id, ...patientDoc.data() } as Patient);
+          
+          const appointmentsQuery = query(collection(db, 'appointment'), where('patientId', '==', params.id));
+          const appointmentsSnapshot = await getDocs(appointmentsQuery);
+          setPatientAppointments(appointmentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment)));
+
+        } else {
+          notFound();
+        }
+      } catch (error) {
+        console.error("Error fetching patient data:", error);
+        notFound();
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchPatientData();
+  }, [params.id]);
+
+  if (loading) {
+    return (
+        <div className="grid gap-6 lg:grid-cols-3">
+            <div className="lg:col-span-1 flex flex-col gap-6">
+                <Card>
+                    <CardHeader><Skeleton className="h-12 w-12 rounded-full" /><div className="space-y-2"><Skeleton className="h-6 w-32" /><Skeleton className="h-4 w-24" /></div></CardHeader>
+                    <CardContent><Skeleton className="h-20 w-full" /></CardContent>
+                </Card>
+                <Card>
+                    <CardHeader><Skeleton className="h-8 w-1/2" /></CardHeader>
+                    <CardContent><Skeleton className="h-32 w-full" /></CardContent>
+                </Card>
+            </div>
+            <div className="lg:col-span-2">
+                <Card>
+                    <CardHeader><Skeleton className="h-8 w-1/3" /><Skeleton className="h-4 w-2/3" /></CardHeader>
+                    <CardContent className="space-y-6">
+                        <Skeleton className="h-24 w-full" />
+                        <Skeleton className="h-24 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                    </CardContent>
+                </Card>
+            </div>
+        </div>
+    )
   }
 
-  const patientAppointments = appointments.filter(
-    (a) => a.patientId === patient.id
-  );
+  if (!patient) {
+    return notFound();
+  }
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
