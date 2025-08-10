@@ -28,7 +28,7 @@ import { UploadCloud, Save, FileText } from 'lucide-react';
 import { doc, getDoc, collection, getDocs, query, where, addDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Patient, Appointment, PatientReport } from '@/lib/types';
-import { notFound } from 'next/navigation';
+import { notFound, useParams } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
@@ -36,7 +36,9 @@ import { format } from 'date-fns';
 
 const LOGGED_IN_DOCTOR_ID = 'doc2';
 
-export default function PatientDetailPage({ params }: { params: { id: string } }) {
+export default function PatientDetailPage() {
+  const params = useParams();
+  const patientId = params.id as string;
   const [patient, setPatient] = useState<Patient | null>(null);
   const [patientAppointments, setPatientAppointments] = useState<Appointment[]>([]);
   const [patientReports, setPatientReports] = useState<PatientReport[]>([]);
@@ -47,21 +49,21 @@ export default function PatientDetailPage({ params }: { params: { id: string } }
   const { toast } = useToast();
 
   const fetchPatientData = async () => {
-    if (!params.id) return;
+    if (!patientId) return;
     setLoading(true);
     try {
-      const patientDocRef = doc(db, 'patient', params.id);
+      const patientDocRef = doc(db, 'patient', patientId);
       const patientDoc = await getDoc(patientDocRef);
 
       if (patientDoc.exists()) {
         const patientData = { id: patientDoc.id, ...patientDoc.data() } as Patient;
         setPatient(patientData);
         
-        const appointmentsQuery = query(collection(db, 'appointment'), where('patientId', '==', params.id));
+        const appointmentsQuery = query(collection(db, 'appointment'), where('patientId', '==', patientId));
         const appointmentsSnapshot = await getDocs(appointmentsQuery);
         setPatientAppointments(appointmentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment)));
 
-        const reportsQuery = query(collection(db, 'patientreport'), where('patientId', '==', params.id));
+        const reportsQuery = query(collection(db, 'patientreport'), where('patientId', '==', patientId));
         const reportsSnapshot = await getDocs(reportsQuery);
         setPatientReports(reportsSnapshot.docs.map(doc => ({id: doc.id, ...doc.data()} as PatientReport)));
 
@@ -84,7 +86,7 @@ export default function PatientDetailPage({ params }: { params: { id: string } }
 
   useEffect(() => {
     fetchPatientData();
-  }, [params.id]);
+  }, [patientId]);
 
   const handleSubmitReport = async () => {
     if (!newReportTitle || !newReportDetails) {
@@ -99,7 +101,7 @@ export default function PatientDetailPage({ params }: { params: { id: string } }
     setIsSubmitting(true);
     try {
         await addDoc(collection(db, 'patientreport'), {
-            patientId: params.id,
+            patientId: patientId,
             doctorId: LOGGED_IN_DOCTOR_ID,
             submittedDate: format(new Date(), 'yyyy-MM-dd'),
             title: newReportTitle,
