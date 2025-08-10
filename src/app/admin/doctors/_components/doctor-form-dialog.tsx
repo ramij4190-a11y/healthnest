@@ -66,6 +66,25 @@ const availabilityItems = [
     { id: 'telemedicine', label: 'Telemedicine' },
 ]
 
+const initialDoctorValues = {
+    name: '',
+    email: '',
+    phone: '',
+    dob: '',
+    username: '',
+    specialization: '',
+    year_of_registration: '',
+    city: '',
+    clinic_name: '',
+    clinic_address: '',
+    open_time: '',
+    close_time: '',
+    fees: 0,
+    rating: 5,
+    profile_image_url: '',
+    availabilities: ['in-person'],
+};
+
 export function DoctorFormDialog({
   isOpen,
   onOpenChange,
@@ -75,52 +94,20 @@ export function DoctorFormDialog({
   const { toast } = useToast();
   const form = useForm<DoctorFormValues>({
     resolver: zodResolver(doctorFormSchema),
-    defaultValues: {
-        name: '',
-        email: '',
-        phone: '',
-        dob: '',
-        username: '',
-        specialization: '',
-        year_of_registration: '',
-        city: '',
-        clinic_name: '',
-        clinic_address: '',
-        open_time: '',
-        close_time: '',
-        fees: 0,
-        rating: 5,
-        profile_image_url: '',
-        availabilities: ['in-person'],
-    },
+    defaultValues: initialDoctorValues,
   });
 
   useEffect(() => {
-    if (doctor) {
-      form.reset({
-        ...doctor,
-        fees: doctor.fees || 0,
-        rating: doctor.rating || 5,
-      });
-    } else {
-      form.reset({
-        name: '',
-        email: '',
-        phone: '',
-        dob: '',
-        username: '',
-        specialization: '',
-        year_of_registration: '',
-        city: '',
-        clinic_name: '',
-        clinic_address: '',
-        open_time: '',
-        close_time: '',
-        fees: 0,
-        rating: 5,
-        profile_image_url: '',
-        availabilities: ['in-person'],
-      });
+    if (isOpen) {
+        if (doctor) {
+            form.reset({
+                ...doctor,
+                fees: doctor.fees || 0,
+                rating: doctor.rating || 5,
+            });
+        } else {
+            form.reset(initialDoctorValues);
+        }
     }
   }, [doctor, form, isOpen]);
 
@@ -373,9 +360,9 @@ export function DoctorFormDialog({
                                     checked={field.value?.includes(item.id)}
                                     onCheckedChange={(checked) => {
                                     return checked
-                                        ? field.onChange([...field.value, item.id])
+                                        ? field.onChange([...(field.value || []), item.id])
                                         : field.onChange(
-                                            field.value?.filter(
+                                            (field.value || []).filter(
                                             (value) => value !== item.id
                                             )
                                         )
@@ -425,3 +412,5 @@ export function DoctorFormDialog({
     </Dialog>
   );
 }
+
+    
