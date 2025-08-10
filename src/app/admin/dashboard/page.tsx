@@ -17,12 +17,14 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Users,
   Stethoscope,
   Calendar,
   CheckCircle,
   BarChart2,
+  Database,
 } from 'lucide-react';
 import {
   ChartContainer,
@@ -32,48 +34,79 @@ import {
   ChartLegendContent,
 } from '@/components/ui/chart';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, getDocs, doc, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, Patient, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
+import { seedDatabase } from '@/lib/seed';
+import { useToast } from "@/hooks/use-toast"
 
 export default function AdminDashboard() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isSeeding, setIsSeeding] = useState(false);
+  const { toast } = useToast();
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const [
+        appointmentsSnapshot,
+        patientsSnapshot,
+        doctorsSnapshot,
+      ] = await Promise.all([
+        getDocs(collection(db, 'appointment')),
+        getDocs(collection(db, 'patient')),
+        getDocs(collection(db, 'doctor')),
+      ]);
+
+      setAppointments(
+        appointmentsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Appointment))
+      );
+      setPatients(
+        patientsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Patient))
+      );
+      setDoctors(
+        doctorsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Doctor))
+      );
+    } catch (error) {
+      console.error('Error fetching data:', error);
+       toast({
+        title: "Error",
+        description: "Failed to fetch data from the database.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [
-          appointmentsSnapshot,
-          patientsSnapshot,
-          doctorsSnapshot,
-        ] = await Promise.all([
-          getDocs(collection(db, 'appointment')),
-          getDocs(collection(db, 'patient')),
-          getDocs(collection(db, 'doctor')),
-        ]);
-
-        setAppointments(
-          appointmentsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Appointment))
-        );
-        setPatients(
-          patientsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Patient))
-        );
-        setDoctors(
-          doctorsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Doctor))
-        );
-      } catch (error) {
-        console.error('Error fetching data:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchData();
   }, []);
+
+  const handleSeedDatabase = async () => {
+    setIsSeeding(true);
+    try {
+      await seedDatabase(db);
+      toast({
+        title: "Success",
+        description: "Database has been seeded with dummy data.",
+      });
+      fetchData(); // Refetch data after seeding
+    } catch (error) {
+      console.error('Error seeding database:', error);
+      toast({
+        title: "Error",
+        description: "Failed to seed the database.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSeeding(false);
+    }
+  };
 
   const totalPatients = patients.length;
   const totalDoctors = doctors.length;
@@ -102,6 +135,10 @@ export default function AdminDashboard() {
   if (loading) {
     return (
         <div className="flex flex-col gap-6">
+            <div className="flex justify-between items-center">
+              <Skeleton className="h-9 w-40" />
+              <Skeleton className="h-10 w-44" />
+            </div>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                 <Card><CardHeader><Skeleton className="h-5 w-3/4" /></CardHeader><CardContent><Skeleton className="h-8 w-1/2" /></CardContent></Card>
                 <Card><CardHeader><Skeleton className="h-5 w-3/4" /></CardHeader><CardContent><Skeleton className="h-8 w-1/2" /></CardContent></Card>
@@ -118,6 +155,14 @@ export default function AdminDashboard() {
 
   return (
     <div className="flex flex-col gap-6">
+       <div className="flex justify-between items-center">
+        <h1 className="text-2xl font-bold tracking-tight">Admin Dashboard</h1>
+        <Button onClick={handleSeedDatabase} disabled={isSeeding}>
+          <Database className="mr-2 h-4 w-4" />
+          {isSeeding ? 'Seeding...' : 'Seed Database'}
+        </Button>
+      </div>
+
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -126,7 +171,7 @@ export default function AdminDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{totalPatients}</div>
-            <p className="text-xs text-muted-foreground">+2 from last month</p>
+            <p className="text-xs text-muted-foreground">{totalPatients > 0 ? '+2 from last month' : 'No data'}</p>
           </CardContent>
         </Card>
         <Card>
@@ -137,7 +182,7 @@ export default function AdminDashboard() {
           <CardContent>
             <div className="text-2xl font-bold">{totalDoctors}</div>
             <p className="text-xs text-muted-foreground">
-              +1 from last quarter
+              {totalDoctors > 0 ? '+1 from last quarter' : 'No data'}
             </p>
           </CardContent>
         </Card>
@@ -150,7 +195,7 @@ export default function AdminDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{upcomingAppointments}</div>
-            <p className="text-xs text-muted-foreground">+5 this week</p>
+            <p className="text-xs text-muted-foreground">{upcomingAppointments > 0 ? '+5 this week' : 'No upcoming'}</p>
           </CardContent>
         </Card>
         <Card>
@@ -162,7 +207,7 @@ export default function AdminDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{completedAppointments}</div>
-            <p className="text-xs text-muted-foreground">This month</p>
+            <p className="text-xs text-muted-foreground">{completedAppointments > 0 ? 'This month' : 'No data'}</p>
           </CardContent>
         </Card>
       </div>
@@ -222,7 +267,7 @@ export default function AdminDashboard() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {recentAppointments.map((appointment) => {
+                {recentAppointments.length > 0 ? recentAppointments.map((appointment) => {
                   const patient = patients.find(
                     (p) => p.id === appointment.patientId
                   );
@@ -254,7 +299,11 @@ export default function AdminDashboard() {
                       </TableCell>
                     </TableRow>
                   );
-                })}
+                }) : (
+                  <TableRow>
+                    <TableCell colSpan={3} className="text-center">No recent appointments.</TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
           </CardContent>
