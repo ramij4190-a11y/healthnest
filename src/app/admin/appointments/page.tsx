@@ -23,58 +23,93 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { PlusCircle, MoreHorizontal, Search, Filter } from 'lucide-react';
-import { collection, getDocs } from 'firebase/firestore';
+import { PlusCircle, MoreHorizontal } from 'lucide-react';
+import { collection, getDocs, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, Patient, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
+import { AppointmentFormDialog } from './_components/appointment-form-dialog';
+import { useToast } from '@/hooks/use-toast';
 
 export default function AppointmentsPage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
+  const { toast } = useToast();
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const [
+        appointmentsSnapshot,
+        patientsSnapshot,
+        doctorsSnapshot,
+      ] = await Promise.all([
+        getDocs(collection(db, 'appointment')),
+        getDocs(collection(db, 'patient')),
+        getDocs(collection(db, 'doctor')),
+      ]);
+
+      setAppointments(
+        appointmentsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Appointment))
+      );
+      setPatients(
+        patientsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Patient))
+      );
+      setDoctors(
+        doctorsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Doctor))
+      );
+    } catch (error) {
+      console.error('Error fetching data:', error);
+       toast({
+        title: "Error",
+        description: "Failed to fetch data from the database.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [
-          appointmentsSnapshot,
-          patientsSnapshot,
-          doctorsSnapshot,
-        ] = await Promise.all([
-          getDocs(collection(db, 'appointment')),
-          getDocs(collection(db, 'patient')),
-          getDocs(collection(db, 'doctor')),
-        ]);
-
-        setAppointments(
-          appointmentsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Appointment))
-        );
-        setPatients(
-          patientsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Patient))
-        );
-        setDoctors(
-          doctorsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Doctor))
-        );
-      } catch (error) {
-        console.error('Error fetching data:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchData();
   }, []);
+
+  const handleAddClick = () => {
+    setSelectedAppointment(null);
+    setIsFormOpen(true);
+  };
+
+  const handleEditClick = (appointment: Appointment) => {
+    setSelectedAppointment(appointment);
+    setIsFormOpen(true);
+  };
+
+  const handleDelete = async (appointmentId: string) => {
+    try {
+      await deleteDoc(doc(db, "appointment", appointmentId));
+      toast({ title: "Success", description: "Appointment deleted successfully." });
+      fetchData();
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to delete appointment.", variant: "destructive" });
+    }
+  };
+
+  const handleStatusChange = async (appointmentId: string, status: 'Completed' | 'Cancelled') => {
+     try {
+      const docRef = doc(db, 'appointment', appointmentId);
+      await updateDoc(docRef, { status });
+      toast({ title: 'Success', description: `Appointment marked as ${status}.` });
+      fetchData();
+    } catch (error) {
+      toast({ title: 'Error', description: 'Failed to update appointment status.', variant: 'destructive' });
+    }
+  };
+
 
   if (loading) {
     return (
@@ -96,6 +131,7 @@ export default function AppointmentsPage() {
   }
 
   return (
+    <>
     <Card>
       <CardHeader>
         <div className="flex justify-between items-center">
@@ -105,47 +141,12 @@ export default function AppointmentsPage() {
               Schedule, view, and update appointments.
             </CardDescription>
           </div>
-          <Button>
+          <Button onClick={handleAddClick}>
             <PlusCircle className="mr-2 h-4 w-4" /> Create Appointment
           </Button>
         </div>
       </CardHeader>
       <CardContent>
-        <div className="flex items-center gap-4 mb-4">
-          <div className="relative flex-1">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Search by patient name..."
-              className="pl-8"
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            <Filter className="h-5 w-5" />
-            <Select>
-              <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="Filter by Doctor" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Doctors</SelectItem>
-                {doctors.map((d) => (
-                  <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select>
-              <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="Filter by Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="completed">Completed</SelectItem>
-                <SelectItem value="cancelled">Cancelled</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
         <Table>
           <TableHeader>
             <TableRow>
@@ -198,9 +199,10 @@ export default function AppointmentsPage() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem>Mark as Completed</DropdownMenuItem>
-                        <DropdownMenuItem>Cancel Appointment</DropdownMenuItem>
-                        <DropdownMenuItem>Reschedule</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleEditClick(appointment)}>Edit</DropdownMenuItem>
+                        {appointment.status === 'Pending' && <DropdownMenuItem onClick={() => handleStatusChange(appointment.id, 'Completed')}>Mark as Completed</DropdownMenuItem>}
+                        {appointment.status !== 'Cancelled' && <DropdownMenuItem onClick={() => handleStatusChange(appointment.id, 'Cancelled')}>Cancel Appointment</DropdownMenuItem>}
+                        <DropdownMenuItem onClick={() => handleDelete(appointment.id)} className="text-destructive">Delete</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
@@ -211,5 +213,14 @@ export default function AppointmentsPage() {
         </Table>
       </CardContent>
     </Card>
+    <AppointmentFormDialog 
+        isOpen={isFormOpen}
+        onOpenChange={setIsFormOpen}
+        onFormSubmit={fetchData}
+        appointment={selectedAppointment}
+        patients={patients}
+        doctors={doctors}
+    />
+    </>
   );
 }
