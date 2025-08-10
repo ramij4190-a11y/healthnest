@@ -1,9 +1,64 @@
+
 import { collection, writeBatch, doc, getDocs, deleteDoc, Firestore } from 'firebase/firestore';
 
 const doctorsData = [
-  { id: 'doc1', name: 'Dr. Evelyn Reed', specialty: 'Cardiology', avatar: 'https://placehold.co/100x100.png', username: 'evelyn.reed' },
-  { id: 'doc2', name: 'Dr. Benjamin Lee', specialty: 'Pediatrics', avatar: 'https://placehold.co/100x100.png', username: 'benjamin.lee' },
-  { id: 'doc3', name: 'Dr. Sofia Garcia', specialty: 'Dermatology', avatar: 'https://placehold.co/100x100.png', username: 'sofia.garcia' },
+  { 
+    id: 'doc1', 
+    name: 'Dr. Evelyn Reed', 
+    specialization: 'Cardiology', 
+    profile_image_url: 'https://placehold.co/100x100.png', 
+    username: 'evelyn.reed',
+    email: 'evelyn.reed@clininext.com',
+    phone: '123-456-7890',
+    dob: '1980-05-21',
+    city: 'Metropolis',
+    clinic_name: 'Heartbeat Clinic',
+    clinic_address: '123 Health St, Metropolis',
+    open_time: '09:00',
+    close_time: '17:00',
+    fees: 1500,
+    rating: 4.8,
+    year_of_registration: '2005',
+    availabilities: ['in-person', 'telemedicine']
+  },
+  { 
+    id: 'doc2', 
+    name: 'Dr. Benjamin Lee', 
+    specialization: 'Pediatrics', 
+    profile_image_url: 'https://placehold.co/100x100.png', 
+    username: 'benjamin.lee',
+    email: 'benjamin.lee@clininext.com',
+    phone: '123-456-7891',
+    dob: '1985-11-10',
+    city: 'Star City',
+    clinic_name: 'Kids Care Center',
+    clinic_address: '456 Wellness Ave, Star City',
+    open_time: '08:30',
+    close_time: '16:30',
+    fees: 1200,
+    rating: 4.9,
+    year_of_registration: '2010',
+    availabilities: ['in-person']
+  },
+  { 
+    id: 'doc3', 
+    name: 'Dr. Sofia Garcia', 
+    specialization: 'Dermatology', 
+    profile_image_url: 'https://placehold.co/100x100.png', 
+    username: 'sofia.garcia',
+    email: 'sofia.garcia@clininext.com',
+    phone: '123-456-7892',
+    dob: '1988-08-15',
+    city: 'Gotham',
+    clinic_name: 'Skin & Beauty',
+    clinic_address: '789 Aesthetic Rd, Gotham',
+    open_time: '10:00',
+    close_time: '18:00',
+    fees: 2000,
+    rating: 4.7,
+    year_of_registration: '2012',
+    availabilities: ['telemedicine']
+  },
 ];
 
 const patientsData = [
@@ -29,9 +84,9 @@ const patientReportsData = [
 ];
 
 const paymentsData = [
-    { id: 'pay1', doctorId: 'doc1', completedAppointments: 2, feePerAppointment: 500, doctorSharePercentage: 0.8, totalAmount: 1000, doctorEarnings: 800, clinicEarnings: 200, period: '2024-Q2' },
-    { id: 'pay2', doctorId: 'doc2', completedAppointments: 1, feePerAppointment: 500, doctorSharePercentage: 0.8, totalAmount: 500, doctorEarnings: 400, clinicEarnings: 100, period: '2024-Q2' },
-    { id: 'pay3', doctorId: 'doc3', completedAppointments: 1, feePerAppointment: 500, doctorSharePercentage: 0.8, totalAmount: 500, doctorEarnings: 400, clinicEarnings: 100, period: '2024-Q2' },
+    { id: 'pay1', doctorId: 'doc1', completedAppointments: 2, feePerAppointment: 1500, doctorSharePercentage: 0.8, totalAmount: 3000, doctorEarnings: 2400, clinicEarnings: 600, period: '2024-Q2' },
+    { id: 'pay2', doctorId: 'doc2', completedAppointments: 1, feePerAppointment: 1200, doctorSharePercentage: 0.8, totalAmount: 1200, doctorEarnings: 960, clinicEarnings: 240, period: '2024-Q2' },
+    { id: 'pay3', doctorId: 'doc3', completedAppointments: 1, feePerAppointment: 2000, doctorSharePercentage: 0.8, totalAmount: 2000, doctorEarnings: 1600, clinicEarnings: 400, period: '2024-Q2' },
 ];
 
 // Function to clear a collection

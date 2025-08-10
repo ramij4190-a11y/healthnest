@@ -2,9 +2,21 @@
 export type Doctor = {
   id: string;
   name: string;
-  specialty: string;
-  avatar: string;
+  specialization: string;
+  profile_image_url: string;
   username: string;
+  email: string;
+  phone: string;
+  dob: string;
+  city: string;
+  clinic_name: string;
+  clinic_address: string;
+  open_time: string;
+  close_time: string;
+  fees: number;
+  rating: number;
+  year_of_registration: string;
+  availabilities: ('in-person' | 'telemedicine')[];
 };
 
 export type Patient = {

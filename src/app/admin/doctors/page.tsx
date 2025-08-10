@@ -130,8 +130,9 @@ export default function DoctorsPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
-                <TableHead>Specialty</TableHead>
-                <TableHead>Username</TableHead>
+                <TableHead>Specialization</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Phone</TableHead>
                 <TableHead>
                   <span className="sr-only">Actions</span>
                 </TableHead>
@@ -143,7 +144,7 @@ export default function DoctorsPage() {
                   <TableCell className="font-medium">
                     <div className="flex items-center gap-3">
                       <Avatar>
-                        <AvatarImage src={doctor.avatar} alt={doctor.name} />
+                        <AvatarImage src={doctor.profile_image_url} alt={doctor.name} />
                         <AvatarFallback>
                           {doctor.name.charAt(0)}
                         </AvatarFallback>
@@ -151,8 +152,9 @@ export default function DoctorsPage() {
                       <span>{doctor.name}</span>
                     </div>
                   </TableCell>
-                  <TableCell>{doctor.specialty}</TableCell>
-                  <TableCell>{doctor.username}</TableCell>
+                  <TableCell>{doctor.specialization}</TableCell>
+                  <TableCell>{doctor.email}</TableCell>
+                  <TableCell>{doctor.phone}</TableCell>
                   <TableCell>
                      <AlertDialog>
                         <DropdownMenu>
