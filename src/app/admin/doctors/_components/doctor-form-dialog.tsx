@@ -37,6 +37,7 @@ const doctorFormSchema = z.object({
   phone: z.string().min(10, 'Phone number must be at least 10 digits'),
   dob: z.string().min(1, 'Date of birth is required'),
   username: z.string().min(1, 'Username is required'),
+  password: z.string().optional(),
   specialization: z.string().min(1, 'Specialization is required'),
   year_of_registration: z.string().min(4, 'Invalid year'),
   city: z.string().min(1, 'City is required'),
@@ -72,6 +73,7 @@ const initialDoctorValues = {
     phone: '',
     dob: '',
     username: '',
+    password: '',
     specialization: '',
     year_of_registration: '',
     city: '',
@@ -102,6 +104,7 @@ export function DoctorFormDialog({
         if (doctor) {
             form.reset({
                 ...doctor,
+                password: '', // Do not pre-fill password for editing
                 fees: doctor.fees || 0,
                 rating: doctor.rating || 5,
             });
@@ -113,10 +116,15 @@ export function DoctorFormDialog({
 
   const onSubmit = async (data: DoctorFormValues) => {
     try {
-        const submissionData = {
+        const submissionData: Partial<Doctor> = {
             ...data,
             profile_image_url: data.profile_image_url || `https://placehold.co/100x100.png`
         };
+
+      if (!data.password) {
+        delete submissionData.password;
+      }
+
 
       if (doctor) {
         // Update existing doctor
@@ -125,6 +133,10 @@ export function DoctorFormDialog({
         toast({ title: 'Success', description: 'Doctor updated successfully.' });
       } else {
         // Add new doctor
+        if (!submissionData.password) {
+          toast({ title: 'Error', description: 'Password is required for new doctors.', variant: 'destructive'});
+          return;
+        }
         await addDoc(collection(db, 'doctor'), submissionData);
         toast({ title: 'Success', description: 'Doctor added successfully.' });
       }
@@ -185,6 +197,22 @@ export function DoctorFormDialog({
                   <FormControl>
                     <Input placeholder="e.g. name@example.com" {...field} />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+             <FormField
+              control={form.control}
+              name="password"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Password</FormLabel>
+                  <FormControl>
+                    <Input type="password" placeholder={doctor ? "Leave blank to keep unchanged" : "Set a password"} {...field} />
+                  </FormControl>
+                  <FormDescription>
+                    {doctor ? "Leave blank to keep the current password." : "Set a password for the new doctor."}
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

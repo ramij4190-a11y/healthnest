@@ -8,6 +8,7 @@ const doctorsData: any[] = [
     specialization: 'Cardiology',
     profile_image_url: 'https://placehold.co/100x100.png',
     username: 'evelyn.reed',
+    password: 'password123',
     email: 'evelyn.reed@clininext.com',
     phone: '123-456-7890',
     dob: '1980-05-21',
@@ -27,6 +28,7 @@ const doctorsData: any[] = [
     specialization: 'Dermatology',
     profile_image_url: 'https://placehold.co/100x100.png',
     username: 'benjamin.lee',
+    password: 'password123',
     email: 'benjamin.lee@clininext.com',
     phone: '987-654-3210',
     dob: '1985-11-30',
@@ -46,6 +48,7 @@ const doctorsData: any[] = [
     specialization: 'Pediatrics',
     profile_image_url: 'https://placehold.co/100x100.png',
     username: 'chloe.kim',
+    password: 'password123',
     email: 'chloe.kim@clininext.com',
     phone: '555-123-4567',
     dob: '1990-02-15',
@@ -223,5 +226,3 @@ export const seedDatabase = async (db: Firestore) => {
     console.log('No data to seed.');
   }
 };
-
-    

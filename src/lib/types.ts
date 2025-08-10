@@ -5,6 +5,7 @@ export type Doctor = {
   specialization: string;
   profile_image_url: string;
   username: string;
+  password?: string;
   email: string;
   phone: string;
   dob: string;
