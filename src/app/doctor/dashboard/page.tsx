@@ -19,9 +19,9 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Users, Calendar, ArrowRight } from 'lucide-react';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, getDocs, query, where, doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Appointment, Patient } from '@/lib/types';
+import type { Appointment, Patient, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 
 
@@ -29,6 +29,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 const LOGGED_IN_DOCTOR_ID = 'doc2';
 
 export default function DoctorDashboard() {
+  const [doctor, setDoctor] = useState<Doctor | null>(null);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,6 +37,13 @@ export default function DoctorDashboard() {
   useEffect(() => {
     const fetchData = async () => {
       try {
+        const doctorRef = doc(db, 'doctor', LOGGED_IN_DOCTOR_ID);
+        const doctorSnap = await getDoc(doctorRef);
+
+        if (doctorSnap.exists()) {
+            setDoctor({ id: doctorSnap.id, ...doctorSnap.data() } as Doctor);
+        }
+
         const patientQuery = query(collection(db, 'patient'), where('assignedDoctorId', '==', LOGGED_IN_DOCTOR_ID));
         const appointmentQuery = query(collection(db, 'appointment'), where('doctorId', '==', LOGGED_IN_DOCTOR_ID));
         
@@ -89,7 +97,7 @@ export default function DoctorDashboard() {
   return (
     <div className="flex flex-col gap-6">
        <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight">Welcome back, Dr. Lee!</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Welcome back, {doctor?.name}!</h1>
         <p className="text-muted-foreground">Here's a summary of your activities for today.</p>
        </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
