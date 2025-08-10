@@ -17,38 +17,36 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { DollarSign, CheckCircle2 } from 'lucide-react';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, getDocs, query, where, doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Appointment, Payment } from '@/lib/types';
+import type { Appointment, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 
 // Assuming logged in doctor is Dr. Benjamin Lee (doc2)
 const LOGGED_IN_DOCTOR_ID = 'doc2';
+const DOCTOR_SHARE_PERCENTAGE = 0.8;
 
 export default function DoctorEarningsPage() {
-  const [myPayments, setMyPayments] = useState<Payment | null>(null);
+  const [doctor, setDoctor] = useState<Doctor | null>(null);
   const [myCompletedAppointments, setMyCompletedAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const paymentsQuery = query(collection(db, 'payment'), where('doctorId', '==', LOGGED_IN_DOCTOR_ID));
+        const doctorRef = doc(db, 'doctor', LOGGED_IN_DOCTOR_ID);
+        const doctorSnap = await getDoc(doctorRef);
+        if (doctorSnap.exists()) {
+            setDoctor({ id: doctorSnap.id, ...doctorSnap.data() } as Doctor);
+        }
+
         const appointmentsQuery = query(
             collection(db, 'appointment'), 
             where('doctorId', '==', LOGGED_IN_DOCTOR_ID),
             where('status', '==', 'Completed')
         );
 
-        const [paymentsSnapshot, appointmentsSnapshot] = await Promise.all([
-          getDocs(paymentsQuery),
-          getDocs(appointmentsQuery)
-        ]);
-
-        if (!paymentsSnapshot.empty) {
-          const paymentData = paymentsSnapshot.docs[0].data() as Payment;
-          setMyPayments({ id: paymentsSnapshot.docs[0].id, ...paymentData });
-        }
+        const appointmentsSnapshot = await getDocs(appointmentsQuery);
 
         setMyCompletedAppointments(
           appointmentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment))
@@ -97,15 +95,18 @@ export default function DoctorEarningsPage() {
     );
   }
 
+  const completedAppointmentsCount = myCompletedAppointments.length;
+  const feePerAppointment = doctor?.fees || 0;
+  const totalEarnings = completedAppointmentsCount * feePerAppointment * DOCTOR_SHARE_PERCENTAGE;
 
-  if (!myPayments) {
+  if (!doctor) {
     return (
         <Card>
             <CardHeader>
                 <CardTitle>Earnings Summary</CardTitle>
             </CardHeader>
             <CardContent>
-                <p>No earnings data available yet.</p>
+                <p>Could not load doctor data.</p>
             </CardContent>
         </Card>
     )
@@ -127,8 +128,8 @@ export default function DoctorEarningsPage() {
                     <DollarSign className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                    <div className="text-2xl font-bold text-primary">{formatCurrency(myPayments.doctorEarnings)}</div>
-                    <p className="text-xs text-muted-foreground">From {myPayments.completedAppointments} completed appointments</p>
+                    <div className="text-2xl font-bold text-primary">{formatCurrency(totalEarnings)}</div>
+                    <p className="text-xs text-muted-foreground">From {completedAppointmentsCount} completed appointments</p>
                 </CardContent>
             </Card>
             <Card className="bg-accent/5">
@@ -137,8 +138,8 @@ export default function DoctorEarningsPage() {
                     <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                    <div className="text-2xl font-bold text-accent">{myPayments.completedAppointments}</div>
-                    <p className="text-xs text-muted-foreground">Earning {formatCurrency(myPayments.feePerAppointment * myPayments.doctorSharePercentage)} per appointment</p>
+                    <div className="text-2xl font-bold text-accent">{completedAppointmentsCount}</div>
+                    <p className="text-xs text-muted-foreground">Earning {formatCurrency(feePerAppointment * DOCTOR_SHARE_PERCENTAGE)} per appointment</p>
                 </CardContent>
             </Card>
         </CardContent>
@@ -160,9 +161,9 @@ export default function DoctorEarningsPage() {
                 <TableBody>
                     {myCompletedAppointments.map(app => (
                         <TableRow key={app.id}>
-                            <TableCell>#{app.id}</TableCell>
+                            <TableCell>#{app.id.substring(0,6)}...</TableCell>
                             <TableCell>{app.date}</TableCell>
-                            <TableCell className="text-right font-medium text-green-600">{formatCurrency(myPayments.feePerAppointment * myPayments.doctorSharePercentage)}</TableCell>
+                            <TableCell className="text-right font-medium text-green-600">{formatCurrency(feePerAppointment * DOCTOR_SHARE_PERCENTAGE)}</TableCell>
                         </TableRow>
                     ))}
                 </TableBody>

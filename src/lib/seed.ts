@@ -141,7 +141,7 @@ const patientsData: any[] = [
 
 const appointmentsData: any[] = [
   { id: 'app1', patientId: 'pat1', doctorId: 'doc1', date: '2024-07-20', time: '10:00 AM', status: 'Pending', reason: 'Follow-up Checkup' },
-  { id: 'app2', patientId: 'pat2', doctorId: 'doc2', date: '2024-07-22', time: '02:00 PM', status: 'Pending', reason: 'Skin rash' },
+  { id: 'app2', patientId: 'pat2', doctorId: 'doc2', date: '2024-07-22', time: '02:00 PM', status: 'Completed', reason: 'Skin rash' },
   { id: 'app3', patientId: 'pat3', doctorId: 'doc3', date: '2024-07-25', time: '09:00 AM', status: 'Pending', reason: 'Vaccination' },
   { id: 'app4', patientId: 'pat4', doctorId: 'doc1', date: '2024-06-15', time: '11:00 AM', status: 'Completed', reason: 'Annual Physical' },
   { id: 'app5', patientId: 'pat1', doctorId: 'doc1', date: '2024-04-10', time: '10:00 AM', status: 'Completed', reason: 'Initial Consultation' },
@@ -151,12 +151,6 @@ const appointmentsData: any[] = [
 const patientReportsData: any[] = [
     { id: 'rep1', patientId: 'pat4', doctorId: 'doc1', submittedDate: '2024-06-15', title: 'Annual Physical Results', details: 'Patient is in good health. Blood work normal.' },
     { id: 'rep2', patientId: 'pat1', doctorId: 'doc1', submittedDate: '2024-04-10', title: 'Hypertension Management Plan', details: 'Prescribed Lisinopril 10mg. Advised low-sodium diet.' },
-];
-
-const paymentsData: any[] = [
-    { id: 'pay1', doctorId: 'doc1', completedAppointments: 2, feePerAppointment: 1500, doctorSharePercentage: 0.8, totalAmount: 3000, doctorEarnings: 2400, clinicEarnings: 600, period: '2024-Q2' },
-    { id: 'pay2', doctorId: 'doc2', completedAppointments: 0, feePerAppointment: 1200, doctorSharePercentage: 0.8, totalAmount: 0, doctorEarnings: 0, clinicEarnings: 0, period: '2024-Q2' },
-    { id: 'pay3', doctorId: 'doc3', completedAppointments: 0, feePerAppointment: 1000, doctorSharePercentage: 0.8, totalAmount: 0, doctorEarnings: 0, clinicEarnings: 0, period: '2024-Q2' },
 ];
 
 // Function to clear a collection
@@ -180,7 +174,6 @@ export const seedDatabase = async (db: Firestore) => {
   await clearCollection(db, 'patient');
   await clearCollection(db, 'appointment');
   await clearCollection(db, 'patientreport');
-  await clearCollection(db, 'payment');
 
   const batch = writeBatch(db);
 
@@ -211,13 +204,6 @@ export const seedDatabase = async (db: Firestore) => {
     batch.set(docRef, data);
   });
   console.log('Patient reports queued for seeding.');
-
-  // Seed payments
-  paymentsData.forEach(data => {
-    const docRef = doc(db, 'payment', data.id);
-    batch.set(docRef, data);
-  });
-  console.log('Payments queued for seeding.');
 
   if (doctorsData.length > 0 || patientsData.length > 0) {
     await batch.commit();

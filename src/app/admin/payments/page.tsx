@@ -16,30 +16,45 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Payment, Doctor } from '@/lib/types';
+import type { Appointment, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 
+const DOCTOR_SHARE_PERCENTAGE = 0.8;
+
 export default function PaymentsPage() {
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [doctorEarnings, setDoctorEarnings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [paymentsSnapshot, doctorsSnapshot] = await Promise.all([
-          getDocs(collection(db, 'payment')),
+        const [doctorsSnapshot, appointmentsSnapshot] = await Promise.all([
           getDocs(collection(db, 'doctor')),
+          getDocs(query(collection(db, 'appointment'), where('status', '==', 'Completed'))),
         ]);
 
-        setPayments(
-          paymentsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Payment))
-        );
-        setDoctors(
-          doctorsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Doctor))
-        );
+        const doctors = doctorsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Doctor));
+        const completedAppointments = appointmentsSnapshot.docs.map((doc) => doc.data() as Appointment);
+
+        const earnings = doctors.map(doctor => {
+            const myCompletedAppointments = completedAppointments.filter(app => app.doctorId === doctor.id);
+            const totalAmount = myCompletedAppointments.length * doctor.fees;
+            const earningsForDoctor = totalAmount * DOCTOR_SHARE_PERCENTAGE;
+            const clinicShare = totalAmount - earningsForDoctor;
+
+            return {
+                ...doctor,
+                completedAppointments: myCompletedAppointments.length,
+                totalAmount,
+                doctorEarnings: earningsForDoctor,
+                clinicEarnings: clinicShare
+            }
+        })
+
+        setDoctorEarnings(earnings);
+
       } catch (error) {
         console.error("Error fetching data:", error);
       } finally {
@@ -79,7 +94,7 @@ export default function PaymentsPage() {
       <CardHeader>
         <CardTitle>Doctor Payments & Earnings</CardTitle>
         <CardDescription>
-          Track earnings based on completed appointments (Fee: {formatCurrency(500)}/appt, 80% to doctor).
+          Track earnings based on completed appointments (80% to doctor).
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -87,25 +102,24 @@ export default function PaymentsPage() {
           <TableHeader>
             <TableRow>
               <TableHead>Doctor</TableHead>
+              <TableHead>Fee</TableHead>
               <TableHead className="text-right">Completed Appointments</TableHead>
-              <TableHead className="text-right">Total Fees</TableHead>
+              <TableHead className="text-right">Total Fees Collected</TableHead>
               <TableHead className="text-right">Doctor's Share (80%)</TableHead>
               <TableHead className="text-right">Clinic's Share (20%)</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {payments.map((payment) => {
-              const doctor = doctors.find((d) => d.id === payment.doctorId);
-              return (
-                <TableRow key={payment.id}>
-                  <TableCell className="font-medium">{doctor?.name}</TableCell>
-                  <TableCell className="text-right">{payment.completedAppointments}</TableCell>
-                  <TableCell className="text-right">{formatCurrency(payment.totalAmount)}</TableCell>
-                  <TableCell className="text-right font-semibold text-green-600">{formatCurrency(payment.doctorEarnings)}</TableCell>
-                  <TableCell className="text-right font-semibold text-blue-600">{formatCurrency(payment.clinicEarnings)}</TableCell>
+            {doctorEarnings.map((earning) => (
+                <TableRow key={earning.id}>
+                  <TableCell className="font-medium">{earning.name}</TableCell>
+                  <TableCell>{formatCurrency(earning.fees)}</TableCell>
+                  <TableCell className="text-right">{earning.completedAppointments}</TableCell>
+                  <TableCell className="text-right">{formatCurrency(earning.totalAmount)}</TableCell>
+                  <TableCell className="text-right font-semibold text-green-600">{formatCurrency(earning.doctorEarnings)}</TableCell>
+                  <TableCell className="text-right font-semibold text-blue-600">{formatCurrency(earning.clinicEarnings)}</TableCell>
                 </TableRow>
-              );
-            })}
+            ))}
           </TableBody>
         </Table>
       </CardContent>
