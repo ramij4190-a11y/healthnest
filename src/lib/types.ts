@@ -11,7 +11,7 @@ export type Doctor = {
   phone: string;
   dob: string;
   city: string;
-  clinic_name: string;
+  clinic_name:string;
   clinic_address: string;
   open_time: string;
   close_time: string;
@@ -63,18 +63,21 @@ export type PatientReport = {
   attachmentUrl?: string;
 };
 
-export type Payment = {
-  id: string;
-  paymentId: string; // e.g., 'doctorId-yyyy-MM'
-  doctorId: string;
-  doctorName: string;
-  month: string; // e.g., '2024-07'
-  totalFees: number;
-  doctorShare: number;
-  clinicShare: number;
-  amountPaid: number;
-  amountDue: number;
-  status: 'Paid' | 'Due' | 'Partially Paid';
-  completedAppointments: number;
-  lastUpdated: string;
+export type DoctorPayment = {
+    id: string;
+    doctorId: string;
+    amountPaid: number;
+    date: string;
+    year: string;
+    remainingDue: number;
+}
+
+export type DoctorPaymentSummary = {
+    doctor: Doctor;
+    totalAppointments: number;
+    totalFees: number;
+    totalPaid: number;
+    totalDue: number;
+    lastPaymentDate: string | null;
+    paymentHistory: DoctorPayment[];
 }

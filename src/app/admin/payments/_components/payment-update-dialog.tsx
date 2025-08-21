@@ -25,9 +25,9 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, addDoc, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Payment } from '@/lib/types';
+import type { DoctorPaymentSummary } from '@/lib/types';
 import { format } from 'date-fns';
 
 const paymentUpdateSchema = z.object({
@@ -39,14 +39,14 @@ type PaymentUpdateFormValues = z.infer<typeof paymentUpdateSchema>;
 interface PaymentUpdateDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
-  payment: Payment | null;
+  summary: DoctorPaymentSummary | null;
   onFormSubmit: () => void;
 }
 
 export function PaymentUpdateDialog({
   isOpen,
   onOpenChange,
-  payment,
+  summary,
   onFormSubmit,
 }: PaymentUpdateDialogProps) {
   const { toast } = useToast();
@@ -58,45 +58,48 @@ export function PaymentUpdateDialog({
   });
 
   useEffect(() => {
-    if (isOpen && payment) {
+    if (isOpen && summary) {
       form.reset({
-        paymentAmount: payment.amountDue || 0,
+        paymentAmount: summary.totalDue > 0 ? summary.totalDue : 0,
       });
     }
-  }, [payment, form, isOpen]);
+  }, [summary, form, isOpen]);
 
   const onSubmit = async (data: PaymentUpdateFormValues) => {
-    if (!payment) return;
+    if (!summary) return;
+    
+    if (data.paymentAmount > summary.totalDue) {
+        toast({
+            title: "Error",
+            description: "Paid amount cannot be greater than the due amount.",
+            variant: "destructive",
+        });
+        return;
+    }
 
     try {
-        const newAmountPaid = (payment.amountPaid || 0) + data.paymentAmount;
-        const newAmountDue = payment.doctorShare - newAmountPaid;
+      const now = new Date();
+      const newRemainingDue = summary.totalDue - data.paymentAmount;
 
-        let newStatus: 'Paid' | 'Due' | 'Partially Paid';
-        if (newAmountDue <= 0) {
-            newStatus = 'Paid';
-        } else if (newAmountPaid > 0) {
-            newStatus = 'Partially Paid';
-        } else {
-            newStatus = 'Due';
-        }
+      const paymentRecord = {
+        doctorId: summary.doctor.id,
+        amountPaid: data.paymentAmount,
+        date: now.toISOString(),
+        year: format(now, 'yyyy'),
+        remainingDue: newRemainingDue,
+      };
 
-      const docRef = doc(db, 'payment', payment.id);
-      await updateDoc(docRef, {
-        amountPaid: newAmountPaid,
-        amountDue: newAmountDue > 0 ? newAmountDue : 0,
-        status: newStatus,
-        lastUpdated: new Date().toISOString(),
-      });
-      toast({ title: 'Success', description: 'Payment updated successfully.' });
+      await addDoc(collection(db, 'doctor_payments'), paymentRecord);
+
+      toast({ title: 'Success', description: 'Payment recorded successfully.' });
       
       onFormSubmit();
       onOpenChange(false);
     } catch (error) {
-      console.error('Error updating payment:', error);
+      console.error('Error recording payment:', error);
       toast({
         title: 'Error',
-        description: 'Failed to update payment.',
+        description: 'Failed to record payment.',
         variant: 'destructive',
       });
     }
@@ -115,14 +118,14 @@ export function PaymentUpdateDialog({
         <DialogHeader>
           <DialogTitle>Update Payment</DialogTitle>
           <DialogDescription>
-            Record a payment for {payment?.doctorName} for {payment?.month ? format(new Date(payment.month), 'MMMM yyyy') : ''}.
+            Record a payment for {summary?.doctor.name}.
           </DialogDescription>
         </DialogHeader>
-        {payment && (
-             <div className="text-sm">
-                <p><strong>Total Payable:</strong> {formatCurrency(payment.doctorShare)}</p>
-                <p><strong>Amount Already Paid:</strong> {formatCurrency(payment.amountPaid || 0)}</p>
-                <p className="font-bold text-destructive"><strong>Current Amount Due:</strong> {formatCurrency(payment.amountDue || 0)}</p>
+        {summary && (
+             <div className="space-y-1 text-sm">
+                <p><strong>Total Fees Earned:</strong> {formatCurrency(summary.totalFees)}</p>
+                <p><strong>Total Already Paid:</strong> {formatCurrency(summary.totalPaid)}</p>
+                <p className="font-bold text-lg text-destructive"><strong>Current Amount Due:</strong> {formatCurrency(summary.totalDue)}</p>
              </div>
         )}
         <Form {...form}>
