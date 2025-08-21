@@ -90,10 +90,9 @@ export default function PaymentsPage() {
                 statement.completedAppointments += 1;
             } else {
                  const existingPayment = existingPayments.get(paymentId);
-                 const newDocRef = doc(collection(db, 'payment'));
-
+                 
                  statementsToUpdate.set(paymentId, {
-                    id: existingPayment?.id || newDocRef.id,
+                    id: existingPayment?.id || '', // Will be set properly before writing
                     paymentId: paymentId,
                     doctorId: doctor.id,
                     doctorName: doctor.name,
@@ -105,7 +104,7 @@ export default function PaymentsPage() {
                     amountDue: 0, 
                     status: existingPayment?.status || 'Due',
                     completedAppointments: 1,
-                    lastUpdated: format(new Date(), 'yyyy-MM-dd'),
+                    lastUpdated: new Date().toISOString(),
                 });
             }
         }
@@ -117,7 +116,7 @@ export default function PaymentsPage() {
             statement.doctorShare = statement.totalFees * DOCTOR_SHARE_PERCENTAGE;
             statement.clinicShare = statement.totalFees * CLINIC_SHARE_PERCENTAGE;
             
-            const amountDue = statement.doctorShare - statement.amountPaid;
+            const amountDue = statement.doctorShare - (statement.amountPaid || 0);
             statement.amountDue = amountDue > 0 ? amountDue : 0;
 
             if (statement.amountDue <= 0) {
@@ -128,15 +127,17 @@ export default function PaymentsPage() {
                 statement.status = 'Due';
             }
             
-            statement.amountDue = statement.doctorShare - statement.amountPaid;
-             if (statement.amountPaid === 0) {
+            if (statement.amountPaid === 0) {
               statement.amountDue = statement.doctorShare;
             }
 
 
             const existing = existingPayments.get(statement.paymentId);
             if (!existing || existing.completedAppointments !== statement.completedAppointments || existing.totalFees !== statement.totalFees || existing.amountPaid !== statement.amountPaid) {
-                 const docRef = doc(db, 'payment', statement.id);
+                 const docRef = existing ? doc(db, 'payment', existing.id) : doc(collection(db, 'payment'));
+                 if (!existing) {
+                    statement.id = docRef.id;
+                 }
                  batch.set(docRef, {...statement});
                  updatesCount++;
             }
@@ -218,6 +219,7 @@ export default function PaymentsPage() {
               <TableHead className="text-right">Amount Paid</TableHead>
               <TableHead className="text-right">Amount Due</TableHead>
               <TableHead className="text-center">Status</TableHead>
+              <TableHead>Last Updated</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -239,6 +241,9 @@ export default function PaymentsPage() {
                       {payment.status}
                     </Badge>
                   </TableCell>
+                   <TableCell>
+                    {payment.lastUpdated ? format(new Date(payment.lastUpdated), 'Pp') : 'N/A'}
+                  </TableCell>
                   <TableCell className="text-right">
                     {payment.status !== 'Paid' ? (
                        <Button size="sm" onClick={() => handleUpdateClick(payment)}>
@@ -252,7 +257,7 @@ export default function PaymentsPage() {
             ))}
             {payments.length === 0 && (
                 <TableRow>
-                    <TableCell colSpan={8} className="text-center">No payment statements found. Try generating them.</TableCell>
+                    <TableCell colSpan={9} className="text-center">No payment statements found. Try generating them.</TableCell>
                 </TableRow>
             )}
           </TableBody>

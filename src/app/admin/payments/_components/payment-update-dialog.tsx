@@ -86,7 +86,7 @@ export function PaymentUpdateDialog({
         amountPaid: newAmountPaid,
         amountDue: newAmountDue > 0 ? newAmountDue : 0,
         status: newStatus,
-        lastUpdated: format(new Date(), 'yyyy-MM-dd')
+        lastUpdated: new Date().toISOString(),
       });
       toast({ title: 'Success', description: 'Payment updated successfully.' });
       
