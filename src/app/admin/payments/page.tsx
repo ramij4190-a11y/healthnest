@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Table,
   TableBody,
@@ -19,11 +19,11 @@ import {
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { collection, getDocs, query, where, writeBatch, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { collection, getDocs, query, where, writeBatch, doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, Doctor, Payment } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { format, startOfMonth, endOfMonth, subMonths, getMonth, getYear } from 'date-fns';
+import { format, subMonths, getYear, getMonth } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 
 const DOCTOR_SHARE_PERCENTAGE = 0.8;
@@ -40,7 +40,7 @@ export default function PaymentsPage() {
       const paymentsSnapshot = await getDocs(collection(db, 'payment'));
       const paymentData = paymentsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Payment));
       const validPayments = paymentData.filter(p => p.month && p.doctorName);
-      setPayments(validPayments.sort((a, b) => b.month.localeCompare(a.month) || a.doctorName.localeCompare(b.doctorName)));
+      setPayments(validPayments.sort((a, b) => (b.month?.localeCompare(a.month) || 0) || (a.doctorName?.localeCompare(b.doctorName) || 0)));
     } catch (error) {
       console.error("Error fetching payments:", error);
       toast({ title: "Error", description: "Could not fetch payment data.", variant: "destructive" });
@@ -127,7 +127,6 @@ export default function PaymentsPage() {
     }
   };
 
-
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
@@ -160,7 +159,7 @@ export default function PaymentsPage() {
             <div>
                 <CardTitle>Doctor Payment Statements</CardTitle>
                 <CardDescription>
-                Monthly statements for all doctors. Earnings are 80% of total fees.
+                Monthly statements for all doctors. Earnings are 80% of total fees from completed appointments.
                 </CardDescription>
             </div>
             <Button onClick={handleGeneratePayments} disabled={isProcessing}>
@@ -172,11 +171,12 @@ export default function PaymentsPage() {
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>Payment ID</TableHead>
               <TableHead>Month</TableHead>
               <TableHead>Doctor</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Completed Appts</TableHead>
-              <TableHead className="text-right">Doctor's Share</TableHead>
+              <TableHead className="text-right">Doctor's Share (Due)</TableHead>
               <TableHead className="text-right">Clinic's Share</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
@@ -184,10 +184,11 @@ export default function PaymentsPage() {
           <TableBody>
             {payments.map((payment) => (
                 <TableRow key={payment.id}>
+                  <TableCell className="font-mono text-xs">{payment.id}</TableCell>
                   <TableCell className="font-medium">{payment.month}</TableCell>
                   <TableCell>{payment.doctorName}</TableCell>
                   <TableCell>
-                      <Badge variant={payment.status === 'Paid' ? 'default' : 'secondary'} className={payment.status === 'Paid' ? 'bg-green-500/80 text-white' : ''}>
+                      <Badge variant={payment.status === 'Paid' ? 'default' : 'secondary'} className={payment.status === 'Paid' ? 'bg-green-500/80 text-white' : 'bg-destructive/80 text-white'}>
                           {payment.status}
                       </Badge>
                   </TableCell>
@@ -203,7 +204,7 @@ export default function PaymentsPage() {
             ))}
             {payments.length === 0 && (
                 <TableRow>
-                    <TableCell colSpan={7} className="text-center">No payment statements found. Try generating for last month.</TableCell>
+                    <TableCell colSpan={8} className="text-center">No payment statements found. Try generating for last month.</TableCell>
                 </TableRow>
             )}
           </TableBody>

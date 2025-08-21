@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -22,10 +23,9 @@ import {
   Users,
   Stethoscope,
   Calendar,
-  CheckCircle,
+  IndianRupee,
   BarChart2,
   Database,
-  IndianRupee,
 } from 'lucide-react';
 import {
   ChartContainer,
@@ -35,13 +35,16 @@ import {
   ChartLegendContent,
 } from '@/components/ui/chart';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
-import { collection, getDocs, doc, writeBatch, query, where } from 'firebase/firestore';
+import { collection, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, Patient, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { seedDatabase } from '@/lib/seed';
 import { useToast } from "@/hooks/use-toast"
-import { format } from 'date-fns';
+import { format, isWithinInterval, startOfMonth, endOfMonth, startOfWeek, endOfWeek, startOfDay, endOfDay } from 'date-fns';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+type ChartTimeRange = 'month' | 'week' | 'day';
 
 export default function AdminDashboard() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -50,6 +53,7 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [isSeeding, setIsSeeding] = useState(false);
   const [monthlyIncome, setMonthlyIncome] = useState(0);
+  const [chartTimeRange, setChartTimeRange] = useState<ChartTimeRange>('month');
   const { toast } = useToast();
 
   const fetchData = async () => {
@@ -74,9 +78,9 @@ export default function AdminDashboard() {
       setDoctors(doctorsData);
 
       // Calculate this month's income
-      const currentMonth = format(new Date(), 'yyyy-MM');
+      const currentMonth = new Date();
       const completedAppointmentsThisMonth = appointmentsData.filter(app => 
-        app.status === 'Completed' && app.date.startsWith(currentMonth)
+        app.status === 'Completed' && isWithinInterval(new Date(app.date), { start: startOfMonth(currentMonth), end: endOfMonth(currentMonth) })
       );
 
       let income = 0;
@@ -128,20 +132,40 @@ export default function AdminDashboard() {
   const totalPatients = patients.length;
   const totalDoctors = doctors.length;
   const upcomingAppointments = appointments.filter(
-    (a) => a.status === 'Pending'
+    (a) => a.status === 'Pending' && new Date(a.date) >= new Date()
   ).length;
   
   const recentAppointments = appointments
     .sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime())
     .slice(0, 5);
 
-  const chartData = doctors.map((doctor) => ({
-    name: doctor.name.replace('Dr. ', ''),
-    appointments: appointments.filter(
-      (a) => a.doctorId === doctor.id && a.status === 'Completed'
-    ).length,
-  }));
+  const getChartData = () => {
+    const now = new Date();
+    let interval: Interval;
 
+    switch (chartTimeRange) {
+      case 'week':
+        interval = { start: startOfWeek(now), end: endOfWeek(now) };
+        break;
+      case 'day':
+        interval = { start: startOfDay(now), end: endOfDay(now) };
+        break;
+      case 'month':
+      default:
+        interval = { start: startOfMonth(now), end: endOfMonth(now) };
+        break;
+    }
+
+    return doctors.map((doctor) => ({
+      name: doctor.name.replace('Dr. ', ''),
+      appointments: appointments.filter(
+        (a) => a.doctorId === doctor.id && a.status === 'Completed' && isWithinInterval(new Date(a.date), interval)
+      ).length,
+    }));
+  };
+
+  const chartData = getChartData();
+  
   const chartConfig = {
     appointments: {
       label: 'Completed Appointments',
@@ -225,7 +249,7 @@ export default function AdminDashboard() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              Monthly Income
+              This Month's Income
             </CardTitle>
             <IndianRupee className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
@@ -239,12 +263,24 @@ export default function AdminDashboard() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
         <Card className="lg:col-span-4">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <BarChart2 className="h-5 w-5" />
-              Doctor Performance
-            </CardTitle>
+            <div className="flex justify-between items-center">
+              <div className="flex items-center gap-2">
+                <BarChart2 className="h-5 w-5" />
+                <CardTitle>Doctor Performance</CardTitle>
+              </div>
+               <Select value={chartTimeRange} onValueChange={(value: ChartTimeRange) => setChartTimeRange(value)}>
+                <SelectTrigger className="w-[140px]">
+                  <SelectValue placeholder="Select range" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="month">This Month</SelectItem>
+                  <SelectItem value="week">This Week</SelectItem>
+                  <SelectItem value="day">Today</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
             <CardDescription>
-              Number of appointments completed by each doctor this month.
+              Number of appointments completed by each doctor.
             </CardDescription>
           </CardHeader>
           <CardContent className="pl-2">
