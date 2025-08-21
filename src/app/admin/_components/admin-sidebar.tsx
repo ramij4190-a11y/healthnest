@@ -38,7 +38,7 @@ export function AdminSidebar() {
       <SidebarHeader>
         <div className="flex items-center gap-2">
           <Logo />
-          <span className="text-xl font-semibold">CliniNext</span>
+          <span className="text-xl font-semibold">Health Nest Bardhaman</span>
         </div>
       </SidebarHeader>
       <SidebarContent className="p-2">

@@ -3,7 +3,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 
 export const metadata: Metadata = {
-  title: 'CliniNext',
+  title: 'Health Nest Bardhaman',
   description: 'A modern Clinic Management Web App',
 };
 

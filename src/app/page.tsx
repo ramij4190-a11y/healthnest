@@ -9,7 +9,7 @@ export default function Home() {
     <div className="flex flex-col min-h-screen">
       <header className="p-4 flex justify-start items-center">
         <Logo />
-        <h1 className="text-2xl font-bold ml-2">CliniNext</h1>
+        <h1 className="text-2xl font-bold ml-2">Health Nest Bardhaman</h1>
       </header>
       <main className="flex-grow flex items-center justify-center p-4 bg-gray-50 dark:bg-gray-900/50">
         <div className="w-full max-w-4xl mx-auto text-center">
@@ -17,7 +17,7 @@ export default function Home() {
             The Future of Clinic Management is Here
           </h2>
           <p className="text-lg md:text-xl text-muted-foreground mb-12 max-w-2xl mx-auto">
-            Streamline your clinic operations with CliniNext. Manage doctors, patients, and appointments with ease and efficiency.
+            Streamline your clinic operations with Health Nest Bardhaman. Manage doctors, patients, and appointments with ease and efficiency.
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <Card className="hover:shadow-xl transition-shadow duration-300">
@@ -62,7 +62,7 @@ export default function Home() {
         </div>
       </main>
       <footer className="p-4 text-center text-muted-foreground">
-        © {new Date().getFullYear()} CliniNext. All rights reserved.
+        © {new Date().getFullYear()} Health Nest Bardhaman. All rights reserved.
       </footer>
     </div>
   );
