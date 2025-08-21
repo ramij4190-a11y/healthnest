@@ -111,6 +111,7 @@ export default function PaymentsPage() {
         
         if (statementsToCreate.size === 0) {
             toast({ title: "Up to Date", description: "No new completed appointments to generate statements for." });
+            setIsGenerating(false);
             return;
         }
 
@@ -205,7 +206,7 @@ export default function PaymentsPage() {
           </TableHeader>
           <TableBody>
             {payments.map((payment) => (
-                <TableRow key={payment.id}>
+                <TableRow key={payment.paymentId}>
                   <TableCell className="font-medium">{format(new Date(payment.month), 'MMMM yyyy')}</TableCell>
                   <TableCell>{payment.doctorName}</TableCell>
                   <TableCell className="text-right">{payment.completedAppointments}</TableCell>
