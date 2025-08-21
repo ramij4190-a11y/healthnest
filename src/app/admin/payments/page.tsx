@@ -89,8 +89,9 @@ export default function PaymentsPage() {
                 statement.totalFees += fee;
                 statement.completedAppointments += 1;
             } else {
+                 const existingPayment = existingPayments.get(paymentId);
                  statementsToUpdate.set(paymentId, {
-                    id: existingPayments.get(paymentId)?.id || '', // Keep existing ID if present
+                    id: existingPayment?.id || '', // Keep existing ID if present
                     paymentId: paymentId,
                     doctorId: doctor.id,
                     doctorName: doctor.name,
@@ -98,9 +99,9 @@ export default function PaymentsPage() {
                     totalFees: fee,
                     doctorShare: 0, // will be calculated below
                     clinicShare: 0, // will be calculated below
-                    amountPaid: existingPayments.get(paymentId)?.amountPaid || 0,
-                    amountDue: existingPayments.get(paymentId)?.amountDue || 0,
-                    status: existingPayments.get(paymentId)?.status || 'Due',
+                    amountPaid: existingPayment?.amountPaid || 0,
+                    amountDue: existingPayment?.amountDue || 0,
+                    status: existingPayment?.status || 'Due',
                     completedAppointments: 1,
                     lastUpdated: format(new Date(), 'yyyy-MM-dd'),
                 });
@@ -113,11 +114,13 @@ export default function PaymentsPage() {
         statementsToUpdate.forEach(statement => {
             statement.doctorShare = statement.totalFees * DOCTOR_SHARE_PERCENTAGE;
             statement.clinicShare = statement.totalFees * CLINIC_SHARE_PERCENTAGE;
-            statement.amountDue = statement.doctorShare - statement.amountPaid;
             
+            // This is the core logic change
+            const amountDue = statement.doctorShare - statement.amountPaid;
+            statement.amountDue = amountDue > 0 ? amountDue : 0;
+
             if (statement.amountDue <= 0) {
                 statement.status = 'Paid';
-                statement.amountDue = 0;
             } else if (statement.amountPaid > 0) {
                 statement.status = 'Partially Paid';
             } else {
@@ -125,10 +128,10 @@ export default function PaymentsPage() {
             }
 
             const existing = existingPayments.get(statement.paymentId);
-            // Only update if there's a change in key metrics
+            // Only update if there's a change in key metrics or if it's new
             if (!existing || existing.completedAppointments !== statement.completedAppointments || existing.totalFees !== statement.totalFees) {
                  const docRef = statement.id ? doc(db, 'payment', statement.id) : doc(collection(db, 'payment'));
-                 batch.set(docRef, statement);
+                 batch.set(docRef, {...statement}); // Use spread to avoid issues with extra properties
                  updatesCount++;
             }
         });
@@ -226,7 +229,7 @@ export default function PaymentsPage() {
                            className={
                             payment.status === 'Paid' ? 'bg-green-500/80 text-white' : 
                             payment.status === 'Partially Paid' ? 'bg-blue-500/80 text-white' : 
-                            'bg-yellow-500/80 text-white'}>
+                            ''}>
                       {payment.status}
                     </Badge>
                   </TableCell>
