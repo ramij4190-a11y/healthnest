@@ -99,7 +99,7 @@ export default function PaymentsPage() {
                     doctorShare: 0, // will be calculated below
                     clinicShare: 0, // will be calculated below
                     amountPaid: existingPayments.get(paymentId)?.amountPaid || 0,
-                    amountDue: 0, // will be calculated below
+                    amountDue: existingPayments.get(paymentId)?.amountDue || 0,
                     status: existingPayments.get(paymentId)?.status || 'Due',
                     completedAppointments: 1,
                     lastUpdated: format(new Date(), 'yyyy-MM-dd'),
@@ -161,7 +161,7 @@ export default function PaymentsPage() {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: 'INR',
-    }).format(amount);
+    }).format(amount || 0);
   };
     
   if (loading) {
