@@ -2,6 +2,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 import {
   Card,
   CardContent,
@@ -24,10 +26,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { UploadCloud, Save, FileText } from 'lucide-react';
+import { UploadCloud, Save, FileText, Download } from 'lucide-react';
 import { doc, getDoc, collection, getDocs, query, where, addDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Patient, Appointment, PatientReport } from '@/lib/types';
+import type { Patient, Appointment, PatientReport, Doctor } from '@/lib/types';
 import { notFound, useParams } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
@@ -42,6 +44,7 @@ export default function PatientDetailPage() {
   const [patient, setPatient] = useState<Patient | null>(null);
   const [patientAppointments, setPatientAppointments] = useState<Appointment[]>([]);
   const [patientReports, setPatientReports] = useState<PatientReport[]>([]);
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
   const [newReportDetails, setNewReportDetails] = useState('');
   const [newReportTitle, setNewReportTitle] = useState('');
@@ -59,13 +62,15 @@ export default function PatientDetailPage() {
         const patientData = { id: patientDoc.id, ...patientDoc.data() } as Patient;
         setPatient(patientData);
         
-        const appointmentsQuery = query(collection(db, 'appointment'), where('patientId', '==', patientId));
-        const appointmentsSnapshot = await getDocs(appointmentsQuery);
-        setPatientAppointments(appointmentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment)));
+        const [appointmentsSnapshot, reportsSnapshot, doctorsSnapshot] = await Promise.all([
+          getDocs(query(collection(db, 'appointment'), where('patientId', '==', patientId))),
+          getDocs(query(collection(db, 'patientreport'), where('patientId', '==', patientId))),
+          getDocs(collection(db, 'doctor'))
+        ]);
 
-        const reportsQuery = query(collection(db, 'patientreport'), where('patientId', '==', patientId));
-        const reportsSnapshot = await getDocs(reportsQuery);
+        setPatientAppointments(appointmentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment)));
         setPatientReports(reportsSnapshot.docs.map(doc => ({id: doc.id, ...doc.data()} as PatientReport)));
+        setDoctors(doctorsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor)));
 
       } else {
         notFound();
@@ -86,7 +91,7 @@ export default function PatientDetailPage() {
 
   useEffect(() => {
     fetchPatientData();
-  }, [patientId]);
+  }, [patientId, toast]);
 
   const handleSubmitReport = async () => {
     if (!newReportTitle || !newReportDetails) {
@@ -126,6 +131,62 @@ export default function PatientDetailPage() {
         setIsSubmitting(false);
     }
   };
+
+  const handleDownloadPdf = async (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
+    const content = `
+      <div style="padding: 20px; font-family: Arial, sans-serif; color: black;">
+        <h1 style="text-align: center; color: #333; font-size: 24px;">Patient Report</h1>
+        <p style="text-align: center; font-size: 14px; color: #666;">Health Nest Bardhaman</p>
+        <hr style="border-top: 1px solid #eee; margin: 20px 0;" />
+        <h2 style="color: #444; font-size: 20px; border-bottom: 2px solid #eee; padding-bottom: 5px;">${report.title}</h2>
+        <p><strong>Date:</strong> ${report.submittedDate}</p>
+        <hr style="border-top: 1px solid #eee; margin: 20px 0;" />
+        <h3 style="color: #555; font-size: 18px;">Patient Details</h3>
+        <p><strong>Name:</strong> ${patient?.name || 'N/A'}</p>
+        <p><strong>Age:</strong> ${patient?.age || 'N/A'}</p>
+        <p><strong>Gender:</strong> ${patient?.gender || 'N/A'}</p>
+        <hr style="border-top: 1px solid #eee; margin: 20px 0;" />
+        <h3 style="color: #555; font-size: 18px;">Doctor Details</h3>
+        <p><strong>Name:</strong> ${doctor?.name || 'N/A'}</p>
+        <p><strong>Specialization:</strong> ${doctor?.specialization || 'N/A'}</p>
+        <hr style="border-top: 1px solid #eee; margin: 20px 0;" />
+        <h3 style="color: #555; font-size: 18px;">Report Details & Prescription</h3>
+        <p style="white-space: pre-wrap;">${report.details}</p>
+      </div>
+    `;
+
+    const reportElement = document.createElement('div');
+    reportElement.innerHTML = content;
+    // Set a defined width to ensure consistent rendering for html2canvas
+    reportElement.style.width = '800px'; 
+    document.body.appendChild(reportElement);
+
+    const canvas = await html2canvas(reportElement, { scale: 2 });
+    const imgData = canvas.toDataURL('image/png');
+    const pdf = new jsPDF('p', 'mm', 'a4');
+    const pdfWidth = pdf.internal.pageSize.getWidth();
+    const pdfHeight = pdf.internal.pageSize.getHeight();
+    const imgProps= pdf.getImageProperties(imgData);
+    const ratio = imgProps.height / imgProps.width;
+    const imgHeight = pdfWidth * ratio;
+    
+    let heightLeft = imgHeight;
+    let position = 0;
+
+    pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
+    heightLeft -= pdfHeight;
+
+    while (heightLeft > 0) {
+      position = heightLeft - imgHeight;
+      pdf.addPage();
+      pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
+      heightLeft -= pdfHeight;
+    }
+    
+    pdf.save(`report-${patient?.name}-${report.submittedDate}.pdf`);
+    document.body.removeChild(reportElement);
+  };
+
 
   if (loading) {
     return (
@@ -261,16 +322,26 @@ export default function PatientDetailPage() {
                             <TableHead>Date</TableHead>
                             <TableHead>Title</TableHead>
                             <TableHead>Doctor</TableHead>
+                             <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {patientReports.map(report => (
+                        {patientReports.map(report => {
+                          const doctor = doctors.find(d => d.id === report.doctorId);
+                          return (
                             <TableRow key={report.id}>
                                 <TableCell>{report.submittedDate}</TableCell>
                                 <TableCell className="font-medium flex items-center gap-2"><FileText className="h-4 w-4 text-muted-foreground" />{report.title}</TableCell>
-                                <TableCell>Dr. Lee</TableCell>
+                                <TableCell>{doctor?.name || 'N/A'}</TableCell>
+                                <TableCell className="text-right">
+                                  <Button variant="outline" size="sm" onClick={() => handleDownloadPdf(report, patient, doctor)}>
+                                    <Download className="mr-2 h-4 w-4" />
+                                    Download
+                                  </Button>
+                                </TableCell>
                             </TableRow>
-                        ))}
+                          )
+                        })}
                     </TableBody>
                 </Table>
             </CardContent>
