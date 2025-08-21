@@ -201,7 +201,7 @@ export default function PaymentsPage() {
           </TableHeader>
           <TableBody>
             {payments.map((payment) => (
-                <TableRow key={payment.id}>
+                <TableRow key={payment.paymentId}>
                   <TableCell className="font-medium">{format(new Date(payment.month), 'MMMM yyyy')}</TableCell>
                   <TableCell>{payment.doctorName}</TableCell>
                   <TableCell className="text-right">{payment.completedAppointments}</TableCell>
