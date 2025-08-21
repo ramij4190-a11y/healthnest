@@ -24,7 +24,8 @@ import type { Appointment, Doctor, Payment } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
-import { format, getMonth, getYear, startOfMonth, endOfMonth } from 'date-fns';
+import { format } from 'date-fns';
+import { PaymentUpdateDialog } from './_components/payment-update-dialog';
 
 const DOCTOR_SHARE_PERCENTAGE = 0.8;
 const CLINIC_SHARE_PERCENTAGE = 0.2;
@@ -33,6 +34,8 @@ export default function PaymentsPage() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
   const { toast } = useToast();
 
   const fetchPayments = async () => {
@@ -41,7 +44,6 @@ export default function PaymentsPage() {
       const paymentsSnapshot = await getDocs(collection(db, 'payment'));
       const paymentData = paymentsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Payment));
       
-      // Filter out any malformed data before sorting
       const validPayments = paymentData.filter(p => p.month && p.doctorName);
       
       setPayments(validPayments.sort((a, b) => b.month.localeCompare(a.month) || a.doctorName.localeCompare(b.doctorName)));
@@ -68,10 +70,10 @@ export default function PaymentsPage() {
         ]);
 
         const doctors = doctorsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor));
-        const completedAppointments = appointmentsSnapshot.docs.map(doc => doc.data() as Appointment);
-        const existingPayments = paymentsSnapshot.docs.map(doc => (doc.data() as Payment).paymentId);
-
-        const statementsToCreate = new Map<string, Payment>();
+        const completedAppointments = appointmentsSnapshot.docs.map(doc => ({id: doc.id, ...doc.data()} as Appointment));
+        const existingPayments = new Map(paymentsSnapshot.docs.map(doc => [(doc.data() as Payment).paymentId, {id: doc.id, ...doc.data()} as Payment]));
+        
+        const statementsToUpdate = new Map<string, Payment>();
 
         for (const app of completedAppointments) {
             const doctor = doctors.find(d => d.id === app.doctorId);
@@ -79,50 +81,67 @@ export default function PaymentsPage() {
 
             const appMonth = format(new Date(app.date), 'yyyy-MM');
             const paymentId = `${app.doctorId}-${appMonth}`;
-
-            // Skip if a payment record for this doctor and month already exists
-            if (existingPayments.includes(paymentId)) {
-                continue;
-            }
-
+            
             const fee = doctor.fees;
-            if (statementsToCreate.has(paymentId)) {
-                const statement = statementsToCreate.get(paymentId)!;
+
+            if (statementsToUpdate.has(paymentId)) {
+                const statement = statementsToUpdate.get(paymentId)!;
                 statement.totalFees += fee;
-                statement.doctorShare += fee * DOCTOR_SHARE_PERCENTAGE;
-                statement.clinicShare += fee * CLINIC_SHARE_PERCENTAGE;
                 statement.completedAppointments += 1;
             } else {
-                statementsToCreate.set(paymentId, {
-                    id: '', // Firestore will generate this
+                 statementsToUpdate.set(paymentId, {
+                    id: existingPayments.get(paymentId)?.id || '', // Keep existing ID if present
                     paymentId: paymentId,
                     doctorId: doctor.id,
                     doctorName: doctor.name,
                     month: appMonth,
                     totalFees: fee,
-                    doctorShare: fee * DOCTOR_SHARE_PERCENTAGE,
-                    clinicShare: fee * CLINIC_SHARE_PERCENTAGE,
-                    status: 'Due',
+                    doctorShare: 0, // will be calculated below
+                    clinicShare: 0, // will be calculated below
+                    amountPaid: existingPayments.get(paymentId)?.amountPaid || 0,
+                    amountDue: 0, // will be calculated below
+                    status: existingPayments.get(paymentId)?.status || 'Due',
                     completedAppointments: 1,
-                    paidDate: null,
+                    lastUpdated: format(new Date(), 'yyyy-MM-dd'),
                 });
             }
         }
+
+        const batch = writeBatch(db);
+        let updatesCount = 0;
         
-        if (statementsToCreate.size === 0) {
+        statementsToUpdate.forEach(statement => {
+            statement.doctorShare = statement.totalFees * DOCTOR_SHARE_PERCENTAGE;
+            statement.clinicShare = statement.totalFees * CLINIC_SHARE_PERCENTAGE;
+            statement.amountDue = statement.doctorShare - statement.amountPaid;
+            
+            if (statement.amountDue <= 0) {
+                statement.status = 'Paid';
+                statement.amountDue = 0;
+            } else if (statement.amountPaid > 0) {
+                statement.status = 'Partially Paid';
+            } else {
+                statement.status = 'Due';
+            }
+
+            const existing = existingPayments.get(statement.paymentId);
+            // Only update if there's a change in key metrics
+            if (!existing || existing.completedAppointments !== statement.completedAppointments || existing.totalFees !== statement.totalFees) {
+                 const docRef = statement.id ? doc(db, 'payment', statement.id) : doc(collection(db, 'payment'));
+                 batch.set(docRef, statement);
+                 updatesCount++;
+            }
+        });
+        
+        if (updatesCount === 0) {
             toast({ title: "Up to Date", description: "No new completed appointments to generate statements for." });
             setIsGenerating(false);
             return;
         }
 
-        const batch = writeBatch(db);
-        statementsToCreate.forEach(statement => {
-            const docRef = doc(collection(db, 'payment'));
-            batch.set(docRef, statement);
-        });
         await batch.commit();
 
-        toast({ title: "Success", description: `${statementsToCreate.size} new payment statement(s) generated.` });
+        toast({ title: "Success", description: `${updatesCount} payment statement(s) were created or updated.` });
         fetchPayments(); // Refresh the list
 
     } catch (error) {
@@ -132,24 +151,10 @@ export default function PaymentsPage() {
       setIsGenerating(false);
     }
   }
-
-  const handleMarkAsPaid = async (paymentId: string) => {
-    if (!paymentId) {
-        toast({ title: "Error", description: "Invalid payment ID.", variant: "destructive" });
-        return;
-    }
-    try {
-        const paymentRef = doc(db, 'payment', paymentId);
-        await updateDoc(paymentRef, {
-            status: 'Paid',
-            paidDate: format(new Date(), 'yyyy-MM-dd')
-        });
-        toast({ title: "Success", description: "Payment marked as paid." });
-        fetchPayments(); // Refresh list
-    } catch(error) {
-        console.error("Error updating payment status:", error);
-        toast({ title: "Error", description: "Failed to update payment status.", variant: "destructive" });
-    }
+  
+  const handleUpdateClick = (payment: Payment) => {
+    setSelectedPayment(payment);
+    setIsFormOpen(true);
   }
 
   const formatCurrency = (amount: number) => {
@@ -178,6 +183,7 @@ export default function PaymentsPage() {
   }
 
   return (
+    <>
     <Card>
       <CardHeader>
         <div className="flex justify-between items-start">
@@ -188,7 +194,7 @@ export default function PaymentsPage() {
                 </CardDescription>
             </div>
             <Button onClick={generateStatements} disabled={isGenerating}>
-                {isGenerating ? 'Generating...' : 'Generate Monthly Statements'}
+                {isGenerating ? 'Generating...' : 'Generate/Update Statements'}
             </Button>
         </div>
       </CardHeader>
@@ -199,6 +205,8 @@ export default function PaymentsPage() {
               <TableHead>Month</TableHead>
               <TableHead>Doctor</TableHead>
               <TableHead className="text-right">Completed Appts</TableHead>
+              <TableHead className="text-right">Total Payable</TableHead>
+              <TableHead className="text-right">Amount Paid</TableHead>
               <TableHead className="text-right">Amount Due</TableHead>
               <TableHead className="text-center">Status</TableHead>
               <TableHead className="text-right">Actions</TableHead>
@@ -210,31 +218,44 @@ export default function PaymentsPage() {
                   <TableCell className="font-medium">{format(new Date(payment.month), 'MMMM yyyy')}</TableCell>
                   <TableCell>{payment.doctorName}</TableCell>
                   <TableCell className="text-right">{payment.completedAppointments}</TableCell>
-                  <TableCell className="text-right font-semibold text-destructive">{formatCurrency(payment.doctorShare)}</TableCell>
+                  <TableCell className="text-right">{formatCurrency(payment.doctorShare)}</TableCell>
+                  <TableCell className="text-right text-green-600">{formatCurrency(payment.amountPaid)}</TableCell>
+                  <TableCell className="text-right font-semibold text-destructive">{formatCurrency(payment.amountDue)}</TableCell>
                   <TableCell className="text-center">
-                    <Badge variant={payment.status === 'Paid' ? 'default' : 'secondary'} className={payment.status === 'Paid' ? 'bg-green-500/80 text-white' : 'bg-yellow-500/80 text-white'}>
+                    <Badge variant={payment.status === 'Paid' ? 'default' : payment.status === 'Partially Paid' ? 'secondary' : 'destructive'} 
+                           className={
+                            payment.status === 'Paid' ? 'bg-green-500/80 text-white' : 
+                            payment.status === 'Partially Paid' ? 'bg-blue-500/80 text-white' : 
+                            'bg-yellow-500/80 text-white'}>
                       {payment.status}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    {payment.status === 'Due' ? (
-                       <Button size="sm" onClick={() => handleMarkAsPaid(payment.id)}>
-                         Mark as Paid
+                    {payment.status !== 'Paid' ? (
+                       <Button size="sm" onClick={() => handleUpdateClick(payment)}>
+                         Update Payment
                        </Button>
                     ) : (
-                        <span className="text-sm text-muted-foreground">Paid on {payment.paidDate}</span>
+                        <span className="text-sm text-muted-foreground">Fully Paid</span>
                     )}
                   </TableCell>
                 </TableRow>
             ))}
             {payments.length === 0 && (
                 <TableRow>
-                    <TableCell colSpan={6} className="text-center">No payment statements found. Try generating them.</TableCell>
+                    <TableCell colSpan={8} className="text-center">No payment statements found. Try generating them.</TableCell>
                 </TableRow>
             )}
           </TableBody>
         </Table>
       </CardContent>
     </Card>
+    <PaymentUpdateDialog
+        isOpen={isFormOpen}
+        onOpenChange={setIsFormOpen}
+        payment={selectedPayment}
+        onFormSubmit={fetchPayments}
+    />
+    </>
   );
 }

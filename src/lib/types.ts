@@ -72,7 +72,9 @@ export type Payment = {
   totalFees: number;
   doctorShare: number;
   clinicShare: number;
-  status: 'Paid' | 'Due';
+  amountPaid: number;
+  amountDue: number;
+  status: 'Paid' | 'Due' | 'Partially Paid';
   completedAppointments: number;
-  paidDate: string | null;
+  lastUpdated: string;
 }
