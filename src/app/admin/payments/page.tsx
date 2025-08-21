@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -38,7 +39,8 @@ export default function PaymentsPage() {
     try {
       const paymentsSnapshot = await getDocs(collection(db, 'payment'));
       const paymentData = paymentsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Payment));
-      setPayments(paymentData.sort((a, b) => b.month.localeCompare(a.month) || a.doctorName.localeCompare(b.doctorName)));
+      const validPayments = paymentData.filter(p => p.month && p.doctorName);
+      setPayments(validPayments.sort((a, b) => b.month.localeCompare(a.month) || a.doctorName.localeCompare(b.doctorName)));
     } catch (error) {
       console.error("Error fetching payments:", error);
       toast({ title: "Error", description: "Could not fetch payment data.", variant: "destructive" });
