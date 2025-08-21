@@ -90,17 +90,19 @@ export default function PaymentsPage() {
                 statement.completedAppointments += 1;
             } else {
                  const existingPayment = existingPayments.get(paymentId);
+                 const newDocRef = doc(collection(db, 'payment'));
+
                  statementsToUpdate.set(paymentId, {
-                    id: existingPayment?.id || '', // Keep existing ID if present
+                    id: existingPayment?.id || newDocRef.id,
                     paymentId: paymentId,
                     doctorId: doctor.id,
                     doctorName: doctor.name,
                     month: appMonth,
                     totalFees: fee,
-                    doctorShare: 0, // will be calculated below
-                    clinicShare: 0, // will be calculated below
+                    doctorShare: 0, 
+                    clinicShare: 0,
                     amountPaid: existingPayment?.amountPaid || 0,
-                    amountDue: existingPayment?.amountDue || 0,
+                    amountDue: 0, 
                     status: existingPayment?.status || 'Due',
                     completedAppointments: 1,
                     lastUpdated: format(new Date(), 'yyyy-MM-dd'),
@@ -115,7 +117,6 @@ export default function PaymentsPage() {
             statement.doctorShare = statement.totalFees * DOCTOR_SHARE_PERCENTAGE;
             statement.clinicShare = statement.totalFees * CLINIC_SHARE_PERCENTAGE;
             
-            // This is the core logic change
             const amountDue = statement.doctorShare - statement.amountPaid;
             statement.amountDue = amountDue > 0 ? amountDue : 0;
 
@@ -126,12 +127,17 @@ export default function PaymentsPage() {
             } else {
                 statement.status = 'Due';
             }
+            
+            statement.amountDue = statement.doctorShare - statement.amountPaid;
+             if (statement.amountPaid === 0) {
+              statement.amountDue = statement.doctorShare;
+            }
+
 
             const existing = existingPayments.get(statement.paymentId);
-            // Only update if there's a change in key metrics or if it's new
-            if (!existing || existing.completedAppointments !== statement.completedAppointments || existing.totalFees !== statement.totalFees) {
-                 const docRef = statement.id ? doc(db, 'payment', statement.id) : doc(collection(db, 'payment'));
-                 batch.set(docRef, {...statement}); // Use spread to avoid issues with extra properties
+            if (!existing || existing.completedAppointments !== statement.completedAppointments || existing.totalFees !== statement.totalFees || existing.amountPaid !== statement.amountPaid) {
+                 const docRef = doc(db, 'payment', statement.id);
+                 batch.set(docRef, {...statement});
                  updatesCount++;
             }
         });
@@ -145,7 +151,7 @@ export default function PaymentsPage() {
         await batch.commit();
 
         toast({ title: "Success", description: `${updatesCount} payment statement(s) were created or updated.` });
-        fetchPayments(); // Refresh the list
+        fetchPayments();
 
     } catch (error) {
       console.error("Error generating statements:", error);
