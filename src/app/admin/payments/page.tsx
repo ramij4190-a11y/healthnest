@@ -60,7 +60,7 @@ export default function PaymentsPage() {
                 const summaries = doctors.map(doctor => {
                     const doctorAppointments = completedAppointments.filter(a => a.doctorId === doctor.id);
                     const totalAppointments = doctorAppointments.length;
-                    const totalFees = totalAppointments * doctor.fees;
+                    const totalFees = totalAppointments * (doctor.fees || 0);
 
                     const doctorPayments = payments.filter(p => p.doctorId === doctor.id);
                     const totalPaid = doctorPayments.reduce((acc, p) => acc + p.amountPaid, 0);
@@ -160,66 +160,66 @@ export default function PaymentsPage() {
           </TableHeader>
           <TableBody>
             {paymentSummaries.map((summary) => (
-                <Collapsible asChild key={summary.doctor.id}>
-                    <>
-                    <TableRow>
-                        <TableCell className="font-medium">{summary.doctor.name}</TableCell>
-                        <TableCell className="text-right">{summary.totalAppointments}</TableCell>
-                        <TableCell className="text-right">{formatCurrency(summary.totalFees)}</TableCell>
-                        <TableCell className="text-right text-green-600">{formatCurrency(summary.totalPaid)}</TableCell>
-                        <TableCell className="text-right font-semibold text-destructive">{formatCurrency(summary.totalDue)}</TableCell>
-                        <TableCell>
-                            {summary.lastPaymentDate ? format(parseISO(summary.lastPaymentDate), 'PP') : 'N/A'}
-                        </TableCell>
-                        <TableCell className="text-right flex items-center justify-end gap-2">
-                            <Button size="sm" onClick={() => handleUpdateClick(summary)}>
-                                <Receipt className="mr-2 h-4 w-4" />
-                                Update Payment
-                            </Button>
-                            {summary.paymentHistory.length > 0 && (
-                                <CollapsibleTrigger asChild>
-                                    <Button variant="outline" size="icon" className="h-9 w-9">
-                                        <ChevronsUpDown className="h-4 w-4" />
-                                        <span className="sr-only">Toggle History</span>
-                                    </Button>
-                                </CollapsibleTrigger>
-                            )}
-                        </TableCell>
-                    </TableRow>
-                    {summary.paymentHistory.length > 0 && (
-                        <CollapsibleContent asChild>
-                            <TableRow>
-                                <TableCell colSpan={7} className="p-0">
-                                    <div className="p-4 bg-muted/50">
-                                        <div className="flex items-center gap-2 mb-2">
-                                          <History className="h-5 w-5" />
-                                          <h4 className="font-semibold">Payment History for {summary.doctor.name}</h4>
-                                        </div>
-                                        <Table>
-                                            <TableHeader>
-                                                <TableRow>
-                                                    <TableHead>Date</TableHead>
-                                                    <TableHead className="text-right">Amount Paid</TableHead>
-                                                    <TableHead className="text-right">Remaining Due After Txn</TableHead>
-                                                </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
-                                                {summary.paymentHistory.map(p => (
-                                                    <TableRow key={p.id}>
-                                                        <TableCell>{format(parseISO(p.date), 'Pp')}</TableCell>
-                                                        <TableCell className="text-right">{formatCurrency(p.amountPaid)}</TableCell>
-                                                        <TableCell className="text-right font-medium text-destructive">{formatCurrency(p.remainingDue)}</TableCell>
-                                                    </TableRow>
-                                                ))}
-                                            </TableBody>
-                                        </Table>
+              <Collapsible asChild key={summary.doctor.id}>
+                <>
+                  <TableRow>
+                    <TableCell className="font-medium">{summary.doctor.name}</TableCell>
+                    <TableCell className="text-right">{summary.totalAppointments}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(summary.totalFees)}</TableCell>
+                    <TableCell className="text-right text-green-600">{formatCurrency(summary.totalPaid)}</TableCell>
+                    <TableCell className="text-right font-semibold text-destructive">{formatCurrency(summary.totalDue)}</TableCell>
+                    <TableCell>
+                        {summary.lastPaymentDate ? format(parseISO(summary.lastPaymentDate), 'PP') : 'N/A'}
+                    </TableCell>
+                    <TableCell className="text-right flex items-center justify-end gap-2">
+                        <Button size="sm" onClick={() => handleUpdateClick(summary)}>
+                            <Receipt className="mr-2 h-4 w-4" />
+                            Update Payment
+                        </Button>
+                        {summary.paymentHistory.length > 0 && (
+                            <CollapsibleTrigger asChild>
+                                <Button variant="outline" size="icon" className="h-9 w-9">
+                                    <ChevronsUpDown className="h-4 w-4" />
+                                    <span className="sr-only">Toggle History</span>
+                                </Button>
+                            </CollapsibleTrigger>
+                        )}
+                    </TableCell>
+                  </TableRow>
+                  {summary.paymentHistory.length > 0 && (
+                    <CollapsibleContent asChild>
+                        <TableRow>
+                            <TableCell colSpan={7} className="p-0">
+                                <div className="p-4 bg-muted/50">
+                                    <div className="flex items-center gap-2 mb-2">
+                                      <History className="h-5 w-5" />
+                                      <h4 className="font-semibold">Payment History for {summary.doctor.name}</h4>
                                     </div>
-                                </TableCell>
-                            </TableRow>
-                        </CollapsibleContent>
-                    )}
-                    </>
-                </Collapsible>
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>Date</TableHead>
+                                                <TableHead className="text-right">Amount Paid</TableHead>
+                                                <TableHead className="text-right">Remaining Due After Txn</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {summary.paymentHistory.map(p => (
+                                                <TableRow key={p.id}>
+                                                    <TableCell>{format(parseISO(p.date), 'Pp')}</TableCell>
+                                                    <TableCell className="text-right">{formatCurrency(p.amountPaid)}</TableCell>
+                                                    <TableCell className="text-right font-medium text-destructive">{formatCurrency(p.remainingDue)}</TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            </TableCell>
+                        </TableRow>
+                    </CollapsibleContent>
+                  )}
+                </>
+              </Collapsible>
             ))}
             {paymentSummaries.length === 0 && (
                 <TableRow>
