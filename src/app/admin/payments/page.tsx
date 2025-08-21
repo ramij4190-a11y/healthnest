@@ -46,7 +46,7 @@ export default function PaymentsPage() {
       
       const validPayments = paymentData.filter(p => p.month && p.doctorName);
       
-      setPayments(validPayments.sort((a, b) => b.month.localeCompare(a.month) || a.doctorName.localeCompare(b.doctorName)));
+      setPayments(validPayments.sort((a, b) => (b.month || '').localeCompare(a.month || '') || (a.doctorName || '').localeCompare(b.doctorName || '')));
     } catch (error) {
       console.error("Error fetching payments:", error);
       toast({ title: "Error", description: "Could not fetch payment data.", variant: "destructive" });
@@ -226,7 +226,7 @@ export default function PaymentsPage() {
           <TableBody>
             {payments.map((payment) => (
                 <TableRow key={payment.paymentId}>
-                  <TableCell className="font-medium">{format(new Date(payment.month), 'MMMM yyyy')}</TableCell>
+                  <TableCell className="font-medium">{payment.month ? format(new Date(payment.month), 'MMMM yyyy') : 'N/A'}</TableCell>
                   <TableCell>{payment.doctorName}</TableCell>
                   <TableCell className="text-right">{payment.completedAppointments}</TableCell>
                   <TableCell className="text-right">{formatCurrency(payment.doctorShare)}</TableCell>
@@ -273,3 +273,5 @@ export default function PaymentsPage() {
     </>
   );
 }
+
+    
