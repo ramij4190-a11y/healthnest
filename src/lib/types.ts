@@ -62,17 +62,3 @@ export type PatientReport = {
   details: string;
   attachmentUrl?: string;
 };
-
-export type Payment = {
-  id: string;
-  doctorId: string;
-  doctorName: string;
-  doctorFee: number;
-  completedAppointments: number;
-  totalAmount: number;
-  doctorEarnings: number;
-  clinicEarnings: number;
-  month: string; // e.g., "YYYY-MM"
-  status: 'Paid' | 'Due';
-  paidDate?: string; // e.g., "YYYY-MM-DD"
-};
