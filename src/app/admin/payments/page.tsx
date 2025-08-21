@@ -161,7 +161,7 @@ export default function PaymentsPage() {
           <TableBody>
             {paymentSummaries.map((summary) => (
                 <Collapsible asChild key={summary.doctor.id}>
-                    <>
+                    <tbody >
                     <TableRow>
                     <TableCell className="font-medium">{summary.doctor.name}</TableCell>
                     <TableCell className="text-right">{summary.totalAppointments}</TableCell>
@@ -218,7 +218,7 @@ export default function PaymentsPage() {
                             </TableRow>
                         </CollapsibleContent>
                     )}
-                    </>
+                    </tbody>
                 </Collapsible>
             ))}
             {paymentSummaries.length === 0 && (
