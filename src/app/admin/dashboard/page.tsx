@@ -25,6 +25,7 @@ import {
   CheckCircle,
   BarChart2,
   Database,
+  IndianRupee,
 } from 'lucide-react';
 import {
   ChartContainer,
@@ -34,12 +35,13 @@ import {
   ChartLegendContent,
 } from '@/components/ui/chart';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
-import { collection, getDocs, doc, writeBatch } from 'firebase/firestore';
+import { collection, getDocs, doc, writeBatch, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, Patient, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { seedDatabase } from '@/lib/seed';
 import { useToast } from "@/hooks/use-toast"
+import { format } from 'date-fns';
 
 export default function AdminDashboard() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -47,6 +49,7 @@ export default function AdminDashboard() {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSeeding, setIsSeeding] = useState(false);
+  const [monthlyIncome, setMonthlyIncome] = useState(0);
   const { toast } = useToast();
 
   const fetchData = async () => {
@@ -62,15 +65,29 @@ export default function AdminDashboard() {
         getDocs(collection(db, 'doctor')),
       ]);
 
-      setAppointments(
-        appointmentsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Appointment))
+      const appointmentsData = appointmentsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Appointment));
+      const patientsData = patientsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Patient));
+      const doctorsData = doctorsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Doctor));
+      
+      setAppointments(appointmentsData);
+      setPatients(patientsData);
+      setDoctors(doctorsData);
+
+      // Calculate this month's income
+      const currentMonth = format(new Date(), 'yyyy-MM');
+      const completedAppointmentsThisMonth = appointmentsData.filter(app => 
+        app.status === 'Completed' && app.date.startsWith(currentMonth)
       );
-      setPatients(
-        patientsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Patient))
-      );
-      setDoctors(
-        doctorsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Doctor))
-      );
+
+      let income = 0;
+      completedAppointmentsThisMonth.forEach(app => {
+        const doctor = doctorsData.find(d => d.id === app.doctorId);
+        if (doctor) {
+          income += doctor.fees * 0.20; // 20% clinic share
+        }
+      });
+      setMonthlyIncome(income);
+
     } catch (error) {
       console.error('Error fetching data:', error);
        toast({
@@ -113,10 +130,10 @@ export default function AdminDashboard() {
   const upcomingAppointments = appointments.filter(
     (a) => a.status === 'Pending'
   ).length;
-  const completedAppointments = appointments.filter(
-    (a) => a.status === 'Completed'
-  ).length;
-  const recentAppointments = appointments.slice(0, 5);
+  
+  const recentAppointments = appointments
+    .sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    .slice(0, 5);
 
   const chartData = doctors.map((doctor) => ({
     name: doctor.name.replace('Dr. ', ''),
@@ -132,6 +149,13 @@ export default function AdminDashboard() {
     },
   };
   
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+    }).format(amount);
+  };
+
   if (loading) {
     return (
         <div className="flex flex-col gap-6">
@@ -201,13 +225,13 @@ export default function AdminDashboard() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              Completed Appointments
+              Monthly Income
             </CardTitle>
-            <CheckCircle className="h-4 w-4 text-muted-foreground" />
+            <IndianRupee className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{completedAppointments}</div>
-            <p className="text-xs text-muted-foreground">{completedAppointments > 0 ? 'This month' : 'No data'}</p>
+            <div className="text-2xl font-bold">{formatCurrency(monthlyIncome)}</div>
+            <p className="text-xs text-muted-foreground">Clinic's share for this month</p>
           </CardContent>
         </Card>
       </div>

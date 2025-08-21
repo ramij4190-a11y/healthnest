@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import {
   Table,
   TableBody,
@@ -16,53 +16,115 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { collection, getDocs, query, where, writeBatch, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Appointment, Doctor } from '@/lib/types';
+import type { Appointment, Doctor, Payment } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
+import { format, startOfMonth, endOfMonth, subMonths, getMonth, getYear } from 'date-fns';
+import { useToast } from '@/hooks/use-toast';
 
 const DOCTOR_SHARE_PERCENTAGE = 0.8;
 
 export default function PaymentsPage() {
-  const [doctorEarnings, setDoctorEarnings] = useState<any[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const { toast } = useToast();
+
+  const fetchPayments = async () => {
+    setLoading(true);
+    try {
+      const paymentsSnapshot = await getDocs(collection(db, 'payment'));
+      const paymentData = paymentsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Payment));
+      setPayments(paymentData.sort((a, b) => b.month.localeCompare(a.month) || a.doctorName.localeCompare(b.doctorName)));
+    } catch (error) {
+      console.error("Error fetching payments:", error);
+      toast({ title: "Error", description: "Could not fetch payment data.", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [doctorsSnapshot, appointmentsSnapshot] = await Promise.all([
-          getDocs(collection(db, 'doctor')),
-          getDocs(query(collection(db, 'appointment'), where('status', '==', 'Completed'))),
-        ]);
-
-        const doctors = doctorsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Doctor));
-        const completedAppointments = appointmentsSnapshot.docs.map((doc) => doc.data() as Appointment);
-
-        const earnings = doctors.map(doctor => {
-            const myCompletedAppointments = completedAppointments.filter(app => app.doctorId === doctor.id);
-            const totalAmount = myCompletedAppointments.length * doctor.fees;
-            const earningsForDoctor = totalAmount * DOCTOR_SHARE_PERCENTAGE;
-            const clinicShare = totalAmount - earningsForDoctor;
-
-            return {
-                ...doctor,
-                completedAppointments: myCompletedAppointments.length,
-                totalAmount,
-                doctorEarnings: earningsForDoctor,
-                clinicEarnings: clinicShare
-            }
-        })
-
-        setDoctorEarnings(earnings);
-
-      } catch (error) {
-        console.error("Error fetching data:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
+    fetchPayments();
   }, []);
+
+  const handleGeneratePayments = async () => {
+    setIsProcessing(true);
+    toast({ title: "Processing...", description: "Generating payment statements for last month." });
+    try {
+        const lastMonth = subMonths(new Date(), 1);
+        const monthStr = format(lastMonth, 'yyyy-MM');
+
+        const doctorsSnapshot = await getDocs(collection(db, 'doctor'));
+        const doctors = doctorsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor));
+        
+        const appointmentsSnapshot = await getDocs(query(collection(db, 'appointment'), where('status', '==', 'Completed')));
+        const allCompletedAppointments = appointmentsSnapshot.docs.map(doc => doc.data() as Appointment);
+
+        const batch = writeBatch(db);
+
+        for (const doctor of doctors) {
+            const paymentId = `${monthStr}-${doctor.id}`;
+            const paymentRef = doc(db, 'payment', paymentId);
+
+            const appointmentsThisMonth = allCompletedAppointments.filter(app => {
+                const appDate = new Date(app.date);
+                return app.doctorId === doctor.id && 
+                       getYear(appDate) === getYear(lastMonth) &&
+                       getMonth(appDate) === getMonth(lastMonth);
+            });
+
+            if (appointmentsThisMonth.length > 0) {
+                const totalAmount = appointmentsThisMonth.length * doctor.fees;
+                const doctorEarnings = totalAmount * DOCTOR_SHARE_PERCENTAGE;
+                const clinicEarnings = totalAmount - doctorEarnings;
+
+                const paymentData: Payment = {
+                    id: paymentId,
+                    doctorId: doctor.id,
+                    doctorName: doctor.name,
+                    doctorFee: doctor.fees,
+                    completedAppointments: appointmentsThisMonth.length,
+                    totalAmount,
+                    doctorEarnings,
+                    clinicEarnings,
+                    month: monthStr,
+                    status: 'Due',
+                };
+                batch.set(paymentRef, paymentData, { merge: true });
+            }
+        }
+        
+        await batch.commit();
+        toast({ title: "Success", description: `Payment statements for ${monthStr} generated.` });
+        fetchPayments();
+
+    } catch (error) {
+        console.error("Error generating payments:", error);
+        toast({ title: "Error", description: "Failed to generate payment statements.", variant: "destructive" });
+    } finally {
+        setIsProcessing(false);
+    }
+  }
+
+  const handleMarkAsPaid = async (paymentId: string) => {
+    try {
+        const paymentRef = doc(db, 'payment', paymentId);
+        await updateDoc(paymentRef, {
+            status: 'Paid',
+            paidDate: format(new Date(), 'yyyy-MM-dd')
+        });
+        toast({ title: 'Success', description: 'Payment marked as paid.' });
+        fetchPayments();
+    } catch (error) {
+        console.error("Error updating payment:", error);
+        toast({ title: "Error", description: "Could not update payment status.", variant: "destructive" });
+    }
+  };
+
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-IN', {
@@ -92,34 +154,56 @@ export default function PaymentsPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Doctor Payments & Earnings</CardTitle>
-        <CardDescription>
-          Track earnings based on completed appointments (80% to doctor).
-        </CardDescription>
+        <div className="flex justify-between items-start">
+            <div>
+                <CardTitle>Doctor Payment Statements</CardTitle>
+                <CardDescription>
+                Monthly statements for all doctors. Earnings are 80% of total fees.
+                </CardDescription>
+            </div>
+            <Button onClick={handleGeneratePayments} disabled={isProcessing}>
+                {isProcessing ? 'Generating...' : 'Generate Last Month\'s Payments'}
+            </Button>
+        </div>
       </CardHeader>
       <CardContent>
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>Month</TableHead>
               <TableHead>Doctor</TableHead>
-              <TableHead>Fee</TableHead>
-              <TableHead className="text-right">Completed Appointments</TableHead>
-              <TableHead className="text-right">Total Fees Collected</TableHead>
-              <TableHead className="text-right">Doctor's Share (80%)</TableHead>
-              <TableHead className="text-right">Clinic's Share (20%)</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-right">Completed Appts</TableHead>
+              <TableHead className="text-right">Doctor's Share</TableHead>
+              <TableHead className="text-right">Clinic's Share</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {doctorEarnings.map((earning) => (
-                <TableRow key={earning.id}>
-                  <TableCell className="font-medium">{earning.name}</TableCell>
-                  <TableCell>{formatCurrency(earning.fees)}</TableCell>
-                  <TableCell className="text-right">{earning.completedAppointments}</TableCell>
-                  <TableCell className="text-right">{formatCurrency(earning.totalAmount)}</TableCell>
-                  <TableCell className="text-right font-semibold text-green-600">{formatCurrency(earning.doctorEarnings)}</TableCell>
-                  <TableCell className="text-right font-semibold text-blue-600">{formatCurrency(earning.clinicEarnings)}</TableCell>
+            {payments.map((payment) => (
+                <TableRow key={payment.id}>
+                  <TableCell className="font-medium">{payment.month}</TableCell>
+                  <TableCell>{payment.doctorName}</TableCell>
+                  <TableCell>
+                      <Badge variant={payment.status === 'Paid' ? 'default' : 'secondary'} className={payment.status === 'Paid' ? 'bg-green-500/80 text-white' : ''}>
+                          {payment.status}
+                      </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">{payment.completedAppointments}</TableCell>
+                  <TableCell className="text-right font-semibold text-green-600">{formatCurrency(payment.doctorEarnings)}</TableCell>
+                  <TableCell className="text-right font-semibold text-blue-600">{formatCurrency(payment.clinicEarnings)}</TableCell>
+                  <TableCell className="text-right">
+                      {payment.status === 'Due' && (
+                          <Button size="sm" onClick={() => handleMarkAsPaid(payment.id)}>Mark as Paid</Button>
+                      )}
+                  </TableCell>
                 </TableRow>
             ))}
+            {payments.length === 0 && (
+                <TableRow>
+                    <TableCell colSpan={7} className="text-center">No payment statements found. Try generating for last month.</TableCell>
+                </TableRow>
+            )}
           </TableBody>
         </Table>
       </CardContent>

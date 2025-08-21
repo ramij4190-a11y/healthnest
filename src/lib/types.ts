@@ -1,4 +1,5 @@
 
+
 export type Doctor = {
   id: string;
   name: string;
@@ -65,11 +66,13 @@ export type PatientReport = {
 export type Payment = {
   id: string;
   doctorId: string;
+  doctorName: string;
+  doctorFee: number;
   completedAppointments: number;
-  feePerAppointment: number;
-  doctorSharePercentage: number;
   totalAmount: number;
   doctorEarnings: number;
   clinicEarnings: number;
-  period: string;
+  month: string; // e.g., "YYYY-MM"
+  status: 'Paid' | 'Due';
+  paidDate?: string; // e.g., "YYYY-MM-DD"
 };
