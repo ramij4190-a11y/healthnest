@@ -160,7 +160,7 @@ export default function PaymentsPage() {
           </TableHeader>
           <TableBody>
             {paymentSummaries.map((summary) => (
-              <Collapsible key={summary.doctor.id} asChild>
+              <Collapsible asChild key={summary.doctor.id} className='group'>
                 <>
                   <TableRow>
                     <TableCell className="font-medium">{summary.doctor.name}</TableCell>
