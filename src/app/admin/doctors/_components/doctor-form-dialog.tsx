@@ -107,6 +107,7 @@ export function DoctorFormDialog({
                 password: '', // Do not pre-fill password for editing
                 fees: doctor.fees || 0,
                 rating: doctor.rating || 5,
+                profile_image_url: doctor.profile_image_url || '',
             });
         } else {
             form.reset(initialDoctorValues);
