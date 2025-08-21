@@ -60,7 +60,7 @@ export function PaymentUpdateDialog({
   useEffect(() => {
     if (isOpen && payment) {
       form.reset({
-        paymentAmount: payment.amountDue,
+        paymentAmount: payment.amountDue || 0,
       });
     }
   }, [payment, form, isOpen]);
@@ -69,7 +69,7 @@ export function PaymentUpdateDialog({
     if (!payment) return;
 
     try {
-        const newAmountPaid = payment.amountPaid + data.paymentAmount;
+        const newAmountPaid = (payment.amountPaid || 0) + data.paymentAmount;
         const newAmountDue = payment.doctorShare - newAmountPaid;
 
         let newStatus: 'Paid' | 'Due' | 'Partially Paid';
@@ -121,8 +121,8 @@ export function PaymentUpdateDialog({
         {payment && (
              <div className="text-sm">
                 <p><strong>Total Payable:</strong> {formatCurrency(payment.doctorShare)}</p>
-                <p><strong>Amount Already Paid:</strong> {formatCurrency(payment.amountPaid)}</p>
-                <p className="font-bold text-destructive"><strong>Current Amount Due:</strong> {formatCurrency(payment.amountDue)}</p>
+                <p><strong>Amount Already Paid:</strong> {formatCurrency(payment.amountPaid || 0)}</p>
+                <p className="font-bold text-destructive"><strong>Current Amount Due:</strong> {formatCurrency(payment.amountDue || 0)}</p>
              </div>
         )}
         <Form {...form}>
