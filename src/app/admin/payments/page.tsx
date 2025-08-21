@@ -69,7 +69,7 @@ export default function PaymentsPage() {
 
         const doctors = doctorsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor));
         const completedAppointments = appointmentsSnapshot.docs.map(doc => doc.data() as Appointment);
-        const existingPayments = paymentsSnapshot.docs.map(doc => doc.data().paymentId);
+        const existingPayments = paymentsSnapshot.docs.map(doc => (doc.data() as Payment).paymentId);
 
         const statementsToCreate = new Map<string, Payment>();
 
@@ -133,6 +133,10 @@ export default function PaymentsPage() {
   }
 
   const handleMarkAsPaid = async (paymentId: string) => {
+    if (!paymentId) {
+        toast({ title: "Error", description: "Invalid payment ID.", variant: "destructive" });
+        return;
+    }
     try {
         const paymentRef = doc(db, 'payment', paymentId);
         await updateDoc(paymentRef, {
@@ -201,7 +205,7 @@ export default function PaymentsPage() {
           </TableHeader>
           <TableBody>
             {payments.map((payment) => (
-                <TableRow key={payment.paymentId}>
+                <TableRow key={payment.id}>
                   <TableCell className="font-medium">{format(new Date(payment.month), 'MMMM yyyy')}</TableCell>
                   <TableCell>{payment.doctorName}</TableCell>
                   <TableCell className="text-right">{payment.completedAppointments}</TableCell>
