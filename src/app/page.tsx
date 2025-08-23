@@ -6,7 +6,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Stethoscope, Calendar, IndianRupee } from 'lucide-react';
+import { Calendar, IndianRupee } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -63,7 +63,7 @@ export default function Home() {
   return (
     <>
       <div className="flex flex-col min-h-screen">
-        <header className="p-4 flex justify-between items-center border-b">
+        <header className="p-4 flex justify-between items-center border-b sticky top-0 bg-background/95 backdrop-blur-sm z-20">
           <Link href="/" className="flex items-center gap-2">
             <Logo />
             <h1 className="text-2xl font-bold">Health Nest Bardhaman</h1>
@@ -77,14 +77,31 @@ export default function Home() {
             </Button>
           </div>
         </header>
+
+        <div className="relative w-full h-64 md:h-96">
+            <Image
+                src="https://img.freepik.com/free-psd/entrance-emergency-room-hospital-generative-ai_587448-2182.jpg"
+                alt="Hospital emergency room entrance"
+                fill
+                className="object-cover"
+                priority
+                data-ai-hint="hospital entrance"
+            />
+            <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                <div className="text-center text-white p-4">
+                     <h2 className="text-4xl md:text-5xl font-extrabold mb-4">
+                        Your Health, Our Priority
+                    </h2>
+                    <p className="text-lg md:text-xl max-w-3xl mx-auto">
+                        Easily book an appointment with one of our expert doctors. Find the right specialist for your needs and schedule your visit online.
+                    </p>
+                </div>
+            </div>
+        </div>
+
         <main className="flex-grow flex flex-col items-center p-4 md:p-8 bg-gray-50 dark:bg-gray-900/50">
           <div className="w-full max-w-6xl mx-auto text-center">
-            <h2 className="text-4xl md:text-5xl font-extrabold text-primary mb-4">
-              Your Health, Our Priority
-            </h2>
-            <p className="text-lg md:text-xl text-muted-foreground mb-12 max-w-3xl mx-auto">
-              Easily book an appointment with one of our expert doctors. Find the right specialist for your needs and schedule your visit online.
-            </p>
+            <h3 className="text-3xl font-bold text-primary mb-10">Our Doctors</h3>
             
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
               {loading ? (
