@@ -31,6 +31,8 @@ import type { Doctor } from '@/lib/types';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
+const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
 const doctorFormSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   email: z.string().email('Invalid email address'),
@@ -51,6 +53,9 @@ const doctorFormSchema = z.object({
   availabilities: z.array(z.string()).refine((value) => value.some((item) => item), {
     message: "You have to select at least one availability type.",
   }),
+  availableDays: z.array(z.string()).refine((value) => value.length > 0, {
+    message: 'Please select at least one available day.'
+  })
 });
 
 type DoctorFormValues = z.infer<typeof doctorFormSchema>;
@@ -85,6 +90,7 @@ const initialDoctorValues = {
     rating: 5,
     profile_image_url: '',
     availabilities: ['in-person'],
+    availableDays: [],
 };
 
 export function DoctorFormDialog({
@@ -108,6 +114,7 @@ export function DoctorFormDialog({
                 fees: doctor.fees || 0,
                 rating: doctor.rating || 5,
                 profile_image_url: doctor.profile_image_url || '',
+                availableDays: doctor.availableDays || [],
             });
         } else {
             form.reset(initialDoctorValues);
@@ -361,13 +368,26 @@ export function DoctorFormDialog({
                 </FormItem>
               )}
             />
+            <FormField
+              control={form.control}
+              name="profile_image_url"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Profile Image URL</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g. https://example.com/image.png" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
              <FormField
                 control={form.control}
                 name="availabilities"
                 render={() => (
                     <FormItem>
                     <div className="mb-4">
-                        <FormLabel>Availability</FormLabel>
+                        <FormLabel>Consultation Type</FormLabel>
                         <FormDescription>
                         Select the types of consultation available.
                         </FormDescription>
@@ -412,19 +432,57 @@ export function DoctorFormDialog({
                 )}
                 />
 
-            <FormField
-              control={form.control}
-              name="profile_image_url"
-              render={({ field }) => (
-                <FormItem className="md:col-span-2">
-                  <FormLabel>Profile Image URL</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g. https://example.com/image.png" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+             <FormField
+                control={form.control}
+                name="availableDays"
+                render={() => (
+                    <FormItem className="md:col-span-2">
+                    <div className="mb-4">
+                        <FormLabel>Available Days of the Week</FormLabel>
+                        <FormDescription>
+                         Select the days the doctor is available for appointments.
+                        </FormDescription>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    {daysOfWeek.map((day) => (
+                        <FormField
+                        key={day}
+                        control={form.control}
+                        name="availableDays"
+                        render={({ field }) => {
+                            return (
+                            <FormItem
+                                key={day}
+                                className="flex flex-row items-start space-x-3 space-y-0"
+                            >
+                                <FormControl>
+                                <Checkbox
+                                    checked={field.value?.includes(day)}
+                                    onCheckedChange={(checked) => {
+                                    return checked
+                                        ? field.onChange([...(field.value || []), day])
+                                        : field.onChange(
+                                            (field.value || []).filter(
+                                            (value) => value !== day
+                                            )
+                                        )
+                                    }}
+                                />
+                                </FormControl>
+                                <FormLabel className="font-normal">
+                                {day}
+                                </FormLabel>
+                            </FormItem>
+                            )
+                        }}
+                        />
+                    ))}
+                    </div>
+                    <FormMessage />
+                    </FormItem>
+                )}
             />
+
             </div>
             </ScrollArea>
             <DialogFooter>

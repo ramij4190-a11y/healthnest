@@ -19,6 +19,7 @@ export type Doctor = {
   rating: number;
   year_of_registration: string;
   availabilities: ('in-person' | 'telemedicine')[];
+  availableDays: string[];
 };
 
 export type Patient = {
@@ -41,16 +42,21 @@ export type Patient = {
   uid?: string;
 };
 
-export type AppointmentStatus = 'Pending' | 'Completed' | 'Cancelled';
+export type AppointmentStatus = 'Pending' | 'Confirmed' | 'Completed' | 'Cancelled' | 'Rejected';
 
 export type Appointment = {
   id: string;
-  patientId: string;
   doctorId: string;
-  date: string;
-  time: string;
+  patientName: string;
+  patientContact: string;
+  appointmentDate: string;
+  appointmentTime?: string;
   status: AppointmentStatus;
-  reason: string;
+  reason?: string;
+  // Legacy fields - can be removed later
+  patientId?: string;
+  date?: string;
+  time?: string;
 };
 
 export type PatientReport = {

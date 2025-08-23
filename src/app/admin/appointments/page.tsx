@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -17,210 +18,181 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
-import { PlusCircle, MoreHorizontal } from 'lucide-react';
-import { collection, getDocs, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { Check, X } from 'lucide-react';
+import { collection, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Appointment, Patient, Doctor } from '@/lib/types';
+import type { Appointment, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { AppointmentFormDialog } from './_components/appointment-form-dialog';
 import { useToast } from '@/hooks/use-toast';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+
+type AppointmentView = 'pending' | 'confirmed' | 'all';
 
 export default function AppointmentsPage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [patients, setPatients] = useState<Patient[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
+  const [view, setView] = useState<AppointmentView>('pending');
   const { toast } = useToast();
 
-  const fetchData = async () => {
-    setLoading(true);
-    try {
-      const [
-        appointmentsSnapshot,
-        patientsSnapshot,
-        doctorsSnapshot,
-      ] = await Promise.all([
-        getDocs(collection(db, 'appointment')),
-        getDocs(collection(db, 'patient')),
-        getDocs(collection(db, 'doctor')),
-      ]);
-
-      setAppointments(
-        appointmentsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Appointment))
-      );
-      setPatients(
-        patientsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Patient))
-      );
-      setDoctors(
-        doctorsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Doctor))
-      );
-    } catch (error) {
-      console.error('Error fetching data:', error);
-       toast({
-        title: "Error",
-        description: "Failed to fetch data from the database.",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchData();
-  }, []);
+    setLoading(true);
+    
+    // Listen for doctors
+    const unsubDoctors = onSnapshot(collection(db, 'doctor'), (snapshot) => {
+        setDoctors(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor)))
+    });
 
-  const handleAddClick = () => {
-    setSelectedAppointment(null);
-    setIsFormOpen(true);
-  };
-
-  const handleEditClick = (appointment: Appointment) => {
-    setSelectedAppointment(appointment);
-    setIsFormOpen(true);
-  };
-
-  const handleDelete = async (appointmentId: string) => {
-    try {
-      await deleteDoc(doc(db, "appointment", appointmentId));
-      toast({ title: "Success", description: "Appointment deleted successfully." });
-      fetchData();
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to delete appointment.", variant: "destructive" });
+    // Listen for appointments
+    let q;
+    if (view === 'pending') {
+        q = query(collection(db, 'appointment'), where('status', '==', 'Pending'));
+    } else if (view === 'confirmed') {
+        q = query(collection(db, 'appointment'), where('status', '==', 'Confirmed'));
+    } else {
+        q = query(collection(db, 'appointment'));
     }
-  };
 
-  const handleStatusChange = async (appointmentId: string, status: 'Completed' | 'Cancelled') => {
-     try {
+    const unsubAppointments = onSnapshot(q, (snapshot) => {
+      setAppointments(
+        snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Appointment))
+        .sort((a,b) => new Date(b.appointmentDate).getTime() - new Date(a.appointmentDate).getTime())
+      );
+      setLoading(false);
+    }, (error) => {
+        console.error("Error fetching appointments:", error);
+        toast({ title: 'Error', description: 'Could not fetch appointments.', variant: 'destructive' });
+        setLoading(false);
+    });
+
+    return () => {
+      unsubDoctors();
+      unsubAppointments();
+    };
+  }, [view, toast]);
+
+  const handleStatusUpdate = async (appointmentId: string, status: 'Confirmed' | 'Rejected') => {
+    try {
       const docRef = doc(db, 'appointment', appointmentId);
       await updateDoc(docRef, { status });
-      toast({ title: 'Success', description: `Appointment marked as ${status}.` });
-      fetchData();
+      toast({
+        title: 'Success',
+        description: `Appointment has been ${status.toLowerCase()}.`,
+      });
     } catch (error) {
-      toast({ title: 'Error', description: 'Failed to update appointment status.', variant: 'destructive' });
+      console.error('Error updating appointment status:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to update appointment status.',
+        variant: 'destructive',
+      });
     }
   };
 
-
-  if (loading) {
-    return (
-        <Card>
-            <CardHeader>
-                <Skeleton className="h-8 w-1/4" />
-                <Skeleton className="h-4 w-1/2" />
-            </CardHeader>
-            <CardContent>
-                <div className="space-y-4">
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-20 w-full" />
-                    <Skeleton className="h-20 w-full" />
-                    <Skeleton className="h-20 w-full" />
-                </div>
-            </CardContent>
-        </Card>
-    );
-  }
+  const renderTable = (data: Appointment[]) => (
+     <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Patient</TableHead>
+          <TableHead>Doctor</TableHead>
+          <TableHead>Date & Time</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead className="text-right">Actions</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {data.length === 0 && !loading && (
+            <TableRow>
+                <TableCell colSpan={5} className="text-center h-24">No appointments in this category.</TableCell>
+            </TableRow>
+        )}
+        {loading ? (
+             Array.from({ length: 3 }).map((_, i) => (
+                <TableRow key={i}>
+                    <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                    <TableCell><Skeleton className="h-6 w-20" /></TableCell>
+                    <TableCell className="text-right"><Skeleton className="h-8 w-24 ml-auto" /></TableCell>
+                </TableRow>
+             ))
+        ) : (
+            data.map((appointment) => {
+            const doctor = doctors.find((d) => d.id === appointment.doctorId);
+            return (
+                <TableRow key={appointment.id}>
+                <TableCell className="font-medium">
+                    <div>{appointment.patientName}</div>
+                    <div className="text-sm text-muted-foreground">{appointment.patientContact}</div>
+                </TableCell>
+                <TableCell>{doctor?.name || 'N/A'}</TableCell>
+                <TableCell>
+                    {appointment.appointmentDate}
+                    {appointment.appointmentTime ? ` @ ${appointment.appointmentTime}` : ''}
+                </TableCell>
+                <TableCell>
+                    <Badge
+                    variant={
+                        appointment.status === 'Confirmed'
+                        ? 'default'
+                        : appointment.status === 'Pending'
+                        ? 'secondary'
+                        : 'destructive'
+                    }
+                    className={appointment.status === 'Confirmed' ? 'bg-green-500/80 text-white' : ''}
+                    >
+                    {appointment.status}
+                    </Badge>
+                </TableCell>
+                <TableCell className="text-right">
+                    {appointment.status === 'Pending' && (
+                    <div className="flex gap-2 justify-end">
+                        <Button variant="outline" size="sm" onClick={() => handleStatusUpdate(appointment.id, 'Confirmed')}>
+                            <Check className="mr-2 h-4 w-4" /> Approve
+                        </Button>
+                        <Button variant="destructive" size="sm" onClick={() => handleStatusUpdate(appointment.id, 'Rejected')}>
+                             <X className="mr-2 h-4 w-4" /> Reject
+                        </Button>
+                    </div>
+                    )}
+                </TableCell>
+                </TableRow>
+            );
+            })
+        )}
+      </TableBody>
+    </Table>
+  );
 
   return (
     <>
     <Card>
       <CardHeader>
-        <div className="flex justify-between items-center">
-          <div>
-            <CardTitle>Manage Appointments</CardTitle>
-            <CardDescription>
-              Schedule, view, and update appointments.
-            </CardDescription>
-          </div>
-          <Button onClick={handleAddClick}>
-            <PlusCircle className="mr-2 h-4 w-4" /> Create Appointment
-          </Button>
-        </div>
+        <CardTitle>Manage Appointments</CardTitle>
+        <CardDescription>
+            Review, confirm, or reject patient appointment requests.
+        </CardDescription>
       </CardHeader>
       <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Patient</TableHead>
-              <TableHead>Doctor</TableHead>
-              <TableHead>Date & Time</TableHead>
-              <TableHead>Reason</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {appointments.map((appointment) => {
-              const patient = patients.find(
-                (p) => p.id === appointment.patientId
-              );
-              const doctor = doctors.find(
-                (d) => d.id === appointment.doctorId
-              );
-              return (
-                <TableRow key={appointment.id}>
-                  <TableCell className="font-medium">{patient?.name}</TableCell>
-                  <TableCell>{doctor?.name}</TableCell>
-                  <TableCell>
-                    {appointment.date} @ {appointment.time}
-                  </TableCell>
-                  <TableCell>{appointment.reason}</TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={
-                        appointment.status === 'Completed'
-                          ? 'default'
-                          : appointment.status === 'Pending'
-                          ? 'secondary'
-                          : 'destructive'
-                      }
-                      className={appointment.status === 'Completed' ? 'bg-green-500/80 text-white' : ''}
-                    >
-                      {appointment.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button aria-haspopup="true" size="icon" variant="ghost">
-                          <MoreHorizontal className="h-4 w-4" />
-                          <span className="sr-only">Toggle menu</span>
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => handleEditClick(appointment)}>Edit</DropdownMenuItem>
-                        {appointment.status === 'Pending' && <DropdownMenuItem onClick={() => handleStatusChange(appointment.id, 'Completed')}>Mark as Completed</DropdownMenuItem>}
-                        {appointment.status !== 'Cancelled' && <DropdownMenuItem onClick={() => handleStatusChange(appointment.id, 'Cancelled')}>Cancel Appointment</DropdownMenuItem>}
-                        <DropdownMenuItem onClick={() => handleDelete(appointment.id)} className="text-destructive">Delete</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+        <Tabs value={view} onValueChange={(value) => setView(value as AppointmentView)}>
+            <TabsList>
+                <TabsTrigger value="pending">Pending</TabsTrigger>
+                <TabsTrigger value="confirmed">Confirmed</TabsTrigger>
+                <TabsTrigger value="all">All</TabsTrigger>
+            </TabsList>
+            <TabsContent value="pending">
+                {renderTable(appointments.filter(a => a.status === 'Pending'))}
+            </TabsContent>
+             <TabsContent value="confirmed">
+                {renderTable(appointments.filter(a => a.status === 'Confirmed'))}
+            </TabsContent>
+            <TabsContent value="all">
+                {renderTable(appointments)}
+            </TabsContent>
+        </Tabs>
       </CardContent>
     </Card>
-    <AppointmentFormDialog 
-        isOpen={isFormOpen}
-        onOpenChange={setIsFormOpen}
-        onFormSubmit={fetchData}
-        appointment={selectedAppointment}
-        patients={patients}
-        doctors={doctors}
-    />
     </>
   );
 }

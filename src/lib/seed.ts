@@ -21,6 +21,7 @@ const doctorsData: any[] = [
     rating: 4.8,
     year_of_registration: '2005',
     availabilities: ['in-person', 'telemedicine'],
+    availableDays: ["Monday", "Wednesday", "Friday"],
   },
   {
     id: 'doc2',
@@ -41,6 +42,7 @@ const doctorsData: any[] = [
     rating: 4.9,
     year_of_registration: '2010',
     availabilities: ['in-person'],
+    availableDays: ["Tuesday", "Thursday", "Saturday"],
   },
   {
     id: 'doc3',
@@ -61,6 +63,7 @@ const doctorsData: any[] = [
     rating: 4.7,
     year_of_registration: '2015',
     availabilities: ['telemedicine'],
+    availableDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
   },
 ];
 
@@ -140,12 +143,9 @@ const patientsData: any[] = [
 ];
 
 const appointmentsData: any[] = [
-  { id: 'app1', patientId: 'pat1', doctorId: 'doc1', date: '2024-07-20', time: '10:00 AM', status: 'Pending', reason: 'Follow-up Checkup' },
-  { id: 'app2', patientId: 'pat2', doctorId: 'doc2', date: '2024-07-22', time: '02:00 PM', status: 'Completed', reason: 'Skin rash' },
-  { id: 'app3', patientId: 'pat3', doctorId: 'doc3', date: '2024-07-25', time: '09:00 AM', status: 'Pending', reason: 'Vaccination' },
-  { id: 'app4', patientId: 'pat4', doctorId: 'doc1', date: '2024-06-15', time: '11:00 AM', status: 'Completed', reason: 'Annual Physical' },
-  { id: 'app5', patientId: 'pat1', doctorId: 'doc1', date: '2024-04-10', time: '10:00 AM', status: 'Completed', reason: 'Initial Consultation' },
-  { id: 'app6', patientId: 'pat2', doctorId: 'doc2', date: '2024-05-15', time: '02:00 PM', status: 'Cancelled', reason: 'Personal Emergency' },
+  { id: 'app1', patientName: 'Liam Johnson', patientContact: '111-222-3333', doctorId: 'doc1', appointmentDate: '2024-07-20', appointmentTime: '10:00 AM', status: 'Pending', reason: 'Follow-up Checkup' },
+  { id: 'app2', patientName: 'Test Patient', patientContact: '555-555-5555', doctorId: 'doc2', appointmentDate: '2024-07-22', appointmentTime: '02:00 PM', status: 'Completed', reason: 'Skin rash' },
+  { id: 'app3', patientName: 'Jane Smith', patientContact: '123-123-1234', doctorId: 'doc3', appointmentDate: '2024-07-25', appointmentTime: '09:00 AM', status: 'Confirmed', reason: 'Vaccination' },
 ];
 
 const patientReportsData: any[] = [
