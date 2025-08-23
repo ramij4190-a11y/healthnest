@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -24,19 +24,24 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { collection, addDoc, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, doc, serverTimestamp, getDocs, query, where, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, Doctor, Patient, AppointmentStatus } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { format } from 'date-fns';
+import { getAge } from '@/lib/utils';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const appointmentFormSchema = z.object({
-  patientId: z.string().min(1, 'Patient is required'),
+  patientId: z.string().optional(), // Optional now, will create new patient if not provided
+  patientName: z.string().min(1, 'Patient name is required'),
+  patientContact: z.string().min(10, 'Patient contact is required'),
   doctorId: z.string().min(1, 'Doctor is required'),
-  date: z.string().min(1, 'Date is required'),
-  time: z.string().min(1, 'Time is required'),
-  reason: z.string().min(1, 'Reason for visit is required'),
-  status: z.enum(['Pending', 'Completed', 'Cancelled']),
+  appointmentDate: z.string().min(1, 'Date is required'),
+  appointmentTime: z.string().min(1, 'Time is required'),
+  reason: z.string().optional(),
+  status: z.enum(['Pending', 'Confirmed', 'Completed', 'Cancelled', 'Rejected']),
 });
 
 type AppointmentFormValues = z.infer<typeof appointmentFormSchema>;
@@ -63,24 +68,36 @@ export function AppointmentFormDialog({
     resolver: zodResolver(appointmentFormSchema),
     defaultValues: {
       patientId: '',
+      patientName: '',
+      patientContact: '',
       doctorId: '',
-      date: new Date().toISOString().split('T')[0],
-      time: '',
+      appointmentDate: format(new Date(), 'yyyy-MM-dd'),
+      appointmentTime: '',
       reason: '',
       status: 'Pending',
     },
   });
 
+  const [isExistingPatient, setIsExistingPatient] = useState(true);
+
   useEffect(() => {
     if (isOpen) {
       if (appointment) {
-        form.reset(appointment);
+        setIsExistingPatient(!!appointment.patientId);
+        form.reset({
+            ...appointment,
+            appointmentDate: appointment.appointmentDate,
+            appointmentTime: appointment.appointmentTime || '',
+        });
       } else {
+        setIsExistingPatient(true); // Default to selecting existing patient
         form.reset({
           patientId: '',
+          patientName: '',
+          patientContact: '',
           doctorId: '',
-          date: new Date().toISOString().split('T')[0],
-          time: '',
+          appointmentDate: format(new Date(), 'yyyy-MM-dd'),
+          appointmentTime: '',
           reason: '',
           status: 'Pending',
         });
@@ -90,18 +107,69 @@ export function AppointmentFormDialog({
 
   const onSubmit = async (data: AppointmentFormValues) => {
     try {
+      const batch = writeBatch(db);
+      let patientId = data.patientId;
+      let patientName = data.patientName;
+      let patientContact = data.patientContact;
+
+      // Handle patient selection/creation
+      if (isExistingPatient) {
+        const selectedPatient = patients.find(p => p.id === data.patientId);
+        if (selectedPatient) {
+            patientName = selectedPatient.name;
+            patientContact = selectedPatient.phone;
+        } else {
+            toast({ title: 'Error', description: 'Please select a valid existing patient.', variant: 'destructive'});
+            return;
+        }
+      } else {
+          // Check if patient with this phone number already exists
+          const patientQuery = query(collection(db, 'patient'), where('phone', '==', data.patientContact));
+          const existing = await getDocs(patientQuery);
+          if (!existing.empty) {
+              toast({ title: 'Error', description: 'A patient with this contact number already exists. Please use the "Existing Patient" option.', variant: 'destructive'});
+              return;
+          }
+
+          // Create new patient
+          const newPatientRef = doc(collection(db, 'patient'));
+          patientId = newPatientRef.id;
+          batch.set(newPatientRef, { 
+              name: data.patientName, 
+              phone: data.patientContact,
+              assignedDoctorId: data.doctorId,
+              // Add other default fields for a new patient
+              email: '', dob: 'N/A', city: 'N/A', gender: 'Other', weight: 0, age: 0,
+              lastVisit: data.appointmentDate, medicalHistory: 'New patient.', profile_image_url: 'https://placehold.co/100x100.png',
+              height_feet: 0, height_inch: 0,
+          });
+      }
+
+
+      const appointmentData = {
+          ...data,
+          patientId,
+          patientName,
+          patientContact,
+          createdAt: serverTimestamp()
+      }
+
       if (appointment) {
         // Update existing appointment
         const docRef = doc(db, 'appointment', appointment.id);
-        await updateDoc(docRef, data);
+        batch.update(docRef, appointmentData);
         toast({ title: 'Success', description: 'Appointment updated successfully.' });
       } else {
         // Add new appointment
-        await addDoc(collection(db, 'appointment'), data);
+        const docRef = doc(collection(db, 'appointment'));
+        batch.set(docRef, appointmentData);
         toast({ title: 'Success', description: 'Appointment created successfully.' });
       }
+
+      await batch.commit();
       onFormSubmit();
       onOpenChange(false);
+
     } catch (error) {
       console.error('Error saving appointment:', error);
       toast({
@@ -119,114 +187,156 @@ export function AppointmentFormDialog({
           <DialogTitle>{appointment ? 'Edit Appointment' : 'Create Appointment'}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
-            <FormField
-              control={form.control}
-              name="patientId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Patient</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select a patient" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {patients.map(p => (
-                        <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="doctorId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Doctor</FormLabel>
-                   <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select a doctor" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {doctors.map(d => (
-                        <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <div className="grid grid-cols-2 gap-4">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+             <ScrollArea className="h-[60vh] p-4 -mx-4">
+               <div className="space-y-4 px-1">
+                <div className="flex items-center space-x-2">
+                    <Button type="button" variant={isExistingPatient ? "default" : "outline"} onClick={() => setIsExistingPatient(true)}>Existing Patient</Button>
+                    <Button type="button" variant={!isExistingPatient ? "default" : "outline"} onClick={() => setIsExistingPatient(false)}>New Patient</Button>
+                </div>
+                {isExistingPatient ? (
+                     <FormField
+                        control={form.control}
+                        name="patientId"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>Patient</FormLabel>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <FormControl>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Select an existing patient" />
+                                </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                {patients.map(p => (
+                                    <SelectItem key={p.id} value={p.id}>{p.name} ({p.phone})</SelectItem>
+                                ))}
+                                </SelectContent>
+                            </Select>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                        />
+                ) : (
+                    <>
+                     <FormField
+                        control={form.control}
+                        name="patientName"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>New Patient Name</FormLabel>
+                            <FormControl>
+                                <Input placeholder="e.g. Jane Doe" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                        />
+                     <FormField
+                        control={form.control}
+                        name="patientContact"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>New Patient Contact</FormLabel>
+                            <FormControl>
+                                <Input placeholder="e.g. 9876543210" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                        />
+                    </>
+                )}
+               
                 <FormField
                 control={form.control}
-                name="date"
+                name="doctorId"
                 render={({ field }) => (
                     <FormItem>
-                    <FormLabel>Date</FormLabel>
-                    <FormControl>
-                        <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                    </FormItem>
-                )}
-                />
-                <FormField
-                control={form.control}
-                name="time"
-                render={({ field }) => (
-                    <FormItem>
-                    <FormLabel>Time</FormLabel>
-                    <FormControl>
-                        <Input type="time" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                    </FormItem>
-                )}
-                />
-            </div>
-             <FormField
-              control={form.control}
-              name="reason"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Reason for Visit</FormLabel>
-                  <FormControl>
-                    <Textarea placeholder="e.g., Annual checkup, follow-up, etc." {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-                control={form.control}
-                name="status"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Status</FormLabel>
-                     <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormLabel>Doctor</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select status" />
-                          </SelectTrigger>
+                        <SelectTrigger>
+                            <SelectValue placeholder="Select a doctor" />
+                        </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="Pending">Pending</SelectItem>
-                          <SelectItem value="Completed">Completed</SelectItem>
-                          <SelectItem value="Cancelled">Cancelled</SelectItem>
+                        {doctors.map(d => (
+                            <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>
+                        ))}
                         </SelectContent>
-                      </Select>
+                    </Select>
                     <FormMessage />
-                  </FormItem>
+                    </FormItem>
                 )}
-              />
+                />
+                <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                    control={form.control}
+                    name="appointmentDate"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Date</FormLabel>
+                        <FormControl>
+                            <Input type="date" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                    />
+                    <FormField
+                    control={form.control}
+                    name="appointmentTime"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Time</FormLabel>
+                        <FormControl>
+                            <Input type="time" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                    />
+                </div>
+                <FormField
+                control={form.control}
+                name="reason"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Reason for Visit (Optional)</FormLabel>
+                    <FormControl>
+                        <Textarea placeholder="e.g., Annual checkup, follow-up, etc." {...field} />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+                <FormField
+                    control={form.control}
+                    name="status"
+                    render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Status</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                            <SelectTrigger>
+                                <SelectValue placeholder="Select status" />
+                            </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                            <SelectItem value="Pending">Pending</SelectItem>
+                             <SelectItem value="Confirmed">Confirmed</SelectItem>
+                            <SelectItem value="Completed">Completed</SelectItem>
+                            <SelectItem value="Cancelled">Cancelled</SelectItem>
+                             <SelectItem value="Rejected">Rejected</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <FormMessage />
+                    </FormItem>
+                    )}
+                />
+               </div>
+             </ScrollArea>
             <DialogFooter>
                <DialogClose asChild>
                 <Button type="button" variant="ghost">Cancel</Button>

@@ -3,7 +3,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import Image from 'next/image';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Stethoscope, Calendar, IndianRupee } from 'lucide-react';
 import { Logo } from '@/components/logo';
@@ -14,6 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { BookAppointmentDialog } from './_components/book-appointment-dialog';
 import { useToast } from '@/hooks/use-toast';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 export default function Home() {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
@@ -75,7 +77,7 @@ export default function Home() {
             </Button>
           </div>
         </header>
-        <main className="flex-grow flex flex-col items-center justify-center p-4 md:p-8 bg-gray-50 dark:bg-gray-900/50">
+        <main className="flex-grow flex flex-col items-center p-4 md:p-8 bg-gray-50 dark:bg-gray-900/50">
           <div className="w-full max-w-6xl mx-auto text-center">
             <h2 className="text-4xl md:text-5xl font-extrabold text-primary mb-4">
               Your Health, Our Priority
@@ -88,49 +90,59 @@ export default function Home() {
               {loading ? (
                 Array.from({ length: 3 }).map((_, i) => (
                     <Card key={i}>
-                        <CardHeader>
-                            <Skeleton className="h-6 w-3/4" />
-                            <Skeleton className="h-4 w-1/2 mt-2" />
+                        <CardHeader className="items-center">
+                            <Skeleton className="h-24 w-24 rounded-full" />
+                            <div className="text-center pt-4">
+                                <Skeleton className="h-6 w-3/4 mx-auto" />
+                                <Skeleton className="h-4 w-1/2 mx-auto mt-2" />
+                            </div>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             <Skeleton className="h-5 w-full" />
                             <Skeleton className="h-5 w-2/3" />
-                            <Skeleton className="h-10 w-full mt-4" />
                         </CardContent>
+                         <CardFooter>
+                            <Skeleton className="h-10 w-full" />
+                        </CardFooter>
                     </Card>
                 ))
               ) : (
                 doctors.map((doctor) => (
-                  <Card key={doctor.id} className="text-left flex flex-col">
-                    <CardHeader>
-                      <CardTitle className="flex items-center gap-2 text-xl">
-                        <Stethoscope className="text-primary"/>
-                        {doctor.name}
-                      </CardTitle>
-                      <CardDescription>{doctor.specialization}</CardDescription>
+                  <Card key={doctor.id} className="text-center flex flex-col">
+                     <CardHeader className="items-center">
+                      <Avatar className="h-24 w-24 border-2 border-primary/20">
+                          <AvatarImage src={doctor.profile_image_url} alt={doctor.name} data-ai-hint="doctor portrait" />
+                          <AvatarFallback>{doctor.name.charAt(0)}</AvatarFallback>
+                      </Avatar>
+                      <div className="pt-4">
+                        <CardTitle className="text-xl">
+                          {doctor.name}
+                        </CardTitle>
+                        <CardDescription>{doctor.specialization}</CardDescription>
+                      </div>
                     </CardHeader>
                     <CardContent className="flex-grow space-y-4">
-                        <div className="flex items-center gap-2 text-muted-foreground">
+                        <div className="flex items-center justify-center gap-2 text-muted-foreground">
                             <IndianRupee className="h-5 w-5" />
                             <span>{formatCurrency(doctor.fees)} Consultation Fee</span>
                         </div>
-                        <div className="flex items-start gap-2 text-muted-foreground">
+                        <div className="flex items-start justify-center gap-2 text-muted-foreground">
                             <Calendar className="h-5 w-5 mt-0.5 shrink-0" />
                             <div>
                                 <p className="font-medium text-foreground">Available Days</p>
-                                <div className="flex flex-wrap gap-1 mt-1">
+                                <div className="flex flex-wrap gap-1 mt-1 justify-center">
                                     {doctor.availableDays?.length > 0 ? doctor.availableDays.map(day => (
-                                        <Badge key={day} variant="secondary">{day}</Badge>
+                                        <Badge key={day} variant="secondary">{day.substring(0,3)}</Badge>
                                     )) : <span className="text-sm">Not available</span>}
                                 </div>
                             </div>
                         </div>
                     </CardContent>
-                    <div className="p-6 pt-0">
+                    <CardFooter>
                          <Button className="w-full" onClick={() => handleBookClick(doctor)} disabled={!doctor.availableDays || doctor.availableDays.length === 0}>
                             Book Appointment
                         </Button>
-                    </div>
+                    </CardFooter>
                   </Card>
                 ))
               )}

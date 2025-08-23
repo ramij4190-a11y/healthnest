@@ -25,20 +25,20 @@ export type Doctor = {
 export type Patient = {
   id: string;
   name: string;
+  email: string;
+  phone: string;
+  dob: string;
   age: number;
   gender: 'Male' | 'Female' | 'Other';
+  address?: string;
+  city: string;
+  weight: number;
+  height_feet: number;
+  height_inch: number;
   assignedDoctorId: string;
   lastVisit: string;
   medicalHistory: string;
   profile_image_url: string;
-  address: string;
-  city: string;
-  dob: string;
-  email: string;
-  phone: string;
-  height_feet: number;
-  height_inch: number;
-  weight: number;
   uid?: string;
 };
 
@@ -47,16 +47,14 @@ export type AppointmentStatus = 'Pending' | 'Confirmed' | 'Completed' | 'Cancell
 export type Appointment = {
   id: string;
   doctorId: string;
+  patientId: string;
   patientName: string;
   patientContact: string;
   appointmentDate: string;
   appointmentTime?: string;
   status: AppointmentStatus;
   reason?: string;
-  // Legacy fields - can be removed later
-  patientId?: string;
-  date?: string;
-  time?: string;
+  createdAt: any; // serverTimestamp
 };
 
 export type PatientReport = {

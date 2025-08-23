@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -26,17 +26,25 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, query, where, getDocs, writeBatch, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Doctor } from '@/lib/types';
+import type { Doctor, Patient } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { CalendarIcon } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { getAge } from '@/lib/utils';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const appointmentFormSchema = z.object({
   patientName: z.string().min(1, 'Your name is required'),
   patientContact: z.string().min(10, 'A valid contact number is required'),
+  email: z.string().email('Invalid email address').optional().or(z.literal('')),
+  dob: z.string().min(1, 'Date of birth is required'),
+  city: z.string().min(1, 'City is required'),
+  gender: z.enum(['Male', 'Female', 'Other']),
+  weight: z.coerce.number().positive('Weight must be positive'),
   appointmentDate: z.date({
     required_error: "An appointment date is required.",
   }),
@@ -74,6 +82,11 @@ export function BookAppointmentDialog({
     defaultValues: {
       patientName: '',
       patientContact: '',
+      email: '',
+      dob: '',
+      city: '',
+      gender: 'Male',
+      weight: 0,
       appointmentTime: '',
     },
   });
@@ -87,8 +100,45 @@ export function BookAppointmentDialog({
   const onSubmit = async (data: AppointmentFormValues) => {
     if (!doctor) return;
     try {
-      await addDoc(collection(db, 'appointment'), {
+      // Check if patient already exists
+      const patientQuery = query(collection(db, 'patient'), where('phone', '==', data.patientContact));
+      const patientSnapshot = await getDocs(patientQuery);
+      
+      let patientId: string;
+      const batch = writeBatch(db);
+
+      if (patientSnapshot.empty) {
+        // Create new patient
+        const newPatientRef = doc(collection(db, 'patient'));
+        patientId = newPatientRef.id;
+        const newPatient: Omit<Patient, 'id'> = {
+            name: data.patientName,
+            phone: data.patientContact,
+            email: data.email || '',
+            dob: data.dob,
+            city: data.city,
+            gender: data.gender,
+            weight: data.weight,
+            age: getAge(data.dob),
+            assignedDoctorId: doctor.id,
+            lastVisit: format(data.appointmentDate, 'yyyy-MM-dd'),
+            medicalHistory: 'New patient, history pending.',
+            profile_image_url: `https://placehold.co/100x100.png`,
+            height_feet: 0,
+            height_inch: 0,
+        };
+        batch.set(newPatientRef, newPatient);
+      } else {
+        // Use existing patient's ID
+        patientId = patientSnapshot.docs[0].id;
+        // Optionally, update patient info here if needed
+      }
+
+      // Create appointment
+      const appointmentRef = doc(collection(db, 'appointment'));
+      batch.set(appointmentRef, {
         doctorId: doctor.id,
+        patientId: patientId, // Link to patient record
         patientName: data.patientName,
         patientContact: data.patientContact,
         appointmentDate: format(data.appointmentDate, 'yyyy-MM-dd'),
@@ -96,6 +146,9 @@ export function BookAppointmentDialog({
         status: 'Pending',
         createdAt: serverTimestamp(),
       });
+      
+      await batch.commit();
+
       onBookingConfirmed();
       onOpenChange(false);
     } catch (error) {
@@ -118,93 +171,175 @@ export function BookAppointmentDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Book Appointment</DialogTitle>
           {doctor && <DialogDescription>With {doctor.name} ({doctor.specialization})</DialogDescription>}
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
-            <FormField
-              control={form.control}
-              name="patientName"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Your Name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g. John Doe" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-             <FormField
-              control={form.control}
-              name="patientContact"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Contact Number</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g. 9876543210" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="appointmentDate"
-              render={({ field }) => (
-                <FormItem className="flex flex-col">
-                  <FormLabel>Appointment Date</FormLabel>
-                  <Popover>
-                    <PopoverTrigger asChild>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+             <ScrollArea className="h-[60vh] p-4 -mx-4">
+              <div className="space-y-4 px-1">
+                <FormField
+                  control={form.control}
+                  name="patientName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Full Name</FormLabel>
                       <FormControl>
-                        <Button
-                          variant={"outline"}
-                          className={cn(
-                            "w-full pl-3 text-left font-normal",
-                            !field.value && "text-muted-foreground"
-                          )}
-                        >
-                          {field.value ? (
-                            format(field.value, "PPP")
-                          ) : (
-                            <span>Pick a date</span>
-                          )}
-                          <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                        </Button>
+                        <Input placeholder="e.g. John Doe" {...field} />
                       </FormControl>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar
-                        mode="single"
-                        selected={field.value}
-                        onSelect={field.onChange}
-                        disabled={(date) =>
-                          date < new Date(new Date().setHours(0,0,0,0)) || !isDayAvailable(date)
-                        }
-                        initialFocus
-                      />
-                    </PopoverContent>
-                  </Popover>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-             <FormField
-              control={form.control}
-              name="appointmentTime"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Preferred Time (Optional)</FormLabel>
-                  <FormControl>
-                    <Input type="time" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="patientContact"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Contact Number</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g. 9876543210" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email (Optional)</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g. name@example.com" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="dob"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Date of Birth</FormLabel>
+                          <FormControl>
+                            <Input type="date" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="gender"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Gender</FormLabel>
+                          <Select onValueChange={field.onChange} defaultValue={field.value}>
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue placeholder="Select gender" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="Male">Male</SelectItem>
+                                <SelectItem value="Female">Female</SelectItem>
+                                <SelectItem value="Other">Other</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                </div>
+                 <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                        control={form.control}
+                        name="city"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>City</FormLabel>
+                            <FormControl>
+                                <Input placeholder="e.g. Bardhaman" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="weight"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>Weight (kg)</FormLabel>
+                            <FormControl>
+                                <Input type="number" placeholder="e.g. 70" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                 </div>
+                <FormField
+                  control={form.control}
+                  name="appointmentDate"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-col">
+                      <FormLabel>Appointment Date</FormLabel>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button
+                              variant={"outline"}
+                              className={cn(
+                                "w-full pl-3 text-left font-normal",
+                                !field.value && "text-muted-foreground"
+                              )}
+                            >
+                              {field.value ? (
+                                format(field.value, "PPP")
+                              ) : (
+                                <span>Pick a date</span>
+                              )}
+                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={field.value}
+                            onSelect={field.onChange}
+                            disabled={(date) =>
+                              date < new Date(new Date().setHours(0,0,0,0)) || !isDayAvailable(date)
+                            }
+                            initialFocus
+                          />
+                        </PopoverContent>
+                      </Popover>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="appointmentTime"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Preferred Time (Optional)</FormLabel>
+                      <FormControl>
+                        <Input type="time" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </ScrollArea>
 
             <DialogFooter>
                <DialogClose asChild>

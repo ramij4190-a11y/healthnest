@@ -19,45 +19,44 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Check, X } from 'lucide-react';
-import { collection, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
+import { Check, X, PlusCircle } from 'lucide-react';
+import { collection, doc, onSnapshot, query, updateDoc, where, orderBy, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Appointment, Doctor } from '@/lib/types';
+import type { Appointment, Doctor, Patient } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { AppointmentFormDialog } from './_components/appointment-form-dialog';
 
 type AppointmentView = 'pending' | 'confirmed' | 'all';
 
 export default function AppointmentsPage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<AppointmentView>('pending');
   const { toast } = useToast();
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
 
   useEffect(() => {
     setLoading(true);
     
-    // Listen for doctors
+    // Listen for doctors and patients
     const unsubDoctors = onSnapshot(collection(db, 'doctor'), (snapshot) => {
         setDoctors(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor)))
     });
+    const unsubPatients = onSnapshot(collection(db, 'patient'), (snapshot) => {
+        setPatients(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient)))
+    });
 
     // Listen for appointments
-    let q;
-    if (view === 'pending') {
-        q = query(collection(db, 'appointment'), where('status', '==', 'Pending'));
-    } else if (view === 'confirmed') {
-        q = query(collection(db, 'appointment'), where('status', '==', 'Confirmed'));
-    } else {
-        q = query(collection(db, 'appointment'));
-    }
+    const appointmentsQuery = query(collection(db, 'appointment'), orderBy('createdAt', 'desc'));
 
-    const unsubAppointments = onSnapshot(q, (snapshot) => {
+    const unsubAppointments = onSnapshot(appointmentsQuery, (snapshot) => {
       setAppointments(
         snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Appointment))
-        .sort((a,b) => new Date(b.appointmentDate).getTime() - new Date(a.appointmentDate).getTime())
       );
       setLoading(false);
     }, (error) => {
@@ -68,9 +67,10 @@ export default function AppointmentsPage() {
 
     return () => {
       unsubDoctors();
+      unsubPatients();
       unsubAppointments();
     };
-  }, [view, toast]);
+  }, [toast]);
 
   const handleStatusUpdate = async (appointmentId: string, status: 'Confirmed' | 'Rejected') => {
     try {
@@ -89,6 +89,23 @@ export default function AppointmentsPage() {
       });
     }
   };
+
+  const handleAddClick = () => {
+    setSelectedAppointment(null);
+    setIsFormOpen(true);
+  }
+
+  const getFilteredAppointments = () => {
+    if (view === 'pending') {
+      return appointments.filter(a => a.status === 'Pending');
+    }
+    if (view === 'confirmed') {
+      return appointments.filter(a => a.status === 'Confirmed');
+    }
+    return appointments;
+  };
+  
+  const filteredAppointments = getFilteredAppointments();
 
   const renderTable = (data: Appointment[]) => (
      <Table>
@@ -134,13 +151,16 @@ export default function AppointmentsPage() {
                 <TableCell>
                     <Badge
                     variant={
-                        appointment.status === 'Confirmed'
-                        ? 'default'
-                        : appointment.status === 'Pending'
-                        ? 'secondary'
+                        appointment.status === 'Confirmed' ? 'default'
+                        : appointment.status === 'Completed' ? 'default'
+                        : appointment.status === 'Pending' ? 'secondary'
                         : 'destructive'
                     }
-                    className={appointment.status === 'Confirmed' ? 'bg-green-500/80 text-white' : ''}
+                    className={
+                        appointment.status === 'Completed' ? 'bg-green-500/80 text-white' 
+                        : appointment.status === 'Confirmed' ? 'bg-blue-500/80 text-white' 
+                        : ''
+                    }
                     >
                     {appointment.status}
                     </Badge>
@@ -169,10 +189,17 @@ export default function AppointmentsPage() {
     <>
     <Card>
       <CardHeader>
-        <CardTitle>Manage Appointments</CardTitle>
-        <CardDescription>
-            Review, confirm, or reject patient appointment requests.
-        </CardDescription>
+        <div className="flex justify-between items-center">
+            <div>
+                <CardTitle>Manage Appointments</CardTitle>
+                <CardDescription>
+                    Review, confirm, or reject patient appointment requests.
+                </CardDescription>
+            </div>
+             <Button onClick={handleAddClick}>
+              <PlusCircle className="mr-2 h-4 w-4" /> Create Appointment
+            </Button>
+        </div>
       </CardHeader>
       <CardContent>
         <Tabs value={view} onValueChange={(value) => setView(value as AppointmentView)}>
@@ -182,17 +209,25 @@ export default function AppointmentsPage() {
                 <TabsTrigger value="all">All</TabsTrigger>
             </TabsList>
             <TabsContent value="pending">
-                {renderTable(appointments.filter(a => a.status === 'Pending'))}
+                {renderTable(filteredAppointments)}
             </TabsContent>
              <TabsContent value="confirmed">
-                {renderTable(appointments.filter(a => a.status === 'Confirmed'))}
+                {renderTable(filteredAppointments)}
             </TabsContent>
             <TabsContent value="all">
-                {renderTable(appointments)}
+                {renderTable(filteredAppointments)}
             </TabsContent>
         </Tabs>
       </CardContent>
     </Card>
+     <AppointmentFormDialog 
+        isOpen={isFormOpen}
+        onOpenChange={setIsFormOpen}
+        appointment={selectedAppointment}
+        patients={patients}
+        doctors={doctors}
+        onFormSubmit={() => setIsFormOpen(false)}
+     />
     </>
   );
 }
