@@ -19,7 +19,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { collection, query, where, onSnapshot, doc, updateDoc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, updateDoc, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, AppointmentStatus } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -40,22 +40,23 @@ export default function DoctorAppointmentsPage() {
     setLoading(true);
     const appointmentsQuery = query(
         collection(db, 'appointment'), 
-        where('doctorId', '==', LOGGED_IN_DOCTOR_ID)
+        where('doctorId', '==', LOGGED_IN_DOCTOR_ID),
+        orderBy('createdAt', 'desc')
     );
 
     const unsubscribe = onSnapshot(appointmentsQuery, (snapshot) => {
         setAllAppointments(
             snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Appointment))
-            .sort((a,b) => new Date(b.appointmentDate).getTime() - new Date(a.appointmentDate).getTime())
         );
         setLoading(false);
     }, (error) => {
         console.error("Error fetching appointments:", error);
+        toast({ title: 'Error', description: 'Could not fetch appointments.', variant: 'destructive' });
         setLoading(false);
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [toast]);
   
   const handleStatusUpdate = async (appointmentId: string, status: AppointmentStatus) => {
     try {
@@ -164,10 +165,10 @@ export default function DoctorAppointmentsPage() {
                     {appointment.status === 'Pending' && (
                         <div className="flex gap-2 justify-end">
                             <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(appointment.id, 'Confirmed')}>
-                                <Check className="h-4 w-4" /> Approve
+                                <Check className="mr-2 h-4 w-4" /> Approve
                             </Button>
                             <Button size="sm" variant="destructive" onClick={() => handleStatusUpdate(appointment.id, 'Rejected')}>
-                                <X className="h-4 w-4" /> Reject
+                                <X className="mr-2 h-4 w-4" /> Reject
                             </Button>
                         </div>
                     )}

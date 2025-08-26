@@ -26,9 +26,10 @@ export default function ReceptionistLoginPage() {
 
     try {
       const q = query(
-        collection(db, 'receptionist_credentials'),
+        collection(db, 'users'),
         where('username', '==', username),
-        where('password', '==', password)
+        where('password', '==', password),
+        where('role', '==', 'receptionist')
       );
       const querySnapshot = await getDocs(q);
 

@@ -143,9 +143,9 @@ const patientsData: any[] = [
 ];
 
 const appointmentsData: any[] = [
-  { id: 'app1', patientName: 'Liam Johnson', patientContact: '111-222-3333', doctorId: 'doc1', appointmentDate: '2024-07-20', appointmentTime: '10:00 AM', status: 'Pending', reason: 'Follow-up Checkup' },
-  { id: 'app2', patientName: 'Test Patient', patientContact: '555-555-5555', doctorId: 'doc2', appointmentDate: '2024-07-22', appointmentTime: '02:00 PM', status: 'Completed', reason: 'Skin rash' },
-  { id: 'app3', patientName: 'Jane Smith', patientContact: '123-123-1234', doctorId: 'doc3', appointmentDate: '2024-07-25', appointmentTime: '09:00 AM', status: 'Confirmed', reason: 'Vaccination' },
+  { id: 'app1', patientId: 'pat1', patientName: 'Liam Johnson', patientContact: '111-222-3333', doctorId: 'doc1', appointmentDate: '2024-07-20', appointmentTime: '10:00 AM', status: 'Pending', reason: 'Follow-up Checkup', createdAt: new Date() },
+  { id: 'app2', patientId: 'pat2', patientName: 'Olivia Williams', patientContact: '444-555-6666', doctorId: 'doc2', appointmentDate: '2024-07-22', appointmentTime: '02:00 PM', status: 'Completed', reason: 'Skin rash', createdAt: new Date() },
+  { id: 'app3', patientId: 'pat3', patientName: 'Noah Brown', patientContact: '777-888-9999', doctorId: 'doc3', appointmentDate: '2024-07-25', appointmentTime: '09:00 AM', status: 'Confirmed', reason: 'Vaccination', createdAt: new Date() },
 ];
 
 const patientReportsData: any[] = [

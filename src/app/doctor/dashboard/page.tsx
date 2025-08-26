@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -19,7 +20,7 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Users, Calendar, ArrowRight, Check, X } from 'lucide-react';
-import { collection, getDocs, query, where, doc, getDoc, onSnapshot, updateDoc } from 'firebase/firestore';
+import { collection, getDocs, query, where, doc, getDoc, onSnapshot, updateDoc, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, Patient, Doctor, AppointmentStatus } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -60,7 +61,7 @@ export default function DoctorDashboard() {
 
     fetchInitialData();
     
-    const appointmentQuery = query(collection(db, 'appointment'), where('doctorId', '==', LOGGED_IN_DOCTOR_ID));
+    const appointmentQuery = query(collection(db, 'appointment'), where('doctorId', '==', LOGGED_IN_DOCTOR_ID), orderBy('createdAt', 'desc'));
     const unsubscribe = onSnapshot(appointmentQuery, (snapshot) => {
         setAppointments(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment)));
     });
@@ -89,7 +90,7 @@ export default function DoctorDashboard() {
   const assignedPatientsCount = patients.length;
   const upcomingAppointments = appointments.filter(
     (a) => a.status === 'Pending' || a.status === 'Confirmed'
-  ).sort((a,b) => new Date(a.appointmentDate).getTime() - new Date(b.appointmentDate).getTime()).slice(0, 5);
+  ).slice(0, 5);
 
   const pendingRequestsCount = appointments.filter(a => a.status === 'Pending').length;
   
