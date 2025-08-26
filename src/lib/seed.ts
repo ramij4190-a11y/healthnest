@@ -153,10 +153,19 @@ const patientReportsData: any[] = [
     { id: 'rep2', patientId: 'pat1', doctorId: 'doc1', submittedDate: '2024-04-10', title: 'Hypertension Management Plan', details: 'Prescribed Lisinopril 10mg. Advised low-sodium diet.' },
 ];
 
-const receptionistCredentialsData = {
+const usersData: any[] = [
+  {
+    username: 'admin',
+    password: 'password',
+    role: 'admin',
+  },
+  {
     username: 'receptionist',
     password: 'receptionist@2025nest',
-};
+    role: 'receptionist',
+  },
+];
+
 
 // Function to clear a collection
 const clearCollection = async (db: Firestore, collectionPath: string) => {
@@ -181,6 +190,7 @@ export const seedDatabase = async (db: Firestore) => {
     clearCollection(db, 'appointment'),
     clearCollection(db, 'patientreport'),
     clearCollection(db, 'receptionist_credentials'),
+    clearCollection(db, 'users'), // Also clear the new users collection
   ]);
 
 
@@ -214,10 +224,12 @@ export const seedDatabase = async (db: Firestore) => {
   });
   console.log('Patient reports queued for seeding.');
 
-  // Seed receptionist credentials
-  const receptionistRef = doc(collection(db, 'receptionist_credentials'));
-  batch.set(receptionistRef, receptionistCredentialsData);
-  console.log('Receptionist credentials queued for seeding.');
+  // Seed users
+  usersData.forEach(user => {
+    const userRef = doc(collection(db, 'users'));
+    batch.set(userRef, user);
+  });
+  console.log('Users queued for seeding.');
 
 
   await batch.commit();
