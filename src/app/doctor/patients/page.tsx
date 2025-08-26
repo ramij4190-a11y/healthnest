@@ -21,41 +21,50 @@ import {
 } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ArrowRight } from 'lucide-react';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, getDocs, query, where, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Patient } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 
-// Assuming logged in doctor is Dr. Evelyn Reed (doc1)
-const LOGGED_IN_DOCTOR_ID = 'doc1';
 
 export default function DoctorPatientsPage() {
+  const [loggedInDoctorId, setLoggedInDoctorId] = useState<string | null>(null);
   const [myPatients, setMyPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
 
   useEffect(() => {
-    const fetchMyPatients = async () => {
-      try {
-        const q = query(collection(db, 'patient'), where('assignedDoctorId', '==', LOGGED_IN_DOCTOR_ID));
-        const querySnapshot = await getDocs(q);
+    const doctorId = localStorage.getItem('loggedInDoctorId');
+    setLoggedInDoctorId(doctorId);
+  }, []);
+
+  useEffect(() => {
+    if (!loggedInDoctorId) {
+      if(typeof window !== 'undefined') {
+          setLoading(false);
+      }
+      return;
+    }
+
+    const q = query(collection(db, 'patient'), where('assignedDoctorId', '==', loggedInDoctorId));
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
         setMyPatients(
           querySnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Patient))
         );
-      } catch(error) {
+        setLoading(false);
+    }, (error) => {
         console.error("Error fetching patients:", error);
         toast({
           title: "Error",
           description: "Could not fetch your patients.",
           variant: "destructive",
         })
-      } finally {
         setLoading(false);
-      }
-    };
-    fetchMyPatients();
-  }, [toast]);
+    });
+    
+    return () => unsubscribe();
+  }, [loggedInDoctorId, toast]);
 
   if (loading) {
     return (
@@ -72,6 +81,14 @@ export default function DoctorPatientsPage() {
                 </div>
             </CardContent>
         </Card>
+    );
+  }
+
+  if (!loggedInDoctorId) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <p>Please <Link href="/login/doctor" className="underline text-primary">log in</Link> to view your patients.</p>
+      </div>
     );
   }
 
@@ -97,31 +114,39 @@ export default function DoctorPatientsPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {myPatients.map((patient) => (
-                <TableRow key={patient.id}>
-                  <TableCell className="font-medium">
-                    <div className="flex items-center gap-3">
-                      <Avatar>
-                        <AvatarImage src={patient.profile_image_url} alt={patient.name} />
-                        <AvatarFallback>
-                          {patient.name.charAt(0)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span>{patient.name}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>{patient.gender}</TableCell>
-                  <TableCell>{patient.age}</TableCell>
-                  <TableCell>{patient.lastVisit}</TableCell>
-                  <TableCell className="text-right">
-                    <Button asChild variant="outline" size="sm">
-                        <Link href={`/doctor/patients/${patient.id}`}>
-                            View Details <ArrowRight className="ml-2 h-4 w-4" />
-                        </Link>
-                    </Button>
-                  </TableCell>
+            {myPatients.length > 0 ? (
+              myPatients.map((patient) => (
+                  <TableRow key={patient.id}>
+                    <TableCell className="font-medium">
+                      <div className="flex items-center gap-3">
+                        <Avatar>
+                          <AvatarImage src={patient.profile_image_url} alt={patient.name} />
+                          <AvatarFallback>
+                            {patient.name.charAt(0)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <span>{patient.name}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell>{patient.gender}</TableCell>
+                    <TableCell>{patient.age}</TableCell>
+                    <TableCell>{patient.lastVisit}</TableCell>
+                    <TableCell className="text-right">
+                      <Button asChild variant="outline" size="sm">
+                          <Link href={`/doctor/patients/${patient.id}`}>
+                              View Details <ArrowRight className="ml-2 h-4 w-4" />
+                          </Link>
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+              ))
+            ) : (
+                <TableRow>
+                    <TableCell colSpan={5} className="h-24 text-center">
+                        You have no patients assigned to you yet.
+                    </TableCell>
                 </TableRow>
-            ))}
+            )}
           </TableBody>
         </Table>
       </CardContent>

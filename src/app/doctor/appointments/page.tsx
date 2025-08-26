@@ -28,19 +28,30 @@ import { Check, FilePlus, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-const LOGGED_IN_DOCTOR_ID = 'doc1';
-
 export default function DoctorAppointmentsPage() {
+  const [loggedInDoctorId, setLoggedInDoctorId] = useState<string | null>(null);
   const [allAppointments, setAllAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<AppointmentStatus | 'All'>('All');
   const { toast } = useToast();
 
   useEffect(() => {
+    const doctorId = localStorage.getItem('loggedInDoctorId');
+    setLoggedInDoctorId(doctorId);
+  }, []);
+
+  useEffect(() => {
+    if (!loggedInDoctorId) {
+      if(typeof window !== 'undefined') {
+          setLoading(false);
+      }
+      return;
+    }
+    
     setLoading(true);
     const appointmentsQuery = query(
         collection(db, 'appointment'), 
-        where('doctorId', '==', LOGGED_IN_DOCTOR_ID)
+        where('doctorId', '==', loggedInDoctorId)
     );
 
     const unsubscribe = onSnapshot(appointmentsQuery, (snapshot) => {
@@ -56,9 +67,10 @@ export default function DoctorAppointmentsPage() {
     });
 
     return () => unsubscribe();
-  }, [toast]);
+  }, [loggedInDoctorId, toast]);
   
   const handleStatusUpdate = async (appointmentId: string, status: AppointmentStatus) => {
+    if (!loggedInDoctorId) return;
     const appointment = allAppointments.find(a => a.id === appointmentId);
     if (!appointment) return;
 
@@ -71,7 +83,7 @@ export default function DoctorAppointmentsPage() {
       if (status === 'Completed' && appointment.patientId) {
           const patientRef = doc(db, 'patient', appointment.patientId);
           batch.update(patientRef, { 
-              assignedDoctorId: appointment.doctorId,
+              assignedDoctorId: loggedInDoctorId,
               lastVisit: appointment.appointmentDate
           });
       }
@@ -112,6 +124,14 @@ export default function DoctorAppointmentsPage() {
                 </div>
             </CardContent>
         </Card>
+    );
+  }
+
+  if (!loggedInDoctorId) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <p>Please <Link href="/login/doctor" className="underline text-primary">log in</Link> to view your appointments.</p>
+      </div>
     );
   }
 

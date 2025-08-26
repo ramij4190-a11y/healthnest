@@ -34,13 +34,13 @@ import { notFound, useParams } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { format, parse } from 'date-fns';
+import Link from 'next/link';
 
-
-const LOGGED_IN_DOCTOR_ID = 'doc1';
 
 export default function PatientDetailPage() {
   const params = useParams();
   const patientId = params.id as string;
+  const [loggedInDoctorId, setLoggedInDoctorId] = useState<string | null>(null);
   const [patient, setPatient] = useState<Patient | null>(null);
   const [patientAppointments, setPatientAppointments] = useState<Appointment[]>([]);
   const [patientReports, setPatientReports] = useState<PatientReport[]>([]);
@@ -50,6 +50,11 @@ export default function PatientDetailPage() {
   const [newReportTitle, setNewReportTitle] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+
+   useEffect(() => {
+    const doctorId = localStorage.getItem('loggedInDoctorId');
+    setLoggedInDoctorId(doctorId);
+  }, []);
 
   const fetchPatientData = async () => {
     if (!patientId) return;
@@ -94,6 +99,10 @@ export default function PatientDetailPage() {
   }, [patientId, toast]);
 
   const handleSubmitReport = async () => {
+    if (!loggedInDoctorId) {
+        toast({ title: 'Error', description: 'You must be logged in to submit a report.', variant: 'destructive'});
+        return;
+    }
     if (!newReportTitle || !newReportDetails) {
         toast({
             title: 'Error',
@@ -107,7 +116,7 @@ export default function PatientDetailPage() {
     try {
         await addDoc(collection(db, 'patientreport'), {
             patientId: patientId,
-            doctorId: LOGGED_IN_DOCTOR_ID,
+            doctorId: loggedInDoctorId,
             submittedDate: format(new Date(), 'yyyy-MM-dd'),
             title: newReportTitle,
             details: newReportDetails,
@@ -255,6 +264,14 @@ export default function PatientDetailPage() {
             </div>
         </div>
     )
+  }
+
+  if (!loggedInDoctorId) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <p>Please <Link href="/login/doctor" className="underline text-primary">log in</Link> to view patient details.</p>
+      </div>
+    );
   }
 
   if (!patient) {

@@ -28,10 +28,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 
 
-// Assuming logged in doctor is Dr. Evelyn Reed (doc1)
-const LOGGED_IN_DOCTOR_ID = 'doc1';
-
 export default function DoctorDashboard() {
+  const [loggedInDoctorId, setLoggedInDoctorId] = useState<string | null>(null);
   const [doctor, setDoctor] = useState<Doctor | null>(null);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -39,16 +37,28 @@ export default function DoctorDashboard() {
   const { toast } = useToast();
 
   useEffect(() => {
+    const doctorId = localStorage.getItem('loggedInDoctorId');
+    setLoggedInDoctorId(doctorId);
+  }, []);
+
+  useEffect(() => {
+    if (!loggedInDoctorId) {
+        if(typeof window !== 'undefined') {
+            setLoading(false);
+        }
+        return;
+    };
+
     setLoading(true);
     const fetchDoctorAndPatients = async () => {
       try {
-        const doctorRef = doc(db, 'doctor', LOGGED_IN_DOCTOR_ID);
+        const doctorRef = doc(db, 'doctor', loggedInDoctorId);
         const doctorSnap = await getDoc(doctorRef);
         if (doctorSnap.exists()) {
           setDoctor({ id: doctorSnap.id, ...doctorSnap.data() } as Doctor);
         }
 
-        const patientQuery = query(collection(db, 'patient'), where('assignedDoctorId', '==', LOGGED_IN_DOCTOR_ID));
+        const patientQuery = query(collection(db, 'patient'), where('assignedDoctorId', '==', loggedInDoctorId));
         const unsubPatients = onSnapshot(patientQuery, (snapshot) => {
             setPatients(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient)));
         });
@@ -62,7 +72,7 @@ export default function DoctorDashboard() {
 
     const appointmentQuery = query(
         collection(db, 'appointment'), 
-        where('doctorId', '==', LOGGED_IN_DOCTOR_ID)
+        where('doctorId', '==', loggedInDoctorId)
     );
     
     const unsubscribeAppointments = onSnapshot(appointmentQuery, (snapshot) => {
@@ -82,9 +92,10 @@ export default function DoctorDashboard() {
       unsubscribeAppointments();
       unsubPatientsPromise.then(unsub => unsub && unsub());
     };
-  }, [toast]);
+  }, [loggedInDoctorId, toast]);
   
   const handleStatusUpdate = async (appointmentId: string, status: AppointmentStatus) => {
+    if (!loggedInDoctorId) return;
     const appointment = appointments.find(a => a.id === appointmentId);
     if (!appointment) return;
     try {
@@ -95,7 +106,7 @@ export default function DoctorDashboard() {
        if (status === 'Completed' && appointment.patientId) {
           const patientRef = doc(db, 'patient', appointment.patientId);
           batch.update(patientRef, { 
-              assignedDoctorId: appointment.doctorId,
+              assignedDoctorId: loggedInDoctorId,
               lastVisit: appointment.appointmentDate
           });
       }
@@ -144,6 +155,14 @@ export default function DoctorDashboard() {
             </Card>
         </div>
     )
+  }
+
+  if (!loggedInDoctorId) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <p>Please <Link href="/login/doctor" className="underline text-primary">log in</Link> to view your dashboard.</p>
+      </div>
+    );
   }
 
   return (

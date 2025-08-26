@@ -39,6 +39,12 @@ export default function DoctorLoginPage() {
           variant: 'destructive',
         });
       } else {
+        const doctorDoc = querySnapshot.docs[0];
+        const doctorId = doctorDoc.id;
+        
+        // Store the logged-in doctor's ID in localStorage
+        localStorage.setItem('loggedInDoctorId', doctorId);
+
         toast({
           title: 'Success',
           description: 'Login successful!',

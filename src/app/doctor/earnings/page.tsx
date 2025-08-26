@@ -2,6 +2,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   Card,
   CardContent,
@@ -18,17 +19,14 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { DollarSign, CheckCircle2, TrendingDown, TrendingUp } from 'lucide-react';
-import { collection, onSnapshot, query, where, getDocs } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, getDoc, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, Doctor, DoctorPayment } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format, parseISO } from 'date-fns';
 
-// Assuming logged in doctor is Dr. Evelyn Reed (doc1)
-const LOGGED_IN_DOCTOR_ID = 'doc1';
-const DOCTOR_SHARE_PERCENTAGE = 0.8;
-
 export default function DoctorEarningsPage() {
+  const [loggedInDoctorId, setLoggedInDoctorId] = useState<string | null>(null);
   const [doctor, setDoctor] = useState<Doctor | null>(null);
   const [loading, setLoading] = useState(true);
   const [totalCompleted, setTotalCompleted] = useState(0);
@@ -38,69 +36,69 @@ export default function DoctorEarningsPage() {
   const [paymentHistory, setPaymentHistory] = useState<DoctorPayment[]>([]);
 
   useEffect(() => {
-    // Fetch doctor's static data once
-    const fetchDoctorData = async () => {
-        const doctorSnapshot = await getDocs(query(collection(db, "doctor"), where("id", "==", LOGGED_IN_DOCTOR_ID)));
-        if (!doctorSnapshot.empty) {
-            const docData = doctorSnapshot.docs[0].data() as Doctor;
-            setDoctor(docData);
-            return docData;
-        }
-        return null;
+    const doctorId = localStorage.getItem('loggedInDoctorId');
+    setLoggedInDoctorId(doctorId);
+  }, []);
+
+  useEffect(() => {
+    if (!loggedInDoctorId) {
+       if(typeof window !== 'undefined') {
+          setLoading(false);
+      }
+      return;
     }
 
-    // Set up listeners
-    const setupListeners = (currentDoctor: Doctor) => {
-        const feePerAppointment = currentDoctor.fees || 0;
-
-        // Listener for completed appointments
-        const appointmentsQuery = query(
-            collection(db, 'appointment'),
-            where('doctorId', '==', LOGGED_IN_DOCTOR_ID),
-            where('status', '==', 'Completed')
-        );
-
-        const unsubAppointments = onSnapshot(appointmentsQuery, (snapshot) => {
-            const completedCount = snapshot.size;
-            setTotalCompleted(completedCount);
-            const calculatedTotalEarnings = completedCount * feePerAppointment;
-            setTotalEarnings(calculatedTotalEarnings);
-             // Re-calculate total due when appointments change
-            setTotalDue(calculatedTotalEarnings - totalPaid);
-        });
-
-        // Listener for payments
-        const paymentsQuery = query(
-            collection(db, 'doctor_payments'),
-            where('doctorId', '==', LOGGED_IN_DOCTOR_ID)
-        );
-
-        const unsubPayments = onSnapshot(paymentsQuery, (snapshot) => {
-            const payments = snapshot.docs
-                .map(doc => ({ id: doc.id, ...doc.data() } as DoctorPayment))
-                .sort((a, b) => parseISO(b.date).getTime() - parseISO(a.date).getTime());
-            
-            const calculatedTotalPaid = payments.reduce((acc, p) => acc + p.amountPaid, 0);
-            setTotalPaid(calculatedTotalPaid);
-            setPaymentHistory(payments);
-            // Re-calculate total due when payments change
-            setTotalDue(totalEarnings - calculatedTotalPaid);
-        });
-
-        return () => {
-            unsubAppointments();
-            unsubPayments();
-        };
-    };
+    let unsubAppointments: () => void;
+    let unsubPayments: () => void;
 
     const initialize = async () => {
         setLoading(true);
         try {
-            const currentDoctor = await fetchDoctorData();
-            if (currentDoctor) {
-               const unsubscribe = setupListeners(currentDoctor);
-               // This will be called on component unmount
-               return unsubscribe;
+            const doctorRef = doc(db, "doctor", loggedInDoctorId);
+            const doctorSnapshot = await getDoc(doctorRef);
+            
+            if (doctorSnapshot.exists()) {
+                const currentDoctor = { id: doctorSnapshot.id, ...doctorSnapshot.data() } as Doctor;
+                setDoctor(currentDoctor);
+                const feePerAppointment = currentDoctor.fees || 0;
+
+                // Listener for completed appointments
+                const appointmentsQuery = query(
+                    collection(db, 'appointment'),
+                    where('doctorId', '==', loggedInDoctorId),
+                    where('status', '==', 'Completed')
+                );
+
+                unsubAppointments = onSnapshot(appointmentsQuery, (snapshot) => {
+                    const completedCount = snapshot.size;
+                    const calculatedTotalEarnings = completedCount * feePerAppointment;
+                    setTotalCompleted(completedCount);
+                    setTotalEarnings(calculatedTotalEarnings);
+                    
+                    // Recalculate total due when appointments change
+                    setTotalDue(calculatedTotalEarnings - totalPaid);
+                });
+
+                // Listener for payments
+                const paymentsQuery = query(
+                    collection(db, 'doctor_payments'),
+                    where('doctorId', '==', loggedInDoctorId)
+                );
+
+                unsubPayments = onSnapshot(paymentsQuery, (snapshot) => {
+                    const payments = snapshot.docs
+                        .map(doc => ({ id: doc.id, ...doc.data() } as DoctorPayment))
+                        .sort((a, b) => parseISO(b.date).getTime() - parseISO(a.date).getTime());
+                    
+                    const calculatedTotalPaid = payments.reduce((acc, p) => acc + p.amountPaid, 0);
+                    setTotalPaid(calculatedTotalPaid);
+                    setPaymentHistory(payments);
+
+                    // We need totalEarnings from the other listener to calculate due amount
+                    // This will be re-calculated in the appointments listener
+                    setTotalDue(totalEarnings - calculatedTotalPaid);
+                });
+
             } else {
                 console.error("Doctor data not found!");
             }
@@ -109,19 +107,16 @@ export default function DoctorEarningsPage() {
         } finally {
             setLoading(false);
         }
-    }
+    };
 
-    const unsubscribePromise = initialize();
+    initialize();
     
     return () => {
-        unsubscribePromise.then(unsubscribe => {
-            if (unsubscribe) {
-                unsubscribe();
-            }
-        });
+        if (unsubAppointments) unsubAppointments();
+        if (unsubPayments) unsubPayments();
     }
 
-  }, [totalEarnings, totalPaid]); // Rerun if these base values change
+  }, [loggedInDoctorId, totalEarnings, totalPaid]); // Rerun if these base values change
 
 
   const formatCurrency = (amount: number) => {
@@ -155,6 +150,14 @@ export default function DoctorEarningsPage() {
                 </CardContent>
             </Card>
         </div>
+    );
+  }
+
+  if (!loggedInDoctorId) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <p>Please <Link href="/login/doctor" className="underline text-primary">log in</Link> to view your earnings.</p>
+      </div>
     );
   }
 
