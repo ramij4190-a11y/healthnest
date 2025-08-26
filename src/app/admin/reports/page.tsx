@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
@@ -19,7 +20,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Download, FileText } from 'lucide-react';
+import { Download, FileText, Printer } from 'lucide-react';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { PatientReport, Patient, Doctor } from '@/lib/types';
@@ -59,43 +60,79 @@ export default function ReportsPage() {
     };
     fetchData();
   }, []);
+  
+  const getReportHtmlContent = (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
+    return `
+      <div style="padding: 20px; font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto;">
+        <h1 style="text-align: center; color: #333; font-size: 24px;">Patient Report</h1>
+        <p style="text-align: center; font-size: 14px; color: #666;">Health Nest Bardhaman</p>
+        <hr style="border-top: 1px solid #eee; margin: 20px 0;" />
+        <h2 style="color: #444; font-size: 20px; border-bottom: 2px solid #eee; padding-bottom: 5px;">${report.title}</h2>
+        <p><strong>Date:</strong> ${report.submittedDate}</p>
+        <hr style="border-top: 1px solid #eee; margin: 20px 0;" />
+        <h3 style="color: #555; font-size: 18px;">Patient Details</h3>
+        <p><strong>Name:</strong> ${patient?.name || 'N/A'}</p>
+        <p><strong>Age:</strong> ${patient?.age || 'N/A'}</p>
+        <p><strong>Gender:</strong> ${patient?.gender || 'N/A'}</p>
+        <hr style="border-top: 1px solid #eee; margin: 20px 0;" />
+        <h3 style="color: #555; font-size: 18px;">Doctor Details</h3>
+        <p><strong>Name:</strong> ${doctor?.name || 'N/A'}</p>
+        <p><strong>Specialization:</strong> ${doctor?.specialization || 'N/A'}</p>
+        <hr style="border-top: 1px solid #eee; margin: 20px 0;" />
+        <h3 style="color: #555; font-size: 18px;">Report Details & Prescription</h3>
+        <p style="white-space: pre-wrap;">${report.details}</p>
+      </div>
+    `;
+  }
 
   const handleDownloadPdf = async (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
-    const content = `
-      <h1>Patient Report</h1>
-      <h2>${report.title}</h2>
-      <p><strong>Date:</strong> ${report.submittedDate}</p>
-      <hr />
-      <h3>Patient Details</h3>
-      <p><strong>Name:</strong> ${patient?.name || 'N/A'}</p>
-      <p><strong>Age:</strong> ${patient?.age || 'N/A'}</p>
-      <p><strong>Gender:</strong> ${patient?.gender || 'N/A'}</p>
-      <hr />
-      <h3>Doctor Details</h3>
-      <p><strong>Name:</strong> ${doctor?.name || 'N/A'}</p>
-      <p><strong>Specialization:</strong> ${doctor?.specialization || 'N/A'}</p>
-      <hr />
-      <h3>Report Details</h3>
-      <p>${report.details}</p>
-    `;
+    const content = getReportHtmlContent(report, patient, doctor);
 
     const reportElement = document.createElement('div');
     reportElement.innerHTML = content;
-    reportElement.style.padding = '20px';
-    reportElement.style.fontFamily = 'Arial';
-    reportElement.style.color = 'black';
     document.body.appendChild(reportElement);
 
-    const canvas = await html2canvas(reportElement);
+    const canvas = await html2canvas(reportElement.firstChild as HTMLElement, { scale: 2 });
     const imgData = canvas.toDataURL('image/png');
-    const pdf = new jsPDF();
-    const imgProps= pdf.getImageProperties(imgData);
+    const pdf = new jsPDF('p', 'mm', 'a4');
     const pdfWidth = pdf.internal.pageSize.getWidth();
-    const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
-    pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-    pdf.save(`report-${report.id}.pdf`);
+    const pdfHeight = pdf.internal.pageSize.getHeight();
+    const imgProps= pdf.getImageProperties(imgData);
+    const ratio = imgProps.height / imgProps.width;
+    const imgHeight = pdfWidth * ratio;
+    
+    let heightLeft = imgHeight;
+    let position = 0;
+
+    pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
+    heightLeft -= pdfHeight;
+
+    while (heightLeft > 0) {
+      position = heightLeft - imgHeight;
+      pdf.addPage();
+      pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
+      heightLeft -= pdfHeight;
+    }
+    
+    pdf.save(`report-${patient?.name}-${report.submittedDate}.pdf`);
     document.body.removeChild(reportElement);
   };
+  
+  const handlePrint = (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
+      const content = getReportHtmlContent(report, patient, doctor);
+      const printWindow = window.open('', '_blank');
+      printWindow?.document.write('<html><head><title>Print Report</title>');
+      printWindow?.document.write('<style>@media print { body { -webkit-print-color-adjust: exact; } @page { size: A4; margin: 0; } }</style>');
+      printWindow?.document.write('</head><body>');
+      printWindow?.document.write(content);
+      printWindow?.document.write('</body></html>');
+      printWindow?.document.close();
+      printWindow?.focus();
+      setTimeout(() => {
+          printWindow?.print();
+          printWindow?.close();
+      }, 250);
+  }
 
   if (loading) {
     return (
@@ -145,10 +182,14 @@ export default function ReportsPage() {
                     <TableCell className="font-medium">{patient?.name}</TableCell>
                     <TableCell>{doctor?.name}</TableCell>
                     <TableCell className="flex items-center gap-2"><FileText className="h-4 w-4 text-muted-foreground" /> {report.title}</TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right space-x-2">
                       <Button variant="outline" size="sm" onClick={() => handleDownloadPdf(report, patient, doctor)}>
                         <Download className="mr-2 h-4 w-4" />
-                        View/Download
+                        Download
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => handlePrint(report, patient, doctor)}>
+                        <Printer className="mr-2 h-4 w-4" />
+                        Print
                       </Button>
                     </TableCell>
                   </TableRow>

@@ -26,7 +26,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { UploadCloud, Save, FileText, Download } from 'lucide-react';
+import { UploadCloud, Save, FileText, Download, Printer } from 'lucide-react';
 import { doc, getDoc, collection, getDocs, query, where, addDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Patient, Appointment, PatientReport, Doctor } from '@/lib/types';
@@ -132,9 +132,9 @@ export default function PatientDetailPage() {
     }
   };
 
-  const handleDownloadPdf = async (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
-    const content = `
-      <div style="padding: 20px; font-family: Arial, sans-serif; color: black;">
+  const getReportHtmlContent = (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
+    return `
+      <div style="padding: 20px; font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto;">
         <h1 style="text-align: center; color: #333; font-size: 24px;">Patient Report</h1>
         <p style="text-align: center; font-size: 14px; color: #666;">Health Nest Bardhaman</p>
         <hr style="border-top: 1px solid #eee; margin: 20px 0;" />
@@ -154,14 +154,16 @@ export default function PatientDetailPage() {
         <p style="white-space: pre-wrap;">${report.details}</p>
       </div>
     `;
+  };
+
+  const handleDownloadPdf = async (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
+    const content = getReportHtmlContent(report, patient, doctor);
 
     const reportElement = document.createElement('div');
     reportElement.innerHTML = content;
-    // Set a defined width to ensure consistent rendering for html2canvas
-    reportElement.style.width = '800px'; 
     document.body.appendChild(reportElement);
 
-    const canvas = await html2canvas(reportElement, { scale: 2 });
+    const canvas = await html2canvas(reportElement.firstChild as HTMLElement, { scale: 2 });
     const imgData = canvas.toDataURL('image/png');
     const pdf = new jsPDF('p', 'mm', 'a4');
     const pdfWidth = pdf.internal.pageSize.getWidth();
@@ -186,6 +188,22 @@ export default function PatientDetailPage() {
     pdf.save(`report-${patient?.name}-${report.submittedDate}.pdf`);
     document.body.removeChild(reportElement);
   };
+  
+  const handlePrint = (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
+      const content = getReportHtmlContent(report, patient, doctor);
+      const printWindow = window.open('', '_blank');
+      printWindow?.document.write('<html><head><title>Print Report</title>');
+      printWindow?.document.write('<style>@media print { body { -webkit-print-color-adjust: exact; } @page { size: A4; margin: 0; } }</style>');
+      printWindow?.document.write('</head><body>');
+      printWindow?.document.write(content);
+      printWindow?.document.write('</body></html>');
+      printWindow?.document.close();
+      printWindow?.focus();
+      setTimeout(() => {
+          printWindow?.print();
+          printWindow?.close();
+      }, 250);
+  }
 
 
   if (loading) {
@@ -263,7 +281,7 @@ export default function PatientDetailPage() {
                     <TableBody>
                         {patientAppointments.map(app => (
                             <TableRow key={app.id}>
-                                <TableCell>{app.date}</TableCell>
+                                <TableCell>{app.appointmentDate}</TableCell>
                                 <TableCell>
                                     <Badge variant={app.status === 'Completed' ? 'default' : app.status === 'Pending' ? 'secondary' : 'destructive'} className={app.status === 'Completed' ? 'bg-green-500/80 text-white' : ''}>{app.status}</Badge>
                                 </TableCell>
@@ -333,10 +351,14 @@ export default function PatientDetailPage() {
                                 <TableCell>{report.submittedDate}</TableCell>
                                 <TableCell className="font-medium flex items-center gap-2"><FileText className="h-4 w-4 text-muted-foreground" />{report.title}</TableCell>
                                 <TableCell>{doctor?.name || 'N/A'}</TableCell>
-                                <TableCell className="text-right">
+                                <TableCell className="text-right space-x-2">
                                   <Button variant="outline" size="sm" onClick={() => handleDownloadPdf(report, patient, doctor)}>
                                     <Download className="mr-2 h-4 w-4" />
                                     Download
+                                  </Button>
+                                  <Button variant="outline" size="sm" onClick={() => handlePrint(report, patient, doctor)}>
+                                    <Printer className="mr-2 h-4 w-4" />
+                                    Print
                                   </Button>
                                 </TableCell>
                             </TableRow>
