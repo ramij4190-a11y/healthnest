@@ -63,7 +63,7 @@ export default function Home() {
   return (
     <>
       <div className="flex flex-col min-h-screen">
-        <header className="p-4 flex justify-between items-center border-b sticky top-0 bg-background/95 backdrop-blur-sm z-20">
+        <header className="p-4 hidden md:flex justify-between items-center border-b sticky top-0 bg-background/95 backdrop-blur-sm z-20">
           <Link href="/" className="flex items-center gap-2">
             <Logo />
             <h1 className="text-2xl font-bold">Health Nest Bardhaman</h1>
