@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Check, X, PlusCircle, Edit, Trash2 } from 'lucide-react';
-import { collection, doc, onSnapshot, query, updateDoc, deleteDoc, orderBy } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, updateDoc, deleteDoc, orderBy, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, Doctor, Patient, AppointmentStatus } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -89,9 +89,25 @@ export default function AppointmentsPage() {
   }, [toast]);
 
   const handleStatusUpdate = async (appointmentId: string, status: AppointmentStatus) => {
+    const appointment = appointments.find(a => a.id === appointmentId);
+    if (!appointment) return;
+
     try {
-      const docRef = doc(db, 'appointment', appointmentId);
-      await updateDoc(docRef, { status });
+      const batch = writeBatch(db);
+      const appointmentRef = doc(db, 'appointment', appointmentId);
+      batch.update(appointmentRef, { status });
+
+      // If appointment is completed, update the patient's assigned doctor and last visit
+      if (status === 'Completed' && appointment.patientId) {
+          const patientRef = doc(db, 'patient', appointment.patientId);
+          batch.update(patientRef, { 
+              assignedDoctorId: appointment.doctorId,
+              lastVisit: appointment.appointmentDate
+          });
+      }
+
+      await batch.commit();
+
       toast({
         title: 'Success',
         description: `Appointment has been ${status.toLowerCase()}.`,
