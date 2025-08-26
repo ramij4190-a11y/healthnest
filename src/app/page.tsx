@@ -68,7 +68,7 @@ export default function Home() {
             <Logo />
             <h1 className="text-xl md:text-2xl font-bold">Health Nest Bardhaman</h1>
           </Link>
-          <div className="md:flex items-center gap-4">
+          <div className="hidden md:flex items-center gap-4">
              <Button variant="ghost" asChild>
                 <Link href="/login/receptionist">Receptionist Login</Link>
             </Button>
@@ -83,23 +83,13 @@ export default function Home() {
 
         <div className="relative w-full h-64 md:h-96">
             <Image
-                src="https://img.freepik.com/free-psd/entrance-emergency-room-hospital-generative-ai_587448-2182.jpg"
-                alt="Hospital emergency room entrance"
+                src="https://www.hertzmusic.co.in/wp-content/uploads/2025/08/health-nest-website-banner.jpg"
+                alt="Health Nest Banner"
                 fill
                 className="object-cover"
                 priority
-                data-ai-hint="hospital entrance"
+                data-ai-hint="health clinic banner"
             />
-            <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                <div className="text-center text-white p-4">
-                     <h2 className="text-4xl md:text-5xl font-extrabold mb-4">
-                        Your Health, Our Priority
-                    </h2>
-                    <p className="text-lg md:text-xl max-w-3xl mx-auto">
-                        Easily book an appointment with one of our expert doctors. Find the right specialist for your needs and schedule your visit online.
-                    </p>
-                </div>
-            </div>
         </div>
 
         <main className="flex-grow flex flex-col items-center p-4 md:p-8 bg-gray-50 dark:bg-gray-900/50">
