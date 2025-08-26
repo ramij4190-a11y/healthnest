@@ -68,7 +68,10 @@ export default function Home() {
             <Logo />
             <h1 className="text-xl md:text-2xl font-bold">Health Nest Bardhaman</h1>
           </Link>
-          <div className="hidden md:flex items-center gap-4">
+          <div className="md:flex items-center gap-4">
+             <Button variant="ghost" asChild>
+                <Link href="/login/receptionist">Receptionist Login</Link>
+            </Button>
             <Button variant="ghost" asChild>
                 <Link href="/login/doctor">Doctor Login</Link>
             </Button>

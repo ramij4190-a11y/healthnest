@@ -153,6 +153,11 @@ const patientReportsData: any[] = [
     { id: 'rep2', patientId: 'pat1', doctorId: 'doc1', submittedDate: '2024-04-10', title: 'Hypertension Management Plan', details: 'Prescribed Lisinopril 10mg. Advised low-sodium diet.' },
 ];
 
+const receptionistCredentialsData = {
+    username: 'receptionist',
+    password: 'receptionist@2025nest',
+};
+
 // Function to clear a collection
 const clearCollection = async (db: Firestore, collectionPath: string) => {
     const collectionRef = collection(db, collectionPath);
@@ -170,10 +175,14 @@ export const seedDatabase = async (db: Firestore) => {
   console.log('Starting to seed database...');
 
   // Clear existing data
-  await clearCollection(db, 'doctor');
-  await clearCollection(db, 'patient');
-  await clearCollection(db, 'appointment');
-  await clearCollection(db, 'patientreport');
+  await Promise.all([
+    clearCollection(db, 'doctor'),
+    clearCollection(db, 'patient'),
+    clearCollection(db, 'appointment'),
+    clearCollection(db, 'patientreport'),
+    clearCollection(db, 'receptionist_credentials'),
+  ]);
+
 
   const batch = writeBatch(db);
 
@@ -205,10 +214,12 @@ export const seedDatabase = async (db: Firestore) => {
   });
   console.log('Patient reports queued for seeding.');
 
-  if (doctorsData.length > 0 || patientsData.length > 0) {
-    await batch.commit();
-    console.log('Database seeding completed successfully!');
-  } else {
-    console.log('No data to seed.');
-  }
+  // Seed receptionist credentials
+  const receptionistRef = doc(collection(db, 'receptionist_credentials'));
+  batch.set(receptionistRef, receptionistCredentialsData);
+  console.log('Receptionist credentials queued for seeding.');
+
+
+  await batch.commit();
+  console.log('Database seeding completed successfully!');
 };

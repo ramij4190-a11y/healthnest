@@ -1,0 +1,223 @@
+
+'use client';
+
+import { useEffect, useState } from 'react';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { PlusCircle, MoreHorizontal } from 'lucide-react';
+import { collection, onSnapshot, deleteDoc, doc, query } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { Patient, Doctor } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
+import { PatientFormDialog } from '@/app/admin/patients/_components/patient-form-dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { useToast } from '@/hooks/use-toast';
+
+export default function ReceptionistPatientsPage() {
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const { toast } = useToast();
+
+  const fetchPatients = () => {
+    const unsubPatients = onSnapshot(query(collection(db, 'patient')), (snapshot) => {
+        setPatients(snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Patient)));
+    }, (error) => {
+        console.error("Error fetching patients:", error);
+        toast({ title: 'Error', description: 'Could not fetch patients.', variant: 'destructive' });
+    });
+     return unsubPatients;
+  };
+  
+  const fetchDoctors = () => {
+     const unsubDoctors = onSnapshot(query(collection(db, 'doctor')), (snapshot) => {
+        setDoctors(snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Doctor)));
+    }, (error) => {
+        console.error("Error fetching doctors:", error);
+    });
+    return unsubDoctors;
+  }
+
+  useEffect(() => {
+    setLoading(true);
+    const unsubPatients = fetchPatients();
+    const unsubDoctors = fetchDoctors();
+    setLoading(false);
+    
+    return () => {
+        unsubPatients();
+        unsubDoctors();
+    }
+  }, []);
+
+  const handleAddClick = () => {
+    setSelectedPatient(null);
+    setIsFormOpen(true);
+  };
+
+  const handleEditClick = (patient: Patient) => {
+    setSelectedPatient(patient);
+    setIsFormOpen(true);
+  };
+
+  const handleDelete = async (patientId: string) => {
+    try {
+      await deleteDoc(doc(db, 'patient', patientId));
+      toast({ title: 'Success', description: 'Patient removed successfully.' });
+    } catch (error) {
+      console.error("Error deleting patient:", error);
+      toast({ title: 'Error', description: 'Failed to remove patient.', variant: 'destructive' });
+    }
+  }
+
+  if (loading) {
+    return (
+        <Card>
+            <CardHeader>
+                <Skeleton className="h-8 w-1/4" />
+                <Skeleton className="h-4 w-1/2" />
+            </CardHeader>
+            <CardContent>
+                <div className="space-y-4">
+                    <Skeleton className="h-12 w-full" />
+                    <Skeleton className="h-20 w-full" />
+                    <Skeleton className="h-20 w-full" />
+                </div>
+            </CardContent>
+        </Card>
+    );
+  }
+
+  return (
+    <>
+    <Card>
+      <CardHeader>
+        <div className="flex justify-between items-center">
+          <div>
+            <CardTitle>Manage Patients</CardTitle>
+            <CardDescription>
+              View, add, or edit patient records.
+            </CardDescription>
+          </div>
+          <Button onClick={handleAddClick}>
+            <PlusCircle className="mr-2 h-4 w-4" /> Add Patient
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Name</TableHead>
+              <TableHead>Email</TableHead>
+              <TableHead>Phone</TableHead>
+              <TableHead>Assigned Doctor</TableHead>
+              <TableHead>
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {patients.map((patient) => {
+              const doctor = doctors.find(
+                (d) => d.id === patient.assignedDoctorId
+              );
+              return (
+                <TableRow key={patient.id}>
+                  <TableCell className="font-medium">
+                    <div className="flex items-center gap-3">
+                      <Avatar>
+                        <AvatarImage src={patient.profile_image_url} alt={patient.name} />
+                        <AvatarFallback>
+                          {patient.name.charAt(0)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span>{patient.name}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell>{patient.email}</TableCell>
+                  <TableCell>{patient.phone}</TableCell>
+                  <TableCell>{doctor?.name || 'N/A'}</TableCell>
+                  <TableCell>
+                    <AlertDialog>
+                        <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button aria-haspopup="true" size="icon" variant="ghost">
+                            <MoreHorizontal className="h-4 w-4" />
+                            <span className="sr-only">Toggle menu</span>
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => handleEditClick(patient)}>Edit</DropdownMenuItem>
+                            <AlertDialogTrigger asChild>
+                                <DropdownMenuItem className="text-destructive">
+                                    Delete
+                                </DropdownMenuItem>
+                            </AlertDialogTrigger>
+                        </DropdownMenuContent>
+                        </DropdownMenu>
+                         <AlertDialogContent>
+                            <AlertDialogHeader>
+                            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                This action cannot be undone. This will permanently delete the patient
+                                and all associated data.
+                            </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => handleDelete(patient.id)}>Continue</AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+      <PatientFormDialog
+        isOpen={isFormOpen}
+        onOpenChange={setIsFormOpen}
+        patient={selectedPatient}
+        onFormSubmit={() => setIsFormOpen(false)}
+        doctors={doctors}
+      />
+    </>
+  );
+}

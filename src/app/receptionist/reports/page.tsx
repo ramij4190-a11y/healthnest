@@ -1,0 +1,215 @@
+
+'use client';
+
+import { useEffect, useState, useRef } from 'react';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Download, FileText, Printer } from 'lucide-react';
+import { collection, onSnapshot, query } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { PatientReport, Patient, Doctor } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
+import { format, parse } from 'date-fns';
+import { useToast } from '@/hooks/use-toast';
+
+export default function ReceptionistReportsPage() {
+  const [patientReports, setPatientReports] = useState<PatientReport[]>([]);
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    const unsubReports = onSnapshot(query(collection(db, 'patientreport')), (snapshot) => {
+        setPatientReports(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PatientReport)))
+    });
+     const unsubPatients = onSnapshot(query(collection(db, 'patient')), (snapshot) => {
+        setPatients(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient)))
+    });
+     const unsubDoctors = onSnapshot(query(collection(db, 'doctor')), (snapshot) => {
+        setDoctors(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor)))
+        setLoading(false);
+    }, (error) => {
+        toast({title: "Error", description: "Failed to fetch data", variant: "destructive"})
+        setLoading(false);
+    });
+
+    return () => {
+        unsubReports();
+        unsubPatients();
+        unsubDoctors();
+    }
+
+  }, [toast]);
+  
+  const getReportHtmlContent = (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
+    const reportDate = report.submittedDate ? format(parse(report.submittedDate, 'yyyy-MM-dd', new Date()), 'dd-MM-yyyy') : 'N/A';
+    const fee = doctor?.fees ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(doctor.fees) : 'N/A';
+    
+    return `
+      <div style="padding: 20px; font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto; background: white;">
+        <div style="height: 40px;"></div>
+        <div style="text-align: right; font-size: 14px; margin-bottom: 20px;">
+            <strong>Date:</strong> ${reportDate}
+        </div>
+        
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 50px;">
+          <tbody>
+            <tr>
+              <td style="vertical-align: top; padding-right: 10px; width: 50%;">
+                <h3 style="color: #333; font-size: 16px; margin: 0 0 10px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Patient Details</h3>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Name:</strong> ${patient?.name || 'N/A'}</p>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Age:</strong> ${patient?.age || 'N/A'}</p>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Gender:</strong> ${patient?.gender || 'N/A'}</p>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Phone:</strong> ${patient?.phone || 'N/A'}</p>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>City:</strong> ${patient?.city || 'N/A'}</p>
+              </td>
+              <td style="vertical-align: top; padding-left: 10px; width: 50%;">
+                <h3 style="color: #333; font-size: 16px; margin: 0 0 10px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Doctor Details</h3>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Doctor:</strong> ${doctor?.name || 'N/A'}</p>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Designation:</strong> ${doctor?.specialization || 'N/A'}</p>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Fees:</strong> ${fee}</p>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3 style="font-size: 18px; font-weight: bold; margin-bottom: 15px;">Report Details & Prescription</h3>
+        <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.details}</div>
+      </div>
+    `;
+  }
+
+  const handleDownloadPdf = async (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
+    const content = getReportHtmlContent(report, patient, doctor);
+
+    const reportElement = document.createElement('div');
+    reportElement.innerHTML = content;
+    document.body.appendChild(reportElement);
+
+    const canvas = await html2canvas(reportElement.firstChild as HTMLElement, { scale: 2 });
+    const imgData = canvas.toDataURL('image/png');
+    const pdf = new jsPDF('p', 'mm', 'a4');
+    const pdfWidth = pdf.internal.pageSize.getWidth();
+    const pdfHeight = pdf.internal.pageSize.getHeight();
+    const imgProps= pdf.getImageProperties(imgData);
+    const ratio = imgProps.height / imgProps.width;
+    const imgHeight = pdfWidth * ratio;
+    
+    let heightLeft = imgHeight;
+    let position = 0;
+
+    pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
+    heightLeft -= pdfHeight;
+
+    while (heightLeft > 0) {
+      position = heightLeft - imgHeight;
+      pdf.addPage();
+      pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
+      heightLeft -= pdfHeight;
+    }
+    
+    pdf.save(`report-${patient?.name}-${report.submittedDate}.pdf`);
+    document.body.removeChild(reportElement);
+  };
+  
+  const handlePrint = (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
+      const content = getReportHtmlContent(report, patient, doctor);
+      const printWindow = window.open('', '_blank');
+      printWindow?.document.write('<html><head><title>Print Report</title>');
+      printWindow?.document.write('<style>@media print { body { -webkit-print-color-adjust: exact; } @page { size: A4; margin: 0; } }</style>');
+      printWindow?.document.write('</head><body>');
+      printWindow?.document.write(content);
+      printWindow?.document.write('</body></html>');
+      printWindow?.document.close();
+      printWindow?.focus();
+      setTimeout(() => {
+          printWindow?.print();
+          printWindow?.close();
+      }, 250);
+  }
+
+  if (loading) {
+    return (
+        <Card>
+            <CardHeader>
+                <Skeleton className="h-8 w-1/4" />
+                <Skeleton className="h-4 w-1/2" />
+            </CardHeader>
+            <CardContent>
+                <div className="space-y-4">
+                    <Skeleton className="h-12 w-full" />
+                    <Skeleton className="h-20 w-full" />
+                    <Skeleton className="h-20 w-full" />
+                </div>
+            </CardContent>
+        </Card>
+    );
+  }
+
+  return (
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle>Patient Reports</CardTitle>
+          <CardDescription>
+            View and manage all patient reports submitted by doctors.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead>Patient</TableHead>
+                <TableHead>Doctor</TableHead>
+                <TableHead>Report Title</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {patientReports.map((report) => {
+                const patient = patients.find((p) => p.id === report.patientId);
+                const doctor = doctors.find((d) => d.id === report.doctorId);
+                return (
+                  <TableRow key={report.id}>
+                    <TableCell>{report.submittedDate}</TableCell>
+                    <TableCell className="font-medium">{patient?.name}</TableCell>
+                    <TableCell>{doctor?.name}</TableCell>
+                    <TableCell className="flex items-center gap-2"><FileText className="h-4 w-4 text-muted-foreground" /> {report.title}</TableCell>
+                    <TableCell className="text-right space-x-2">
+                      <Button variant="outline" size="sm" onClick={() => handleDownloadPdf(report, patient, doctor)}>
+                        <Download className="mr-2 h-4 w-4" />
+                        Download
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => handlePrint(report, patient, doctor)}>
+                        <Printer className="mr-2 h-4 w-4" />
+                        Print
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </>
+  );
+}
