@@ -39,13 +39,13 @@ export default function DoctorDashboard() {
   const { toast } = useToast();
 
   useEffect(() => {
-    const fetchInitialData = async () => {
+    setLoading(true);
+    const fetchDoctorAndPatients = async () => {
       try {
         const doctorRef = doc(db, 'doctor', LOGGED_IN_DOCTOR_ID);
         const doctorSnap = await getDoc(doctorRef);
-
         if (doctorSnap.exists()) {
-            setDoctor({ id: doctorSnap.id, ...doctorSnap.data() } as Doctor);
+          setDoctor({ id: doctorSnap.id, ...doctorSnap.data() } as Doctor);
         }
 
         const patientQuery = query(collection(db, 'patient'), where('assignedDoctorId', '==', LOGGED_IN_DOCTOR_ID));
@@ -53,24 +53,33 @@ export default function DoctorDashboard() {
         setPatients(patientSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient)));
 
       } catch (error) {
-        console.error("Error fetching doctor's data:", error);
-      } finally {
-        setLoading(false);
+        console.error("Error fetching initial doctor data:", error);
+        toast({ title: 'Error', description: 'Could not fetch doctor details.', variant: 'destructive' });
       }
     };
 
-    fetchInitialData();
+    const appointmentQuery = query(
+        collection(db, 'appointment'), 
+        where('doctorId', '==', LOGGED_IN_DOCTOR_ID)
+    );
     
-    const appointmentQuery = query(collection(db, 'appointment'), where('doctorId', '==', LOGGED_IN_DOCTOR_ID));
-    const unsubscribe = onSnapshot(appointmentQuery, (snapshot) => {
+    const unsubscribeAppointments = onSnapshot(appointmentQuery, (snapshot) => {
         const appointmentData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment));
-        // Sort by createdAt on the client-side
         appointmentData.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
         setAppointments(appointmentData);
+        setLoading(false);
+    }, (error) => {
+        console.error("Error fetching appointments:", error);
+        toast({ title: 'Error', description: 'Could not fetch appointments.', variant: 'destructive' });
+        setLoading(false);
     });
 
-    return () => unsubscribe();
-  }, []);
+    fetchDoctorAndPatients();
+
+    return () => {
+      unsubscribeAppointments();
+    };
+  }, [toast]);
   
   const handleStatusUpdate = async (appointmentId: string, status: AppointmentStatus) => {
     try {
@@ -179,7 +188,7 @@ export default function DoctorDashboard() {
                   <TableRow key={appointment.id}>
                     <TableCell className="font-medium">{appointment.patientName}</TableCell>
                     <TableCell>
-                      {appointment.appointmentDate} @ {appointment.appointmentTime}
+                      {appointment.appointmentDate}{appointment.appointmentTime ? ` @ ${appointment.appointmentTime}`: ''}
                     </TableCell>
                     <TableCell>{appointment.reason || 'N/A'}</TableCell>
                     <TableCell>
