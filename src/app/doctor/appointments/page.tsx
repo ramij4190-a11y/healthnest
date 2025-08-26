@@ -24,7 +24,7 @@ import { db } from '@/lib/firebase';
 import type { Appointment, AppointmentStatus } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { Check, X } from 'lucide-react';
+import { Check, FilePlus, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -163,17 +163,24 @@ export default function DoctorAppointmentsPage() {
                   <TableCell className="text-right">
                     {appointment.status === 'Pending' && (
                         <div className="flex gap-2 justify-end">
-                            <Button size="sm" onClick={() => handleStatusUpdate(appointment.id, 'Confirmed')}>
-                                <Check className="h-4 w-4" />
+                            <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(appointment.id, 'Confirmed')}>
+                                <Check className="h-4 w-4" /> Approve
                             </Button>
                             <Button size="sm" variant="destructive" onClick={() => handleStatusUpdate(appointment.id, 'Rejected')}>
-                                <X className="h-4 w-4" />
+                                <X className="h-4 w-4" /> Reject
                             </Button>
                         </div>
                     )}
                     {appointment.status === 'Confirmed' && (
                          <Button size="sm" onClick={() => handleStatusUpdate(appointment.id, 'Completed')}>
                             Mark as Completed
+                        </Button>
+                    )}
+                    {appointment.status === 'Completed' && (
+                         <Button size="sm" asChild>
+                            <Link href={`/doctor/patients/${appointment.patientId}`}>
+                               <FilePlus className="mr-2 h-4 w-4" /> Create Report
+                            </Link>
                         </Button>
                     )}
                   </TableCell>
