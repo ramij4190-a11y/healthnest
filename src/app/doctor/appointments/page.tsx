@@ -40,14 +40,14 @@ export default function DoctorAppointmentsPage() {
     setLoading(true);
     const appointmentsQuery = query(
         collection(db, 'appointment'), 
-        where('doctorId', '==', LOGGED_IN_DOCTOR_ID),
-        orderBy('createdAt', 'desc')
+        where('doctorId', '==', LOGGED_IN_DOCTOR_ID)
     );
 
     const unsubscribe = onSnapshot(appointmentsQuery, (snapshot) => {
-        setAllAppointments(
-            snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Appointment))
-        );
+        const appointmentData = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Appointment));
+        // Sort by createdAt on the client-side
+        appointmentData.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+        setAllAppointments(appointmentData);
         setLoading(false);
     }, (error) => {
         console.error("Error fetching appointments:", error);

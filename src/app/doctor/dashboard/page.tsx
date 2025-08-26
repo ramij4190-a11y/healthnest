@@ -61,9 +61,12 @@ export default function DoctorDashboard() {
 
     fetchInitialData();
     
-    const appointmentQuery = query(collection(db, 'appointment'), where('doctorId', '==', LOGGED_IN_DOCTOR_ID), orderBy('createdAt', 'desc'));
+    const appointmentQuery = query(collection(db, 'appointment'), where('doctorId', '==', LOGGED_IN_DOCTOR_ID));
     const unsubscribe = onSnapshot(appointmentQuery, (snapshot) => {
-        setAppointments(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment)));
+        const appointmentData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment));
+        // Sort by createdAt on the client-side
+        appointmentData.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+        setAppointments(appointmentData);
     });
 
     return () => unsubscribe();
