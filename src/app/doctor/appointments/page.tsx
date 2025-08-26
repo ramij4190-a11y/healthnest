@@ -19,28 +19,32 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Appointment } from '@/lib/types';
+import type { Appointment, AppointmentStatus } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
+import { Check, X } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-// Assuming logged in doctor is Dr. Benjamin Lee (doc2)
 const LOGGED_IN_DOCTOR_ID = 'doc2';
 
 export default function DoctorAppointmentsPage() {
-  const [myAppointments, setMyAppointments] = useState<Appointment[]>([]);
+  const [allAppointments, setAllAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<AppointmentStatus | 'All'>('All');
+  const { toast } = useToast();
 
   useEffect(() => {
     setLoading(true);
     const appointmentsQuery = query(
         collection(db, 'appointment'), 
-        where('doctorId', '==', LOGGED_IN_DOCTOR_ID),
-        where('status', '==', 'Confirmed')
+        where('doctorId', '==', LOGGED_IN_DOCTOR_ID)
     );
 
     const unsubscribe = onSnapshot(appointmentsQuery, (snapshot) => {
-        setMyAppointments(
+        setAllAppointments(
             snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Appointment))
             .sort((a,b) => new Date(b.appointmentDate).getTime() - new Date(a.appointmentDate).getTime())
         );
@@ -52,6 +56,29 @@ export default function DoctorAppointmentsPage() {
 
     return () => unsubscribe();
   }, []);
+  
+  const handleStatusUpdate = async (appointmentId: string, status: AppointmentStatus) => {
+    try {
+      const docRef = doc(db, 'appointment', appointmentId);
+      await updateDoc(docRef, { status });
+      toast({
+        title: 'Success',
+        description: `Appointment has been ${status.toLowerCase()}.`,
+      });
+    } catch (error) {
+      console.error('Error updating appointment status:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to update appointment status.',
+        variant: 'destructive',
+      });
+    }
+  };
+  
+  const filteredAppointments = allAppointments.filter(app => {
+      if (filter === 'All') return true;
+      return app.status === filter;
+  });
 
   if (loading) {
     return (
@@ -74,10 +101,26 @@ export default function DoctorAppointmentsPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>My Confirmed Appointments</CardTitle>
+        <CardTitle>My Appointments</CardTitle>
         <CardDescription>
-          Your confirmed appointment schedule.
+          A complete list of your appointment schedule.
         </CardDescription>
+        <div className="pt-4 flex items-center gap-4">
+            <h3 className="text-sm font-medium">Filter by Status:</h3>
+            <Select value={filter} onValueChange={(value) => setFilter(value as AppointmentStatus | 'All')}>
+                <SelectTrigger className="w-[180px]">
+                    <SelectValue placeholder="Select status" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="All">All</SelectItem>
+                    <SelectItem value="Pending">Pending</SelectItem>
+                    <SelectItem value="Confirmed">Confirmed</SelectItem>
+                    <SelectItem value="Completed">Completed</SelectItem>
+                    <SelectItem value="Cancelled">Cancelled</SelectItem>
+                    <SelectItem value="Rejected">Rejected</SelectItem>
+                </SelectContent>
+            </Select>
+        </div>
       </CardHeader>
       <CardContent>
         <Table>
@@ -87,12 +130,15 @@ export default function DoctorAppointmentsPage() {
               <TableHead>Contact</TableHead>
               <TableHead>Date & Time</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {myAppointments.map((appointment) => (
+            {filteredAppointments.map((appointment) => (
                 <TableRow key={appointment.id}>
-                  <TableCell className="font-medium">{appointment.patientName}</TableCell>
+                  <TableCell className="font-medium">
+                     <Link href={`/doctor/patients/${appointment.patientId}`} className="hover:underline">{appointment.patientName}</Link>
+                  </TableCell>
                   <TableCell>{appointment.patientContact}</TableCell>
                   <TableCell>
                     {appointment.appointmentDate}
@@ -100,17 +146,43 @@ export default function DoctorAppointmentsPage() {
                   </TableCell>
                   <TableCell>
                     <Badge
-                      className="bg-green-500/80 text-white"
+                        variant={
+                            appointment.status === 'Confirmed' || appointment.status === 'Completed' ? 'default'
+                            : appointment.status === 'Pending' ? 'secondary'
+                            : 'destructive'
+                        }
+                        className={
+                            appointment.status === 'Completed' ? 'bg-green-500/80 text-white' 
+                            : appointment.status === 'Confirmed' ? 'bg-blue-500/80 text-white' 
+                            : ''
+                        }
                     >
                       {appointment.status}
                     </Badge>
                   </TableCell>
+                  <TableCell className="text-right">
+                    {appointment.status === 'Pending' && (
+                        <div className="flex gap-2 justify-end">
+                            <Button size="sm" onClick={() => handleStatusUpdate(appointment.id, 'Confirmed')}>
+                                <Check className="h-4 w-4" />
+                            </Button>
+                            <Button size="sm" variant="destructive" onClick={() => handleStatusUpdate(appointment.id, 'Rejected')}>
+                                <X className="h-4 w-4" />
+                            </Button>
+                        </div>
+                    )}
+                    {appointment.status === 'Confirmed' && (
+                         <Button size="sm" onClick={() => handleStatusUpdate(appointment.id, 'Completed')}>
+                            Mark as Completed
+                        </Button>
+                    )}
+                  </TableCell>
                 </TableRow>
             ))}
-             {myAppointments.length === 0 && !loading && (
+             {filteredAppointments.length === 0 && !loading && (
                 <TableRow>
-                    <TableCell colSpan={4} className="h-24 text-center">
-                    No confirmed appointments found.
+                    <TableCell colSpan={5} className="h-24 text-center">
+                      No appointments found for this filter.
                     </TableCell>
                 </TableRow>
             )}

@@ -18,11 +18,13 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Users, Calendar, ArrowRight } from 'lucide-react';
-import { collection, getDocs, query, where, doc, getDoc } from 'firebase/firestore';
+import { Users, Calendar, ArrowRight, Check, X } from 'lucide-react';
+import { collection, getDocs, query, where, doc, getDoc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Appointment, Patient, Doctor } from '@/lib/types';
+import type { Appointment, Patient, Doctor, AppointmentStatus } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/hooks/use-toast';
+import { Badge } from '@/components/ui/badge';
 
 
 // Assuming logged in doctor is Dr. Benjamin Lee (doc2)
@@ -33,9 +35,10 @@ export default function DoctorDashboard() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
 
   useEffect(() => {
-    const fetchData = async () => {
+    const fetchInitialData = async () => {
       try {
         const doctorRef = doc(db, 'doctor', LOGGED_IN_DOCTOR_ID);
         const doctorSnap = await getDoc(doctorRef);
@@ -45,15 +48,8 @@ export default function DoctorDashboard() {
         }
 
         const patientQuery = query(collection(db, 'patient'), where('assignedDoctorId', '==', LOGGED_IN_DOCTOR_ID));
-        const appointmentQuery = query(collection(db, 'appointment'), where('doctorId', '==', LOGGED_IN_DOCTOR_ID));
-        
-        const [patientSnapshot, appointmentSnapshot] = await Promise.all([
-            getDocs(patientQuery),
-            getDocs(appointmentQuery)
-        ]);
-
+        const patientSnapshot = await getDocs(patientQuery);
         setPatients(patientSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient)));
-        setAppointments(appointmentSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment)));
 
       } catch (error) {
         console.error("Error fetching doctor's data:", error);
@@ -62,13 +58,40 @@ export default function DoctorDashboard() {
       }
     };
 
-    fetchData();
+    fetchInitialData();
+    
+    const appointmentQuery = query(collection(db, 'appointment'), where('doctorId', '==', LOGGED_IN_DOCTOR_ID));
+    const unsubscribe = onSnapshot(appointmentQuery, (snapshot) => {
+        setAppointments(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment)));
+    });
+
+    return () => unsubscribe();
   }, []);
+  
+  const handleStatusUpdate = async (appointmentId: string, status: AppointmentStatus) => {
+    try {
+      const docRef = doc(db, 'appointment', appointmentId);
+      await updateDoc(docRef, { status });
+      toast({
+        title: 'Success',
+        description: `Appointment has been ${status.toLowerCase()}.`,
+      });
+    } catch (error) {
+      console.error('Error updating appointment status:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to update appointment status.',
+        variant: 'destructive',
+      });
+    }
+  };
 
   const assignedPatientsCount = patients.length;
   const upcomingAppointments = appointments.filter(
-    (a) => a.status === 'Pending'
-  );
+    (a) => a.status === 'Pending' || a.status === 'Confirmed'
+  ).sort((a,b) => new Date(a.appointmentDate).getTime() - new Date(b.appointmentDate).getTime()).slice(0, 5);
+
+  const pendingRequestsCount = appointments.filter(a => a.status === 'Pending').length;
   
   if (loading) {
     return (
@@ -114,13 +137,13 @@ export default function DoctorDashboard() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              Upcoming Appointments
+              Appointment Requests
             </CardTitle>
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{upcomingAppointments.length}</div>
-            <p className="text-xs text-muted-foreground">Pending for this week</p>
+            <div className="text-2xl font-bold">{pendingRequestsCount}</div>
+            <p className="text-xs text-muted-foreground">New pending requests</p>
           </CardContent>
         </Card>
       </div>
@@ -129,7 +152,7 @@ export default function DoctorDashboard() {
         <CardHeader>
           <CardTitle>Upcoming Appointments</CardTitle>
           <CardDescription>
-            Your scheduled appointments for the coming days.
+            Your scheduled and pending appointments. You can approve or reject new requests here.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -139,29 +162,62 @@ export default function DoctorDashboard() {
                 <TableHead>Patient</TableHead>
                 <TableHead>Date & Time</TableHead>
                 <TableHead>Reason</TableHead>
+                <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {upcomingAppointments.map((appointment) => {
+              {upcomingAppointments.length > 0 ? upcomingAppointments.map((appointment) => {
                 const patient = patients.find(
                   (p) => p.id === appointment.patientId
                 );
                 return (
                   <TableRow key={appointment.id}>
-                    <TableCell className="font-medium">{patient?.name}</TableCell>
+                    <TableCell className="font-medium">{appointment.patientName}</TableCell>
                     <TableCell>
-                      {appointment.date} @ {appointment.time}
+                      {appointment.appointmentDate} @ {appointment.appointmentTime}
                     </TableCell>
-                    <TableCell>{appointment.reason}</TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="outline" size="sm" asChild>
-                         <Link href={`/doctor/patients/${patient?.id}`}>View Patient <ArrowRight className="ml-2 h-4 w-4" /></Link>
-                      </Button>
+                    <TableCell>{appointment.reason || 'N/A'}</TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                            appointment.status === 'Confirmed' || appointment.status === 'Completed' ? 'default'
+                            : appointment.status === 'Pending' ? 'secondary'
+                            : 'destructive'
+                        }
+                        className={
+                            appointment.status === 'Completed' ? 'bg-green-500/80 text-white' 
+                            : appointment.status === 'Confirmed' ? 'bg-blue-500/80 text-white' 
+                            : ''
+                        }
+                        >
+                        {appointment.status}
+                        </Badge>
+                    </TableCell>
+                    <TableCell className="text-right space-x-2">
+                       {appointment.status === 'Pending' && (
+                         <>
+                            <Button variant="outline" size="sm" onClick={() => handleStatusUpdate(appointment.id, 'Confirmed')}>
+                               <Check className="mr-2 h-4 w-4" /> Approve
+                            </Button>
+                             <Button variant="destructive" size="sm" onClick={() => handleStatusUpdate(appointment.id, 'Rejected')}>
+                               <X className="mr-2 h-4 w-4" /> Reject
+                            </Button>
+                         </>
+                       )}
+                       {appointment.status === 'Confirmed' && (
+                          <Button variant="outline" size="sm" asChild>
+                            <Link href={`/doctor/patients/${patient?.id}`}>View Patient <ArrowRight className="ml-2 h-4 w-4" /></Link>
+                          </Button>
+                       )}
                     </TableCell>
                   </TableRow>
                 );
-              })}
+              }) : (
+                <TableRow>
+                    <TableCell colSpan={5} className="text-center">No upcoming appointments.</TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </CardContent>
