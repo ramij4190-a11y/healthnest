@@ -146,12 +146,11 @@ export function AppointmentFormDialog({
       }
 
 
-      const appointmentData = {
+      const appointmentData: Partial<Appointment> = {
           ...data,
           patientId,
           patientName,
           patientContact,
-          createdAt: serverTimestamp()
       }
 
       if (appointment) {
@@ -161,6 +160,7 @@ export function AppointmentFormDialog({
         toast({ title: 'Success', description: 'Appointment updated successfully.' });
       } else {
         // Add new appointment
+        appointmentData.createdAt = serverTimestamp();
         const docRef = doc(collection(db, 'appointment'));
         batch.set(docRef, appointmentData);
         toast({ title: 'Success', description: 'Appointment created successfully.' });
@@ -201,7 +201,17 @@ export function AppointmentFormDialog({
                         render={({ field }) => (
                             <FormItem>
                             <FormLabel>Patient</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <Select 
+                                onValueChange={(value) => {
+                                    field.onChange(value);
+                                    const selectedPatient = patients.find(p => p.id === value);
+                                    if(selectedPatient) {
+                                        form.setValue('patientName', selectedPatient.name);
+                                        form.setValue('patientContact', selectedPatient.phone);
+                                    }
+                                }} 
+                                defaultValue={field.value}
+                            >
                                 <FormControl>
                                 <SelectTrigger>
                                     <SelectValue placeholder="Select an existing patient" />
