@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Users, Calendar, ArrowRight, Check, X } from 'lucide-react';
-import { collection, getDocs, query, where, doc, getDoc, onSnapshot, updateDoc, orderBy } from 'firebase/firestore';
+import { collection, getDocs, query, where, doc, getDoc, onSnapshot, updateDoc, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, Patient, Doctor, AppointmentStatus } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -49,8 +49,10 @@ export default function DoctorDashboard() {
         }
 
         const patientQuery = query(collection(db, 'patient'), where('assignedDoctorId', '==', LOGGED_IN_DOCTOR_ID));
-        const patientSnapshot = await getDocs(patientQuery);
-        setPatients(patientSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient)));
+        const unsubPatients = onSnapshot(patientQuery, (snapshot) => {
+            setPatients(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient)));
+        });
+        return unsubPatients;
 
       } catch (error) {
         console.error("Error fetching initial doctor data:", error);
@@ -65,7 +67,7 @@ export default function DoctorDashboard() {
     
     const unsubscribeAppointments = onSnapshot(appointmentQuery, (snapshot) => {
         const appointmentData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment));
-        appointmentData.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+        appointmentData.sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
         setAppointments(appointmentData);
         setLoading(false);
     }, (error) => {
@@ -74,17 +76,31 @@ export default function DoctorDashboard() {
         setLoading(false);
     });
 
-    fetchDoctorAndPatients();
+    const unsubPatientsPromise = fetchDoctorAndPatients();
 
     return () => {
       unsubscribeAppointments();
+      unsubPatientsPromise.then(unsub => unsub && unsub());
     };
   }, [toast]);
   
   const handleStatusUpdate = async (appointmentId: string, status: AppointmentStatus) => {
+    const appointment = appointments.find(a => a.id === appointmentId);
+    if (!appointment) return;
     try {
+      const batch = writeBatch(db);
       const docRef = doc(db, 'appointment', appointmentId);
-      await updateDoc(docRef, { status });
+      batch.update(docRef, { status });
+
+       if (status === 'Completed' && appointment.patientId) {
+          const patientRef = doc(db, 'patient', appointment.patientId);
+          batch.update(patientRef, { 
+              assignedDoctorId: appointment.doctorId,
+              lastVisit: appointment.appointmentDate
+          });
+      }
+      await batch.commit();
+
       toast({
         title: 'Success',
         description: `Appointment has been ${status.toLowerCase()}.`,
@@ -181,9 +197,6 @@ export default function DoctorDashboard() {
             </TableHeader>
             <TableBody>
               {upcomingAppointments.length > 0 ? upcomingAppointments.map((appointment) => {
-                const patient = patients.find(
-                  (p) => p.id === appointment.patientId
-                );
                 return (
                   <TableRow key={appointment.id}>
                     <TableCell className="font-medium">{appointment.patientName}</TableCell>
@@ -220,7 +233,7 @@ export default function DoctorDashboard() {
                        )}
                        {appointment.status === 'Confirmed' && (
                           <Button variant="outline" size="sm" asChild>
-                            <Link href={`/doctor/patients/${patient?.id}`}>View Patient <ArrowRight className="ml-2 h-4 w-4" /></Link>
+                            <Link href={`/doctor/patients/${appointment.patientId}`}>View Patient <ArrowRight className="ml-2 h-4 w-4" /></Link>
                           </Button>
                        )}
                     </TableCell>

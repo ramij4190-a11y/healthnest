@@ -46,7 +46,7 @@ export default function DoctorAppointmentsPage() {
     const unsubscribe = onSnapshot(appointmentsQuery, (snapshot) => {
         const appointmentData = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Appointment));
         // Sort by createdAt on the client-side
-        appointmentData.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+        appointmentData.sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
         setAllAppointments(appointmentData);
         setLoading(false);
     }, (error) => {
@@ -151,7 +151,8 @@ export default function DoctorAppointmentsPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredAppointments.map((appointment) => (
+            {filteredAppointments.length > 0 ? (
+              filteredAppointments.map((appointment) => (
                 <TableRow key={appointment.id}>
                   <TableCell className="font-medium">
                      <Link href={`/doctor/patients/${appointment.patientId}`} className="hover:underline">{appointment.patientName}</Link>
@@ -202,8 +203,8 @@ export default function DoctorAppointmentsPage() {
                     )}
                   </TableCell>
                 </TableRow>
-            ))}
-             {filteredAppointments.length === 0 && !loading && (
+              ))
+            ) : (
                 <TableRow>
                     <TableCell colSpan={5} className="h-24 text-center">
                       No appointments found for this filter.
