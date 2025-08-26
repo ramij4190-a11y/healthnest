@@ -33,7 +33,7 @@ import type { Patient, Appointment, PatientReport, Doctor } from '@/lib/types';
 import { notFound, useParams } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { format } from 'date-fns';
+import { format, parse } from 'date-fns';
 
 
 const LOGGED_IN_DOCTOR_ID = 'doc2';
@@ -133,25 +133,39 @@ export default function PatientDetailPage() {
   };
 
   const getReportHtmlContent = (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
+    const reportDate = report.submittedDate ? format(parse(report.submittedDate, 'yyyy-MM-dd', new Date()), 'dd-MM-yyyy') : 'N/A';
+    const fee = doctor?.fees ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(doctor.fees) : 'N/A';
+    
     return `
-      <div style="padding: 20px; font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto;">
-        <h1 style="text-align: center; color: #333; font-size: 24px;">Patient Report</h1>
-        <p style="text-align: center; font-size: 14px; color: #666;">Health Nest Bardhaman</p>
-        <hr style="border-top: 1px solid #eee; margin: 20px 0;" />
-        <h2 style="color: #444; font-size: 20px; border-bottom: 2px solid #eee; padding-bottom: 5px;">${report.title}</h2>
-        <p><strong>Date:</strong> ${report.submittedDate}</p>
-        <hr style="border-top: 1px solid #eee; margin: 20px 0;" />
-        <h3 style="color: #555; font-size: 18px;">Patient Details</h3>
-        <p><strong>Name:</strong> ${patient?.name || 'N/A'}</p>
-        <p><strong>Age:</strong> ${patient?.age || 'N/A'}</p>
-        <p><strong>Gender:</strong> ${patient?.gender || 'N/A'}</p>
-        <hr style="border-top: 1px solid #eee; margin: 20px 0;" />
-        <h3 style="color: #555; font-size: 18px;">Doctor Details</h3>
-        <p><strong>Name:</strong> ${doctor?.name || 'N/A'}</p>
-        <p><strong>Specialization:</strong> ${doctor?.specialization || 'N/A'}</p>
-        <hr style="border-top: 1px solid #eee; margin: 20px 0;" />
-        <h3 style="color: #555; font-size: 18px;">Report Details & Prescription</h3>
-        <p style="white-space: pre-wrap;">${report.details}</p>
+      <div style="padding: 20px; font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto; background: white;">
+        <div style="height: 40px;"></div>
+        <div style="text-align: right; font-size: 14px; margin-bottom: 20px;">
+            <strong>Date:</strong> ${reportDate}
+        </div>
+        
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 50px;">
+          <tbody>
+            <tr>
+              <td style="vertical-align: top; padding-right: 10px; width: 50%;">
+                <h3 style="color: #333; font-size: 16px; margin: 0 0 10px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Patient Details</h3>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Name:</strong> ${patient?.name || 'N/A'}</p>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Age:</strong> ${patient?.age || 'N/A'}</p>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Gender:</strong> ${patient?.gender || 'N/A'}</p>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Phone:</strong> ${patient?.phone || 'N/A'}</p>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>City:</strong> ${patient?.city || 'N/A'}</p>
+              </td>
+              <td style="vertical-align: top; padding-left: 10px; width: 50%;">
+                <h3 style="color: #333; font-size: 16px; margin: 0 0 10px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Doctor Details</h3>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Doctor:</strong> ${doctor?.name || 'N/A'}</p>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Designation:</strong> ${doctor?.specialization || 'N/A'}</p>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Fees:</strong> ${fee}</p>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3 style="font-size: 18px; font-weight: bold; margin-bottom: 15px;">Report Details & Prescription</h3>
+        <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.details}</div>
       </div>
     `;
   };
