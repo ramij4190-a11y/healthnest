@@ -45,7 +45,7 @@ export default function Home() {
 
   useEffect(() => {
     fetchDoctors();
-  }, []);
+  }, [toast]);
 
   const handleBookClick = (doctor: Doctor) => {
     setSelectedDoctor(doctor);
@@ -81,12 +81,13 @@ export default function Home() {
           </div>
         </header>
 
-        <div className="relative w-full h-64 md:h-96">
+        <div className="w-full">
             <Image
                 src="https://www.hertzmusic.co.in/wp-content/uploads/2025/08/health-nest-website-banner.jpg"
                 alt="Health Nest Banner"
-                fill
-                className="object-cover"
+                width={1920}
+                height={600}
+                className="object-cover w-full h-auto"
                 priority
                 data-ai-hint="health clinic banner"
             />
