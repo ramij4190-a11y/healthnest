@@ -24,8 +24,8 @@ import type { Appointment, Doctor, DoctorPayment } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format, parseISO } from 'date-fns';
 
-// Assuming logged in doctor is Dr. Benjamin Lee (doc2)
-const LOGGED_IN_DOCTOR_ID = 'doc2';
+// Assuming logged in doctor is Dr. Evelyn Reed (doc1)
+const LOGGED_IN_DOCTOR_ID = 'doc1';
 const DOCTOR_SHARE_PERCENTAGE = 0.8;
 
 export default function DoctorEarningsPage() {

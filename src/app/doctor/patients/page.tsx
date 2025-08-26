@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -26,8 +27,8 @@ import type { Patient } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 
-// Assuming logged in doctor is Dr. Benjamin Lee (doc2)
-const LOGGED_IN_DOCTOR_ID = 'doc2';
+// Assuming logged in doctor is Dr. Evelyn Reed (doc1)
+const LOGGED_IN_DOCTOR_ID = 'doc1';
 
 export default function DoctorPatientsPage() {
   const [myPatients, setMyPatients] = useState<Patient[]>([]);

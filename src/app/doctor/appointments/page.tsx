@@ -28,7 +28,7 @@ import { Check, FilePlus, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-const LOGGED_IN_DOCTOR_ID = 'doc2';
+const LOGGED_IN_DOCTOR_ID = 'doc1';
 
 export default function DoctorAppointmentsPage() {
   const [allAppointments, setAllAppointments] = useState<Appointment[]>([]);

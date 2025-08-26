@@ -36,7 +36,7 @@ import { useToast } from '@/hooks/use-toast';
 import { format, parse } from 'date-fns';
 
 
-const LOGGED_IN_DOCTOR_ID = 'doc2';
+const LOGGED_IN_DOCTOR_ID = 'doc1';
 
 export default function PatientDetailPage() {
   const params = useParams();

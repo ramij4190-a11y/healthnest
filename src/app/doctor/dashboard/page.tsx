@@ -28,8 +28,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 
 
-// Assuming logged in doctor is Dr. Benjamin Lee (doc2)
-const LOGGED_IN_DOCTOR_ID = 'doc2';
+// Assuming logged in doctor is Dr. Evelyn Reed (doc1)
+const LOGGED_IN_DOCTOR_ID = 'doc1';
 
 export default function DoctorDashboard() {
   const [doctor, setDoctor] = useState<Doctor | null>(null);
@@ -238,4 +238,3 @@ export default function DoctorDashboard() {
     </div>
   );
 }
-
