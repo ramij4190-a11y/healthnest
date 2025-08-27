@@ -199,11 +199,6 @@ export default function DoctorAppointmentsPage() {
                   </TableCell>
                   <TableCell className="text-right">
                     {appointment.status === 'Confirmed' && (
-                         <Button size="sm" onClick={() => handleStatusUpdate(appointment.id, 'Completed')}>
-                            Mark as Completed
-                        </Button>
-                    )}
-                    {appointment.status === 'Completed' && (
                          <Button size="sm" asChild>
                             <Link href={`/doctor/patients/${appointment.patientId}`}>
                                <FilePlus className="mr-2 h-4 w-4" /> Create Report
