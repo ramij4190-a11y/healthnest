@@ -63,10 +63,11 @@ export default function ReceptionistReportsPage() {
   const getReportHtmlContent = (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
     const reportDate = report.submittedDate ? format(parse(report.submittedDate, 'yyyy-MM-dd', new Date()), 'dd-MM-yyyy') : 'N/A';
     const fee = doctor?.fees ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(doctor.fees) : 'N/A';
+    const primaryColor = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
     
     return `
       <div style="padding: 20px; font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto; background: white;">
-        <div style="height: 40px;"></div>
+        <div style="height: 140px;"></div>
         <div style="text-align: right; font-size: 14px; margin-bottom: 20px;">
             <strong>Date:</strong> ${reportDate}
         </div>
@@ -75,18 +76,20 @@ export default function ReceptionistReportsPage() {
           <tbody>
             <tr>
               <td style="vertical-align: top; padding-right: 10px; width: 50%;">
+                <h3 style="color: #333; font-size: 16px; margin: 0 0 10px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Doctor Details</h3>
+                <p style="margin: 4px 0; font-size: 18px; font-weight: bold; color: hsl(${primaryColor});">
+                  ${doctor?.name || 'N/A'}
+                </p>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Designation:</strong> ${doctor?.specialization || 'N/A'}</p>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Fees:</strong> ${fee}</p>
+              </td>
+              <td style="vertical-align: top; padding-left: 10px; width: 50%;">
                 <h3 style="color: #333; font-size: 16px; margin: 0 0 10px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Patient Details</h3>
                 <p style="margin: 4px 0; font-size: 14px;"><strong>Name:</strong> ${patient?.name || 'N/A'}</p>
                 <p style="margin: 4px 0; font-size: 14px;"><strong>Age:</strong> ${patient?.age || 'N/A'}</p>
                 <p style="margin: 4px 0; font-size: 14px;"><strong>Gender:</strong> ${patient?.gender || 'N/A'}</p>
                 <p style="margin: 4px 0; font-size: 14px;"><strong>Phone:</strong> ${patient?.phone || 'N/A'}</p>
                 <p style="margin: 4px 0; font-size: 14px;"><strong>City:</strong> ${patient?.city || 'N/A'}</p>
-              </td>
-              <td style="vertical-align: top; padding-left: 10px; width: 50%;">
-                <h3 style="color: #333; font-size: 16px; margin: 0 0 10px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Doctor Details</h3>
-                <p style="margin: 4px 0; font-size: 14px;"><strong>Doctor:</strong> ${doctor?.name || 'N/A'}</p>
-                <p style="margin: 4px 0; font-size: 14px;"><strong>Designation:</strong> ${doctor?.specialization || 'N/A'}</p>
-                <p style="margin: 4px 0; font-size: 14px;"><strong>Fees:</strong> ${fee}</p>
               </td>
             </tr>
           </tbody>
@@ -213,7 +216,7 @@ export default function ReceptionistReportsPage() {
                     <TableCell>{report.submittedDate}</TableCell>
                     <TableCell className="font-medium">{patient?.name}</TableCell>
                     <TableCell>{doctor?.name}</TableCell>
-                    <TableCell className="flex items-center gap-2"><FileText className="h-4 w-4 text-muted-foreground" /> {report.title}</TableCell>
+                    <TableCell className="flex items-center gap-2"><FileText className="h-4 w-4 text-muted-foreground" /> {report.title}</TableCell>                    
                     <TableCell className="text-right space-x-2">
                       <Button variant="outline" size="sm" onClick={() => handleDownloadPdf(report, patient, doctor)}>
                         <Download className="mr-2 h-4 w-4" />
