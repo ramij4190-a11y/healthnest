@@ -1,4 +1,5 @@
 
+
 import { collection, writeBatch, doc, getDocs, deleteDoc, Firestore } from 'firebase/firestore';
 
 const doctorsData: any[] = [
@@ -143,9 +144,9 @@ const patientsData: any[] = [
 ];
 
 const appointmentsData: any[] = [
-  { id: 'app1', patientId: 'pat1', patientName: 'Liam Johnson', patientContact: '111-222-3333', doctorId: 'doc1', appointmentDate: '2024-07-20', appointmentTime: '10:00 AM', status: 'Pending', reason: 'Follow-up Checkup', createdAt: new Date() },
-  { id: 'app2', patientId: 'pat2', patientName: 'Olivia Williams', patientContact: '444-555-6666', doctorId: 'doc2', appointmentDate: '2024-07-22', appointmentTime: '02:00 PM', status: 'Completed', reason: 'Skin rash', createdAt: new Date() },
-  { id: 'app3', patientId: 'pat3', patientName: 'Noah Brown', patientContact: '777-888-9999', doctorId: 'doc3', appointmentDate: '2024-07-25', appointmentTime: '09:00 AM', status: 'Confirmed', reason: 'Vaccination', createdAt: new Date() },
+  { id: 'app1', patientId: 'pat1', patientName: 'Liam Johnson', patientContact: '111-222-3333', doctorId: 'doc1', appointmentDate: '2024-07-20', appointmentTime: '10:00 AM', status: 'Pending', paymentStatus: 'Unpaid', reason: 'Follow-up Checkup', createdAt: new Date() },
+  { id: 'app2', patientId: 'pat2', patientName: 'Olivia Williams', patientContact: '444-555-6666', doctorId: 'doc2', appointmentDate: '2024-07-22', appointmentTime: '02:00 PM', status: 'Completed', paymentStatus: 'Paid', billNumber: 'HNB-2024-001', reason: 'Skin rash', createdAt: new Date() },
+  { id: 'app3', patientId: 'pat3', patientName: 'Noah Brown', patientContact: '777-888-9999', doctorId: 'doc3', appointmentDate: '2024-07-25', appointmentTime: '09:00 AM', status: 'Confirmed', paymentStatus: 'Paid', billNumber: 'HNB-2024-002', reason: 'Vaccination', createdAt: new Date() },
 ];
 
 const patientReportsData: any[] = [

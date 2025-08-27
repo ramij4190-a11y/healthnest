@@ -72,7 +72,8 @@ export default function DoctorDashboard() {
 
     const appointmentQuery = query(
         collection(db, 'appointment'), 
-        where('doctorId', '==', loggedInDoctorId)
+        where('doctorId', '==', loggedInDoctorId),
+        where('paymentStatus', '==', 'Paid')
     );
     
     const unsubscribeAppointments = onSnapshot(appointmentQuery, (snapshot) => {
@@ -128,10 +129,10 @@ export default function DoctorDashboard() {
 
   const assignedPatientsCount = patients.length;
   const upcomingAppointments = appointments.filter(
-    (a) => a.status === 'Pending' || a.status === 'Confirmed'
+    (a) => a.status === 'Confirmed'
   ).slice(0, 5);
 
-  const pendingRequestsCount = appointments.filter(a => a.status === 'Pending').length;
+  const upcomingAppointmentsCount = appointments.filter(a => a.status === 'Confirmed').length;
   
   if (loading) {
     return (
@@ -185,13 +186,13 @@ export default function DoctorDashboard() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              Appointment Requests
+              Upcoming Appointments
             </CardTitle>
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{pendingRequestsCount}</div>
-            <p className="text-xs text-muted-foreground">New pending requests</p>
+            <div className="text-2xl font-bold">{upcomingAppointmentsCount}</div>
+            <p className="text-xs text-muted-foreground">Paid & confirmed appointments</p>
           </CardContent>
         </Card>
       </div>
@@ -200,7 +201,7 @@ export default function DoctorDashboard() {
         <CardHeader>
           <CardTitle>Upcoming Appointments</CardTitle>
           <CardDescription>
-            Your scheduled and pending appointments. You can approve or reject new requests here.
+            Your scheduled appointments that have been paid for.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -226,30 +227,16 @@ export default function DoctorDashboard() {
                     <TableCell>
                       <Badge
                         variant={
-                            appointment.status === 'Confirmed' || appointment.status === 'Completed' ? 'default'
-                            : appointment.status === 'Pending' ? 'secondary'
-                            : 'destructive'
+                            appointment.status === 'Confirmed' ? 'default' : 'secondary'
                         }
                         className={
-                            appointment.status === 'Completed' ? 'bg-green-500/80 text-white' 
-                            : appointment.status === 'Confirmed' ? 'bg-blue-500/80 text-white' 
-                            : ''
+                            appointment.status === 'Confirmed' ? 'bg-blue-500/80 text-white' : ''
                         }
                         >
                         {appointment.status}
                         </Badge>
                     </TableCell>
                     <TableCell className="text-right space-x-2">
-                       {appointment.status === 'Pending' && (
-                         <>
-                            <Button variant="outline" size="sm" onClick={() => handleStatusUpdate(appointment.id, 'Confirmed')}>
-                               <Check className="mr-2 h-4 w-4" /> Approve
-                            </Button>
-                             <Button variant="destructive" size="sm" onClick={() => handleStatusUpdate(appointment.id, 'Rejected')}>
-                               <X className="mr-2 h-4 w-4" /> Reject
-                            </Button>
-                         </>
-                       )}
                        {appointment.status === 'Confirmed' && (
                           <Button variant="outline" size="sm" asChild>
                             <Link href={`/doctor/patients/${appointment.patientId}`}>View Patient <ArrowRight className="ml-2 h-4 w-4" /></Link>

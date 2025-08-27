@@ -19,8 +19,8 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Check, X, PlusCircle, Edit, Trash2 } from 'lucide-react';
-import { collection, doc, onSnapshot, query, updateDoc, deleteDoc, orderBy, writeBatch } from 'firebase/firestore';
+import { Check, X, PlusCircle, Edit, Trash2, Printer, IndianRupee } from 'lucide-react';
+import { collection, doc, onSnapshot, query, updateDoc, deleteDoc, orderBy, writeBatch, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, Doctor, Patient, AppointmentStatus } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -44,7 +44,9 @@ import {
   DropdownMenuSeparator
 } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-
+import { format, parse } from 'date-fns';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 export default function AppointmentsPage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -88,6 +90,19 @@ export default function AppointmentsPage() {
     };
   }, [toast]);
 
+  const handlePaymentUpdate = async (appointmentId: string) => {
+      const batch = writeBatch(db);
+      const appointmentRef = doc(db, 'appointment', appointmentId);
+      
+      const allDocs = await getDocs(collection(db, "appointment"));
+      const billNumber = `HNB-${new Date().getFullYear()}-${(allDocs.size + 1).toString().padStart(3, '0')}`;
+
+      batch.update(appointmentRef, { paymentStatus: 'Paid', billNumber: billNumber });
+      
+      await batch.commit();
+      toast({ title: "Success", description: "Payment status updated to Paid." });
+  };
+
   const handleStatusUpdate = async (appointmentId: string, status: AppointmentStatus) => {
     const appointment = appointments.find(a => a.id === appointmentId);
     if (!appointment) return;
@@ -97,7 +112,6 @@ export default function AppointmentsPage() {
       const appointmentRef = doc(db, 'appointment', appointmentId);
       batch.update(appointmentRef, { status });
 
-      // If appointment is completed, update the patient's assigned doctor and last visit
       if (status === 'Completed' && appointment.patientId) {
           const patientRef = doc(db, 'patient', appointment.patientId);
           batch.update(patientRef, { 
@@ -158,6 +172,83 @@ export default function AppointmentsPage() {
   
   const filteredAppointments = getFilteredAppointments();
 
+  const getBillHtmlContent = (appointment: Appointment, patient: Patient | undefined, doctor: Doctor | undefined) => {
+    const billDate = format(new Date(), 'dd-MM-yyyy HH:mm');
+    const fee = doctor?.fees ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(doctor.fees) : 'N/A';
+    
+    return `
+      <div style="padding: 20px; font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto; background: white;">
+        <h1 style="text-align: center; color: #1e3a8a; font-size: 24px; margin-bottom: 20px;">Health Nest Bardhaman - Bill</h1>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+            <tr>
+                <td><strong>Bill Number:</strong> ${appointment.billNumber}</td>
+                <td style="text-align: right;"><strong>Date:</strong> ${billDate}</td>
+            </tr>
+        </table>
+        <hr style="margin-bottom: 20px;"/>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 50px;">
+          <tbody>
+            <tr>
+              <td style="vertical-align: top; padding-right: 10px; width: 50%;">
+                <h3 style="color: #333; font-size: 16px; margin: 0 0 10px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Patient Details</h3>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Name:</strong> ${patient?.name || 'N/A'}</p>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Age:</strong> ${patient?.age || 'N/A'}</p>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Gender:</strong> ${patient?.gender || 'N/A'}</p>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Phone:</strong> ${patient?.phone || 'N/A'}</p>
+              </td>
+              <td style="vertical-align: top; padding-left: 10px; width: 50%;">
+                <h3 style="color: #333; font-size: 16px; margin: 0 0 10px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Doctor Details</h3>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Doctor:</strong> ${doctor?.name || 'N/A'}</p>
+                <p style="margin: 4px 0; font-size: 14px;"><strong>Designation:</strong> ${doctor?.specialization || 'N/A'}</p>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3 style="font-size: 18px; font-weight: bold; margin-bottom: 15px;">Payment Details</h3>
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="background-color: #f2f2f2;">
+                    <th style="padding: 8px; border: 1px solid #ddd; text-align: left;">Description</th>
+                    <th style="padding: 8px; border: 1px solid #ddd; text-align: right;">Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td style="padding: 8px; border: 1px solid #ddd;">Doctor's Consultation Fee</td>
+                    <td style="padding: 8px; border: 1px solid #ddd; text-align: right;">${fee}</td>
+                </tr>
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td style="padding: 8px; border: 1px solid #ddd; text-align: right; font-weight: bold;">Total Paid</td>
+                    <td style="padding: 8px; border: 1px solid #ddd; text-align: right; font-weight: bold;">${fee}</td>
+                </tr>
+            </tfoot>
+        </table>
+        <div style="margin-top: 50px; text-align: center; font-size: 12px; color: #777;">
+            Thank you for choosing Health Nest Bardhaman.
+        </div>
+      </div>
+    `;
+  };
+
+  const handlePrintBill = (appointment: Appointment, patient: Patient | undefined, doctor: Doctor | undefined) => {
+    const content = getBillHtmlContent(appointment, patient, doctor);
+      const printWindow = window.open('', '_blank');
+      printWindow?.document.write('<html><head><title>Print Bill</title>');
+      printWindow?.document.write('<style>@media print { body { -webkit-print-color-adjust: exact; } @page { size: A4; margin: 0; } }</style>');
+      printWindow?.document.write('</head><body>');
+      printWindow?.document.write(content);
+      printWindow?.document.write('</body></html>');
+      printWindow?.document.close();
+      printWindow?.focus();
+      setTimeout(() => {
+          printWindow?.print();
+          printWindow?.close();
+      }, 250);
+  }
+
   return (
     <>
     <Card>
@@ -198,6 +289,7 @@ export default function AppointmentsPage() {
                 <TableHead>Doctor</TableHead>
                 <TableHead>Date & Time</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>Payment</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
             </TableHeader>
@@ -209,16 +301,18 @@ export default function AppointmentsPage() {
                             <TableCell><Skeleton className="h-5 w-32" /></TableCell>
                             <TableCell><Skeleton className="h-5 w-24" /></TableCell>
                             <TableCell><Skeleton className="h-6 w-20" /></TableCell>
+                            <TableCell><Skeleton className="h-6 w-20" /></TableCell>
                             <TableCell className="text-right"><Skeleton className="h-8 w-24 ml-auto" /></TableCell>
                         </TableRow>
                     ))
                 ) : filteredAppointments.length === 0 ? (
                     <TableRow>
-                        <TableCell colSpan={5} className="text-center h-24">No appointments found for this filter.</TableCell>
+                        <TableCell colSpan={6} className="text-center h-24">No appointments found for this filter.</TableCell>
                     </TableRow>
                 ) : (
                     filteredAppointments.map((appointment) => {
                     const doctor = doctors.find((d) => d.id === appointment.doctorId);
+                    const patient = patients.find((p) => p.id === appointment.patientId);
                     return (
                         <TableRow key={appointment.id}>
                         <TableCell className="font-medium">
@@ -246,6 +340,11 @@ export default function AppointmentsPage() {
                             {appointment.status}
                             </Badge>
                         </TableCell>
+                        <TableCell>
+                             <Badge variant={appointment.paymentStatus === 'Paid' ? 'default' : 'destructive'} className={appointment.paymentStatus === 'Paid' ? 'bg-green-500/80' : ''}>
+                                {appointment.paymentStatus}
+                             </Badge>
+                        </TableCell>
                         <TableCell className="text-right">
                              <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
@@ -267,6 +366,16 @@ export default function AppointmentsPage() {
                                              <DropdownMenuSeparator />
                                         </>
                                     )}
+                                     {appointment.status === 'Confirmed' && appointment.paymentStatus === 'Unpaid' && (
+                                        <DropdownMenuItem onClick={() => handlePaymentUpdate(appointment.id)}>
+                                            <IndianRupee className="mr-2 h-4 w-4" /> Mark as Paid
+                                        </DropdownMenuItem>
+                                    )}
+                                     {appointment.paymentStatus === 'Paid' && (
+                                         <DropdownMenuItem onClick={() => handlePrintBill(appointment, patient, doctor)}>
+                                            <Printer className="mr-2 h-4 w-4" /> Print Bill
+                                        </DropdownMenuItem>
+                                     )}
                                     {appointment.status === 'Confirmed' && (
                                          <DropdownMenuItem onClick={() => handleStatusUpdate(appointment.id, 'Completed')}>
                                             <Check className="mr-2 h-4 w-4" /> Mark as Completed
@@ -277,6 +386,7 @@ export default function AppointmentsPage() {
                                             <X className="mr-2 h-4 w-4" /> Cancel
                                         </DropdownMenuItem>
                                     )}
+                                     <DropdownMenuSeparator />
                                      <DropdownMenuItem onClick={() => handleDeleteClick(appointment.id)} className="text-destructive">
                                         <Trash2 className="mr-2 h-4 w-4" /> Delete
                                     </DropdownMenuItem>

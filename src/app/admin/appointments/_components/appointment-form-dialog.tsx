@@ -146,7 +146,7 @@ export function AppointmentFormDialog({
       }
 
 
-      const appointmentData: Partial<Appointment> = {
+      const appointmentData: Partial<Appointment> & { status: AppointmentStatus } = {
           ...data,
           patientId,
           patientName,
@@ -160,9 +160,13 @@ export function AppointmentFormDialog({
         toast({ title: 'Success', description: 'Appointment updated successfully.' });
       } else {
         // Add new appointment
-        appointmentData.createdAt = serverTimestamp();
+        const newData = {
+          ...appointmentData,
+          createdAt: serverTimestamp(),
+          paymentStatus: 'Unpaid' as const,
+        }
         const docRef = doc(collection(db, 'appointment'));
-        batch.set(docRef, appointmentData);
+        batch.set(docRef, newData);
         toast({ title: 'Success', description: 'Appointment created successfully.' });
       }
 

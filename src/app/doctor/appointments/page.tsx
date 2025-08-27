@@ -51,7 +51,8 @@ export default function DoctorAppointmentsPage() {
     setLoading(true);
     const appointmentsQuery = query(
         collection(db, 'appointment'), 
-        where('doctorId', '==', loggedInDoctorId)
+        where('doctorId', '==', loggedInDoctorId),
+        where('paymentStatus', '==', 'Paid') // Doctors only see paid appointments
     );
 
     const unsubscribe = onSnapshot(appointmentsQuery, (snapshot) => {
@@ -140,7 +141,7 @@ export default function DoctorAppointmentsPage() {
       <CardHeader>
         <CardTitle>My Appointments</CardTitle>
         <CardDescription>
-          A complete list of your appointment schedule.
+          A list of your paid and confirmed appointments.
         </CardDescription>
         <div className="pt-4 flex items-center gap-4">
             <h3 className="text-sm font-medium">Filter by Status:</h3>
@@ -150,11 +151,9 @@ export default function DoctorAppointmentsPage() {
                 </SelectTrigger>
                 <SelectContent>
                     <SelectItem value="All">All</SelectItem>
-                    <SelectItem value="Pending">Pending</SelectItem>
                     <SelectItem value="Confirmed">Confirmed</SelectItem>
                     <SelectItem value="Completed">Completed</SelectItem>
                     <SelectItem value="Cancelled">Cancelled</SelectItem>
-                    <SelectItem value="Rejected">Rejected</SelectItem>
                 </SelectContent>
             </Select>
         </div>
@@ -199,16 +198,6 @@ export default function DoctorAppointmentsPage() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    {appointment.status === 'Pending' && (
-                        <div className="flex gap-2 justify-end">
-                            <Button size="sm" variant="outline" onClick={() => handleStatusUpdate(appointment.id, 'Confirmed')}>
-                                <Check className="mr-2 h-4 w-4" /> Approve
-                            </Button>
-                            <Button size="sm" variant="destructive" onClick={() => handleStatusUpdate(appointment.id, 'Rejected')}>
-                                <X className="mr-2 h-4 w-4" /> Reject
-                            </Button>
-                        </div>
-                    )}
                     {appointment.status === 'Confirmed' && (
                          <Button size="sm" onClick={() => handleStatusUpdate(appointment.id, 'Completed')}>
                             Mark as Completed
@@ -227,7 +216,7 @@ export default function DoctorAppointmentsPage() {
             ) : (
                 <TableRow>
                     <TableCell colSpan={5} className="h-24 text-center">
-                      No appointments found for this filter.
+                      No paid appointments found for this filter.
                     </TableCell>
                 </TableRow>
             )}
