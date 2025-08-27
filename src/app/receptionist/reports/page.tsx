@@ -27,17 +27,19 @@ import type { PatientReport, Patient, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format, parse } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
+import { Input } from '@/components/ui/input';
 
 export default function ReceptionistReportsPage() {
-  const [patientReports, setPatientReports] = useState<PatientReport[]>([]);
+  const [allPatientReports, setAllPatientReports] = useState<PatientReport[]>([]);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
+  const [filterDate, setFilterDate] = useState<string>('');
   const { toast } = useToast();
 
   useEffect(() => {
     const unsubReports = onSnapshot(query(collection(db, 'patientreport')), (snapshot) => {
-        setPatientReports(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PatientReport)))
+        setAllPatientReports(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PatientReport)))
     });
      const unsubPatients = onSnapshot(query(collection(db, 'patient')), (snapshot) => {
         setPatients(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient)))
@@ -144,6 +146,12 @@ export default function ReceptionistReportsPage() {
           printWindow?.close();
       }, 250);
   }
+  
+  const filteredReports = allPatientReports.filter(report => {
+    if (!filterDate) return true;
+    return report.submittedDate === filterDate;
+  });
+
 
   if (loading) {
     return (
@@ -167,10 +175,23 @@ export default function ReceptionistReportsPage() {
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Patient Reports</CardTitle>
-          <CardDescription>
-            View and manage all patient reports submitted by doctors.
-          </CardDescription>
+           <div className="flex justify-between items-center">
+            <div>
+                <CardTitle>Patient Reports</CardTitle>
+                <CardDescription>
+                    View and manage all patient reports submitted by doctors.
+                </CardDescription>
+            </div>
+            <div className="flex items-center gap-2">
+                <Input
+                    type="date"
+                    value={filterDate}
+                    onChange={(e) => setFilterDate(e.target.value)}
+                    className="w-[180px]"
+                />
+                <Button variant="outline" onClick={() => setFilterDate('')}>Clear Date</Button>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           <Table>
@@ -184,7 +205,7 @@ export default function ReceptionistReportsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {patientReports.map((report) => {
+              {filteredReports.map((report) => {
                 const patient = patients.find((p) => p.id === report.patientId);
                 const doctor = doctors.find((d) => d.id === report.doctorId);
                 return (
@@ -206,6 +227,11 @@ export default function ReceptionistReportsPage() {
                   </TableRow>
                 );
               })}
+               {filteredReports.length === 0 && (
+                 <TableRow>
+                    <TableCell colSpan={5} className="text-center h-24">No reports found for this date.</TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </CardContent>

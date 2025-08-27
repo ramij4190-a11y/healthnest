@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { format } from 'date-fns';
+import { Input } from '@/components/ui/input';
 
 
 export default function ReceptionistAppointmentsPage() {
@@ -43,6 +44,7 @@ export default function ReceptionistAppointmentsPage() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<AppointmentStatus | 'All'>('Pending');
+  const [filterDate, setFilterDate] = useState<string>('');
   const { toast } = useToast();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
@@ -135,8 +137,14 @@ export default function ReceptionistAppointmentsPage() {
   };
 
   const getFilteredAppointments = () => {
-    if (filter === 'All') return appointments;
-    return appointments.filter(a => a.status === filter);
+    let filtered = appointments;
+    if (filter !== 'All') {
+        filtered = filtered.filter(a => a.status === filter);
+    }
+    if (filterDate) {
+        filtered = filtered.filter(a => a.appointmentDate === filterDate);
+    }
+    return filtered;
   };
   
   const filteredAppointments = getFilteredAppointments();
@@ -234,7 +242,7 @@ export default function ReceptionistAppointmentsPage() {
             </Button>
         </div>
         <div className="pt-4 flex items-center gap-4">
-            <h3 className="text-sm font-medium">Filter by Status:</h3>
+            <h3 className="text-sm font-medium">Filter by:</h3>
             <Select value={filter} onValueChange={(value) => setFilter(value as AppointmentStatus | 'All')}>
                 <SelectTrigger className="w-[180px]">
                     <SelectValue placeholder="Select status" />
@@ -248,6 +256,13 @@ export default function ReceptionistAppointmentsPage() {
                     <SelectItem value="Rejected">Rejected</SelectItem>
                 </SelectContent>
             </Select>
+             <Input 
+                type="date"
+                value={filterDate}
+                onChange={(e) => setFilterDate(e.target.value)}
+                className="w-[180px]"
+            />
+            <Button variant="outline" onClick={() => setFilterDate('')}>Clear Date</Button>
         </div>
       </CardHeader>
       <CardContent>

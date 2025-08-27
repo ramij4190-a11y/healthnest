@@ -26,13 +26,14 @@ import { db } from '@/lib/firebase';
 import type { PatientReport, Patient, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format, parse } from 'date-fns';
+import { Input } from '@/components/ui/input';
 
 export default function ReportsPage() {
-  const [patientReports, setPatientReports] = useState<PatientReport[]>([]);
+  const [allPatientReports, setAllPatientReports] = useState<PatientReport[]>([]);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
-  const reportRef = useRef<HTMLDivElement>(null);
+  const [filterDate, setFilterDate] = useState<string>('');
 
 
   useEffect(() => {
@@ -44,7 +45,7 @@ export default function ReportsPage() {
           getDocs(collection(db, 'doctor')),
         ]);
 
-        setPatientReports(
+        setAllPatientReports(
           reportsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as PatientReport))
         );
         setPatients(
@@ -148,6 +149,11 @@ export default function ReportsPage() {
           printWindow?.close();
       }, 250);
   }
+  
+  const filteredReports = allPatientReports.filter(report => {
+    if (!filterDate) return true;
+    return report.submittedDate === filterDate;
+  });
 
   if (loading) {
     return (
@@ -171,10 +177,23 @@ export default function ReportsPage() {
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Patient Reports</CardTitle>
-          <CardDescription>
-            View and manage all patient reports submitted by doctors.
-          </CardDescription>
+          <div className="flex justify-between items-center">
+            <div>
+                <CardTitle>Patient Reports</CardTitle>
+                <CardDescription>
+                    View and manage all patient reports submitted by doctors.
+                </CardDescription>
+            </div>
+            <div className="flex items-center gap-2">
+                <Input
+                    type="date"
+                    value={filterDate}
+                    onChange={(e) => setFilterDate(e.target.value)}
+                    className="w-[180px]"
+                />
+                <Button variant="outline" onClick={() => setFilterDate('')}>Clear Date</Button>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           <Table>
@@ -188,7 +207,7 @@ export default function ReportsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {patientReports.map((report) => {
+              {filteredReports.map((report) => {
                 const patient = patients.find((p) => p.id === report.patientId);
                 const doctor = doctors.find((d) => d.id === report.doctorId);
                 return (
@@ -210,6 +229,11 @@ export default function ReportsPage() {
                   </TableRow>
                 );
               })}
+              {filteredReports.length === 0 && (
+                 <TableRow>
+                    <TableCell colSpan={5} className="text-center h-24">No reports found for this date.</TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </CardContent>

@@ -27,12 +27,14 @@ import { Button } from '@/components/ui/button';
 import { Check, FilePlus, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
 
 export default function DoctorAppointmentsPage() {
   const [loggedInDoctorId, setLoggedInDoctorId] = useState<string | null>(null);
   const [allAppointments, setAllAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<AppointmentStatus | 'All'>('All');
+  const [filterDate, setFilterDate] = useState<string>('');
   const { toast } = useToast();
 
   useEffect(() => {
@@ -106,8 +108,9 @@ export default function DoctorAppointmentsPage() {
   };
   
   const filteredAppointments = allAppointments.filter(app => {
-      if (filter === 'All') return true;
-      return app.status === filter;
+      if (filter !== 'All' && app.status !== filter) return false;
+      if (filterDate && app.appointmentDate !== filterDate) return false;
+      return true;
   });
 
   if (loading) {
@@ -144,7 +147,7 @@ export default function DoctorAppointmentsPage() {
           A list of your paid and confirmed appointments.
         </CardDescription>
         <div className="pt-4 flex items-center gap-4">
-            <h3 className="text-sm font-medium">Filter by Status:</h3>
+            <h3 className="text-sm font-medium">Filter by:</h3>
             <Select value={filter} onValueChange={(value) => setFilter(value as AppointmentStatus | 'All')}>
                 <SelectTrigger className="w-[180px]">
                     <SelectValue placeholder="Select status" />
@@ -156,6 +159,13 @@ export default function DoctorAppointmentsPage() {
                     <SelectItem value="Cancelled">Cancelled</SelectItem>
                 </SelectContent>
             </Select>
+            <Input 
+                type="date"
+                value={filterDate}
+                onChange={(e) => setFilterDate(e.target.value)}
+                className="w-[180px]"
+            />
+            <Button variant="outline" onClick={() => setFilterDate('')}>Clear Date</Button>
         </div>
       </CardHeader>
       <CardContent>
