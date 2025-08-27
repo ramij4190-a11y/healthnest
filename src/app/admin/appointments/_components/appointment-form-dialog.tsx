@@ -37,6 +37,8 @@ const appointmentFormSchema = z.object({
   patientId: z.string().optional(), // Optional now, will create new patient if not provided
   patientName: z.string().min(1, 'Patient name is required'),
   patientContact: z.string().min(10, 'Patient contact is required'),
+  dob: z.string().optional(),
+  city: z.string().optional(),
   doctorId: z.string().min(1, 'Doctor is required'),
   appointmentDate: z.string().min(1, 'Date is required'),
   appointmentTime: z.string().min(1, 'Time is required'),
@@ -70,6 +72,8 @@ export function AppointmentFormDialog({
       patientId: '',
       patientName: '',
       patientContact: '',
+      dob: '',
+      city: '',
       doctorId: '',
       appointmentDate: format(new Date(), 'yyyy-MM-dd'),
       appointmentTime: '',
@@ -95,6 +99,8 @@ export function AppointmentFormDialog({
           patientId: '',
           patientName: '',
           patientContact: '',
+          dob: '',
+          city: '',
           doctorId: '',
           appointmentDate: format(new Date(), 'yyyy-MM-dd'),
           appointmentTime: '',
@@ -123,6 +129,10 @@ export function AppointmentFormDialog({
             return;
         }
       } else {
+          if (!data.dob || !data.city) {
+            toast({ title: 'Error', description: 'Date of Birth and City are required for new patients.', variant: 'destructive'});
+            return;
+          }
           // Check if patient with this phone number already exists
           const patientQuery = query(collection(db, 'patient'), where('phone', '==', data.patientContact));
           const existing = await getDocs(patientQuery);
@@ -138,10 +148,17 @@ export function AppointmentFormDialog({
               name: data.patientName, 
               phone: data.patientContact,
               assignedDoctorId: data.doctorId,
-              // Add other default fields for a new patient
-              email: '', dob: 'N/A', city: 'N/A', gender: 'Other', weight: 0, age: 0,
-              lastVisit: data.appointmentDate, medicalHistory: 'New patient.', profile_image_url: 'https://placehold.co/100x100.png',
-              height_feet: 0, height_inch: 0,
+              email: '', 
+              dob: data.dob, 
+              city: data.city, 
+              gender: 'Other', 
+              weight: 0, 
+              age: getAge(data.dob),
+              lastVisit: data.appointmentDate, 
+              medicalHistory: 'New patient.', 
+              profile_image_url: 'https://placehold.co/100x100.png',
+              height_feet: 0, 
+              height_inch: 0,
           });
       }
 
@@ -254,6 +271,32 @@ export function AppointmentFormDialog({
                             <FormLabel>New Patient Contact</FormLabel>
                             <FormControl>
                                 <Input placeholder="e.g. 9876543210" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                        />
+                    <FormField
+                        control={form.control}
+                        name="dob"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>Date of Birth</FormLabel>
+                            <FormControl>
+                                <Input type="date" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                        />
+                     <FormField
+                        control={form.control}
+                        name="city"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>City</FormLabel>
+                            <FormControl>
+                                <Input placeholder="e.g. Bardhaman" {...field} />
                             </FormControl>
                             <FormMessage />
                             </FormItem>
