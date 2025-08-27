@@ -48,6 +48,7 @@ const doctorFormSchema = z.object({
   open_time: z.string().min(1, 'Open time is required'),
   close_time: z.string().min(1, 'Close time is required'),
   fees: z.coerce.number().min(0, 'Fees cannot be negative'),
+  clinicShare: z.coerce.number().min(0, "Clinic share cannot be negative"),
   rating: z.coerce.number().min(0).max(5, 'Rating must be between 0 and 5'),
   profile_image_url: z.string().url('Invalid URL').optional().or(z.literal('')),
   availabilities: z.array(z.string()).refine((value) => value.some((item) => item), {
@@ -87,6 +88,7 @@ const initialDoctorValues = {
     open_time: '',
     close_time: '',
     fees: 0,
+    clinicShare: 0,
     rating: 5,
     profile_image_url: '',
     availabilities: ['in-person'],
@@ -112,6 +114,7 @@ export function DoctorFormDialog({
                 ...doctor,
                 password: '', // Do not pre-fill password for editing
                 fees: doctor.fees || 0,
+                clinicShare: doctor.clinicShare || 0,
                 rating: doctor.rating || 5,
                 profile_image_url: doctor.profile_image_url || '',
                 availableDays: doctor.availableDays || [],
@@ -347,10 +350,26 @@ export function DoctorFormDialog({
               name="fees"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Fees</FormLabel>
+                  <FormLabel>Consultation Fees</FormLabel>
                   <FormControl>
-                    <Input type="number" placeholder="e.g. 250" {...field} />
+                    <Input type="number" placeholder="e.g. 500" {...field} />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+             <FormField
+              control={form.control}
+              name="clinicShare"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Clinic Share (per Appt.)</FormLabel>
+                  <FormControl>
+                    <Input type="number" placeholder="e.g. 100" {...field} />
+                  </FormControl>
+                   <FormDescription>
+                    The portion of the fee that the clinic keeps.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

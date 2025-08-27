@@ -16,6 +16,7 @@ export type Doctor = {
   open_time: string;
   close_time: string;
   fees: number;
+  clinicShare: number;
   rating: number;
   year_of_registration: string;
   availabilities: ('in-person' | 'telemedicine')[];
@@ -83,6 +84,8 @@ export type DoctorPaymentSummary = {
     doctor: Doctor;
     totalAppointments: number;
     totalFees: number;
+    totalClinicShare: number;
+    totalNetEarnings: number;
     totalPaid: number;
     totalDue: number;
     lastPaymentDate: string | null;

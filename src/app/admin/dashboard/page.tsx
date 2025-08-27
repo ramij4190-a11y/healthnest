@@ -35,13 +35,13 @@ import {
   ChartLegendContent,
 } from '@/components/ui/chart';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, getDocs, onSnapshot, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, Patient, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { seedDatabase } from '@/lib/seed';
 import { useToast } from "@/hooks/use-toast"
-import { format, isWithinInterval, startOfMonth, endOfMonth, startOfWeek, endOfWeek, startOfDay, endOfDay } from 'date-fns';
+import { format, isWithinInterval, startOfMonth, endOfMonth, startOfWeek, endOfWeek, startOfDay, endOfDay, parseISO } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type ChartTimeRange = 'month' | 'week' | 'day';
@@ -59,39 +59,25 @@ export default function AdminDashboard() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [
-        appointmentsSnapshot,
-        patientsSnapshot,
-        doctorsSnapshot,
-      ] = await Promise.all([
-        getDocs(collection(db, 'appointment')),
-        getDocs(collection(db, 'patient')),
-        getDocs(collection(db, 'doctor')),
-      ]);
-
-      const appointmentsData = appointmentsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Appointment));
-      const patientsData = patientsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Patient));
-      const doctorsData = doctorsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Doctor));
-      
-      setAppointments(appointmentsData);
-      setPatients(patientsData);
-      setDoctors(doctorsData);
-
-      // Calculate this month's income
-      const currentMonth = new Date();
-      const completedAppointmentsThisMonth = appointmentsData.filter(app => 
-        app.status === 'Completed' && isWithinInterval(new Date(app.date), { start: startOfMonth(currentMonth), end: endOfMonth(currentMonth) })
-      );
-
-      let income = 0;
-      completedAppointmentsThisMonth.forEach(app => {
-        const doctor = doctorsData.find(d => d.id === app.doctorId);
-        if (doctor) {
-          income += doctor.fees * 0.20; // 20% clinic share
-        }
+      const unsubAppointments = onSnapshot(query(collection(db, 'appointment')), (snapshot) => {
+          const appointmentsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment));
+          setAppointments(appointmentsData);
+          calculateIncome(appointmentsData, doctors);
       });
-      setMonthlyIncome(income);
-
+      const unsubPatients = onSnapshot(query(collection(db, 'patient')), (snapshot) => {
+          setPatients(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient)));
+      });
+      const unsubDoctors = onSnapshot(query(collection(db, 'doctor')), (snapshot) => {
+          const doctorsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor));
+          setDoctors(doctorsData);
+          calculateIncome(appointments, doctorsData);
+          setLoading(false);
+      });
+      return () => {
+          unsubAppointments();
+          unsubPatients();
+          unsubDoctors();
+      }
     } catch (error) {
       console.error('Error fetching data:', error);
        toast({
@@ -99,10 +85,27 @@ export default function AdminDashboard() {
         description: "Failed to fetch data from the database.",
         variant: "destructive",
       });
-    } finally {
       setLoading(false);
     }
   };
+
+  const calculateIncome = (currentAppointments: Appointment[], currentDoctors: Doctor[]) => {
+      if (currentAppointments.length === 0 || currentDoctors.length === 0) return;
+      const currentMonth = new Date();
+      const completedAppointmentsThisMonth = currentAppointments.filter(app => 
+        app.status === 'Completed' && isWithinInterval(parseISO(app.appointmentDate), { start: startOfMonth(currentMonth), end: endOfMonth(currentMonth) })
+      );
+
+      let income = 0;
+      completedAppointmentsThisMonth.forEach(app => {
+        const doctor = currentDoctors.find(d => d.id === app.doctorId);
+        if (doctor) {
+          income += doctor.clinicShare || 0; // Use clinicShare
+        }
+      });
+      setMonthlyIncome(income);
+  }
+
 
   useEffect(() => {
     fetchData();
@@ -116,7 +119,6 @@ export default function AdminDashboard() {
         title: "Success",
         description: "Database has been seeded with dummy data.",
       });
-      fetchData(); // Refetch data after seeding
     } catch (error) {
       console.error('Error seeding database:', error);
       toast({
@@ -132,11 +134,11 @@ export default function AdminDashboard() {
   const totalPatients = patients.length;
   const totalDoctors = doctors.length;
   const upcomingAppointments = appointments.filter(
-    (a) => a.status === 'Pending' && new Date(a.date) >= new Date()
+    (a) => a.status === 'Pending' && new Date(a.appointmentDate) >= new Date()
   ).length;
   
   const recentAppointments = appointments
-    .sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    .sort((a,b) => new Date(b.appointmentDate).getTime() - new Date(a.appointmentDate).getTime())
     .slice(0, 5);
 
   const getChartData = () => {
@@ -159,7 +161,7 @@ export default function AdminDashboard() {
     return doctors.map((doctor) => ({
       name: doctor.name.replace('Dr. ', ''),
       appointments: appointments.filter(
-        (a) => a.doctorId === doctor.id && a.status === 'Completed' && isWithinInterval(new Date(a.date), interval)
+        (a) => a.doctorId === doctor.id && a.status === 'Completed' && isWithinInterval(parseISO(a.appointmentDate), interval)
       ).length,
     }));
   };
@@ -255,7 +257,7 @@ export default function AdminDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{formatCurrency(monthlyIncome)}</div>
-            <p className="text-xs text-muted-foreground">Clinic's share for this month</p>
+            <p className="text-xs text-muted-foreground">Clinic's share from completed appointments.</p>
           </CardContent>
         </Card>
       </div>
@@ -339,7 +341,7 @@ export default function AdminDashboard() {
                       <TableCell>
                         <div className="font-medium">{patient?.name}</div>
                         <div className="text-sm text-muted-foreground">
-                          {appointment.date}
+                          {appointment.appointmentDate}
                         </div>
                       </TableCell>
                       <TableCell>{doctor?.name}</TableCell>

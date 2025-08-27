@@ -61,6 +61,8 @@ export default function DoctorEarningsPage() {
                 const currentDoctor = { id: doctorSnapshot.id, ...doctorSnapshot.data() } as Doctor;
                 setDoctor(currentDoctor);
                 const feePerAppointment = currentDoctor.fees || 0;
+                const clinicSharePerAppointment = currentDoctor.clinicShare || 0;
+                const netPerAppointment = feePerAppointment - clinicSharePerAppointment;
 
                 // Listener for completed appointments
                 const appointmentsQuery = query(
@@ -71,7 +73,7 @@ export default function DoctorEarningsPage() {
 
                 unsubAppointments = onSnapshot(appointmentsQuery, (snapshot) => {
                     const completedCount = snapshot.size;
-                    const calculatedTotalEarnings = completedCount * feePerAppointment;
+                    const calculatedTotalEarnings = completedCount * netPerAppointment;
                     setTotalCompleted(completedCount);
                     setTotalEarnings(calculatedTotalEarnings);
                     
@@ -94,8 +96,7 @@ export default function DoctorEarningsPage() {
                     setTotalPaid(calculatedTotalPaid);
                     setPaymentHistory(payments);
 
-                    // We need totalEarnings from the other listener to calculate due amount
-                    // This will be re-calculated in the appointments listener
+                    // Recalculate due amount with the latest payment data
                     setTotalDue(totalEarnings - calculatedTotalPaid);
                 });
 
@@ -183,12 +184,12 @@ export default function DoctorEarningsPage() {
             </Card>
             <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Total Fees Earned</CardTitle>
+                    <CardTitle className="text-sm font-medium">Net Earnings Earned</CardTitle>
                     <DollarSign className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
                     <div className="text-2xl font-bold">{formatCurrency(totalEarnings)}</div>
-                     <p className="text-xs text-muted-foreground">Based on {formatCurrency(doctor?.fees || 0)} per patient</p>
+                     <p className="text-xs text-muted-foreground">After clinic share deduction</p>
                 </CardContent>
             </Card>
             <Card>

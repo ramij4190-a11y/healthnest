@@ -61,10 +61,12 @@ export default function PaymentsPage() {
                     const doctorAppointments = completedAppointments.filter(a => a.doctorId === doctor.id);
                     const totalAppointments = doctorAppointments.length;
                     const totalFees = totalAppointments * (doctor.fees || 0);
+                    const totalClinicShare = totalAppointments * (doctor.clinicShare || 0);
+                    const totalNetEarnings = totalFees - totalClinicShare;
 
                     const doctorPayments = payments.filter(p => p.doctorId === doctor.id);
                     const totalPaid = doctorPayments.reduce((acc, p) => acc + p.amountPaid, 0);
-                    const totalDue = totalFees - totalPaid;
+                    const totalDue = totalNetEarnings - totalPaid;
                     
                     const sortedPayments = doctorPayments.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
                     const lastPaymentDate = sortedPayments.length > 0 ? sortedPayments[0].date : null;
@@ -73,6 +75,8 @@ export default function PaymentsPage() {
                         doctor,
                         totalAppointments,
                         totalFees,
+                        totalClinicShare,
+                        totalNetEarnings,
                         totalPaid,
                         totalDue,
                         lastPaymentDate,
@@ -150,8 +154,7 @@ export default function PaymentsPage() {
           <TableHeader>
             <TableRow>
               <TableHead>Doctor</TableHead>
-              <TableHead className="text-right">Patients Treated</TableHead>
-              <TableHead className="text-right">Total Fees</TableHead>
+              <TableHead className="text-right">Net Earnings</TableHead>
               <TableHead className="text-right">Paid Amount</TableHead>
               <TableHead className="text-right">Due Amount</TableHead>
               <TableHead>Last Payment</TableHead>
@@ -164,15 +167,14 @@ export default function PaymentsPage() {
                 <>
                   <TableRow>
                     <TableCell className="font-medium">{summary.doctor.name}</TableCell>
-                    <TableCell className="text-right">{summary.totalAppointments}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(summary.totalFees)}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(summary.totalNetEarnings)}</TableCell>
                     <TableCell className="text-right text-green-600">{formatCurrency(summary.totalPaid)}</TableCell>
                     <TableCell className="text-right font-semibold text-destructive">{formatCurrency(summary.totalDue)}</TableCell>
                     <TableCell>
                         {summary.lastPaymentDate ? format(parseISO(summary.lastPaymentDate), 'PP') : 'N/A'}
                     </TableCell>
                     <TableCell className="text-right flex items-center justify-end gap-2">
-                        <Button size="sm" onClick={() => handleUpdateClick(summary)}>
+                        <Button size="sm" onClick={() => handleUpdateClick(summary)} disabled={summary.totalDue <= 0}>
                             <Receipt className="mr-2 h-4 w-4" />
                             Update Payment
                         </Button>
@@ -189,7 +191,7 @@ export default function PaymentsPage() {
                   {summary.paymentHistory.length > 0 && (
                     <CollapsibleContent asChild>
                         <TableRow>
-                            <TableCell colSpan={7} className="p-0">
+                            <TableCell colSpan={6} className="p-0">
                                 <div className="p-4 bg-muted/50">
                                     <div className="flex items-center gap-2 mb-2">
                                       <History className="h-5 w-5" />

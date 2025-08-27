@@ -123,7 +123,7 @@ export function PaymentUpdateDialog({
         </DialogHeader>
         {summary && (
              <div className="space-y-1 text-sm">
-                <p><strong>Total Fees Earned:</strong> {formatCurrency(summary.totalFees)}</p>
+                <p><strong>Total Net Earnings:</strong> {formatCurrency(summary.totalNetEarnings)}</p>
                 <p><strong>Total Already Paid:</strong> {formatCurrency(summary.totalPaid)}</p>
                 <p className="font-bold text-lg text-destructive"><strong>Current Amount Due:</strong> {formatCurrency(summary.totalDue)}</p>
              </div>
