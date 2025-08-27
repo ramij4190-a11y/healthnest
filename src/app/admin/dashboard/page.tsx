@@ -41,7 +41,7 @@ import type { Appointment, Patient, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { seedDatabase } from '@/lib/seed';
 import { useToast } from "@/hooks/use-toast"
-import { format, isWithinInterval, startOfMonth, endOfMonth, startOfWeek, endOfWeek, startOfDay, endOfDay, parseISO } from 'date-fns';
+import { format, isWithinInterval, startOfMonth, endOfMonth, startOfWeek, endOfWeek, startOfDay, endOfDay, parseISO, isToday } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type ChartTimeRange = 'month' | 'week' | 'day';
@@ -53,6 +53,7 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [isSeeding, setIsSeeding] = useState(false);
   const [monthlyIncome, setMonthlyIncome] = useState(0);
+  const [todaysIncome, setTodaysIncome] = useState(0);
   const [chartTimeRange, setChartTimeRange] = useState<ChartTimeRange>('month');
   const { toast } = useToast();
 
@@ -92,18 +93,32 @@ export default function AdminDashboard() {
   const calculateIncome = (currentAppointments: Appointment[], currentDoctors: Doctor[]) => {
       if (currentAppointments.length === 0 || currentDoctors.length === 0) return;
       const currentMonth = new Date();
-      const completedAppointmentsThisMonth = currentAppointments.filter(app => 
-        app.status === 'Completed' && isWithinInterval(parseISO(app.appointmentDate), { start: startOfMonth(currentMonth), end: endOfMonth(currentMonth) })
-      );
 
-      let income = 0;
-      completedAppointmentsThisMonth.forEach(app => {
+      const completedAppointments = currentAppointments.filter(app => app.status === 'Completed');
+      
+      const completedThisMonth = completedAppointments.filter(app => 
+        isWithinInterval(parseISO(app.appointmentDate), { start: startOfMonth(currentMonth), end: endOfMonth(currentMonth) })
+      );
+      
+      const completedToday = completedAppointments.filter(app => isToday(parseISO(app.appointmentDate)));
+
+      let monthIncome = 0;
+      completedThisMonth.forEach(app => {
         const doctor = currentDoctors.find(d => d.id === app.doctorId);
         if (doctor) {
-          income += doctor.clinicShare || 0; // Use clinicShare
+          monthIncome += doctor.clinicShare || 0;
         }
       });
-      setMonthlyIncome(income);
+      setMonthlyIncome(monthIncome);
+
+      let todayIncome = 0;
+      completedToday.forEach(app => {
+        const doctor = currentDoctors.find(d => d.id === app.doctorId);
+        if(doctor) {
+            todayIncome += doctor.clinicShare || 0;
+        }
+      });
+      setTodaysIncome(todayIncome);
   }
 
 
@@ -189,7 +204,8 @@ export default function AdminDashboard() {
               <Skeleton className="h-9 w-40" />
               <Skeleton className="h-10 w-44" />
             </div>
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+                <Card><CardHeader><Skeleton className="h-5 w-3/4" /></CardHeader><CardContent><Skeleton className="h-8 w-1/2" /></CardContent></Card>
                 <Card><CardHeader><Skeleton className="h-5 w-3/4" /></CardHeader><CardContent><Skeleton className="h-8 w-1/2" /></CardContent></Card>
                 <Card><CardHeader><Skeleton className="h-5 w-3/4" /></CardHeader><CardContent><Skeleton className="h-8 w-1/2" /></CardContent></Card>
                 <Card><CardHeader><Skeleton className="h-5 w-3/4" /></CardHeader><CardContent><Skeleton className="h-8 w-1/2" /></CardContent></Card>
@@ -213,7 +229,7 @@ export default function AdminDashboard() {
         </Button>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Patients</CardTitle>
@@ -246,6 +262,18 @@ export default function AdminDashboard() {
           <CardContent>
             <div className="text-2xl font-bold">{upcomingAppointments}</div>
             <p className="text-xs text-muted-foreground">{upcomingAppointments > 0 ? '+5 this week' : 'No upcoming'}</p>
+          </CardContent>
+        </Card>
+         <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+              Today's Income
+            </CardTitle>
+            <IndianRupee className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{formatCurrency(todaysIncome)}</div>
+            <p className="text-xs text-muted-foreground">Clinic's share from today.</p>
           </CardContent>
         </Card>
         <Card>
