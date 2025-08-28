@@ -50,62 +50,56 @@ export default function DoctorEarningsPage() {
 
     let unsubAppointments: () => void;
     let unsubPayments: () => void;
+    let unsubDoctor: (() => void) | null = null;
 
     const initialize = async () => {
         setLoading(true);
         try {
             const doctorRef = doc(db, "doctor", loggedInDoctorId);
-            const doctorSnapshot = await getDoc(doctorRef);
             
-            if (doctorSnapshot.exists()) {
-                const currentDoctor = { id: doctorSnapshot.id, ...doctorSnapshot.data() } as Doctor;
-                setDoctor(currentDoctor);
-                const feePerAppointment = currentDoctor.fees || 0;
-                const clinicSharePerAppointment = currentDoctor.clinicShare || 0;
-                const netPerAppointment = feePerAppointment - clinicSharePerAppointment;
+            unsubDoctor = onSnapshot(doctorRef, (doctorSnapshot) => {
+                if (doctorSnapshot.exists()) {
+                    const currentDoctor = { id: doctorSnapshot.id, ...doctorSnapshot.data() } as Doctor;
+                    setDoctor(currentDoctor);
+                    const feePerAppointment = currentDoctor.fees || 0;
 
-                // Listener for completed appointments
-                const appointmentsQuery = query(
-                    collection(db, 'appointment'),
-                    where('doctorId', '==', loggedInDoctorId),
-                    where('status', '==', 'Completed')
-                );
+                    const appointmentsQuery = query(
+                        collection(db, 'appointment'),
+                        where('doctorId', '==', loggedInDoctorId),
+                        where('status', '==', 'Completed')
+                    );
 
-                unsubAppointments = onSnapshot(appointmentsQuery, (snapshot) => {
-                    const completedCount = snapshot.size;
-                    const calculatedTotalEarnings = completedCount * netPerAppointment;
-                    setTotalCompleted(completedCount);
-                    setTotalEarnings(calculatedTotalEarnings);
-                    
-                    // Recalculate total due when appointments change
-                    setTotalDue(calculatedTotalEarnings - totalPaid);
-                });
+                    unsubAppointments = onSnapshot(appointmentsQuery, (snapshot) => {
+                        const completedCount = snapshot.size;
+                        const calculatedTotalEarnings = completedCount * feePerAppointment;
+                        setTotalCompleted(completedCount);
+                        setTotalEarnings(calculatedTotalEarnings);
+                        
+                        const paymentsQuery = query(
+                            collection(db, 'doctor_payments'),
+                            where('doctorId', '==', loggedInDoctorId)
+                        );
+        
+                        unsubPayments = onSnapshot(paymentsQuery, (paymentSnapshot) => {
+                            const payments = paymentSnapshot.docs
+                                .map(doc => ({ id: doc.id, ...doc.data() } as DoctorPayment))
+                                .sort((a, b) => parseISO(b.date).getTime() - parseISO(a.date).getTime());
+                            
+                            const calculatedTotalPaid = payments.reduce((acc, p) => acc + p.amountPaid, 0);
+                            setTotalPaid(calculatedTotalPaid);
+                            setPaymentHistory(payments);
+                            setTotalDue(calculatedTotalEarnings - calculatedTotalPaid);
+                            setLoading(false);
+                        });
+                    });
+                } else {
+                    console.error("Doctor data not found!");
+                    setLoading(false);
+                }
+            });
 
-                // Listener for payments
-                const paymentsQuery = query(
-                    collection(db, 'doctor_payments'),
-                    where('doctorId', '==', loggedInDoctorId)
-                );
-
-                unsubPayments = onSnapshot(paymentsQuery, (snapshot) => {
-                    const payments = snapshot.docs
-                        .map(doc => ({ id: doc.id, ...doc.data() } as DoctorPayment))
-                        .sort((a, b) => parseISO(b.date).getTime() - parseISO(a.date).getTime());
-                    
-                    const calculatedTotalPaid = payments.reduce((acc, p) => acc + p.amountPaid, 0);
-                    setTotalPaid(calculatedTotalPaid);
-                    setPaymentHistory(payments);
-
-                    // Recalculate due amount with the latest payment data
-                    setTotalDue(totalEarnings - calculatedTotalPaid);
-                });
-
-            } else {
-                console.error("Doctor data not found!");
-            }
         } catch(error) {
             console.error("Error setting up earnings page:", error);
-        } finally {
             setLoading(false);
         }
     };
@@ -115,9 +109,10 @@ export default function DoctorEarningsPage() {
     return () => {
         if (unsubAppointments) unsubAppointments();
         if (unsubPayments) unsubPayments();
+        if (unsubDoctor) unsubDoctor();
     }
 
-  }, [loggedInDoctorId, totalEarnings, totalPaid]); // Rerun if these base values change
+  }, [loggedInDoctorId]);
 
 
   const formatCurrency = (amount: number) => {
@@ -189,7 +184,7 @@ export default function DoctorEarningsPage() {
                 </CardHeader>
                 <CardContent>
                     <div className="text-2xl font-bold">{formatCurrency(totalEarnings)}</div>
-                     <p className="text-xs text-muted-foreground">After clinic share deduction</p>
+                     <p className="text-xs text-muted-foreground">Based on your consultation fee.</p>
                 </CardContent>
             </Card>
             <Card>
@@ -250,3 +245,5 @@ export default function DoctorEarningsPage() {
     </div>
   );
 }
+
+    
