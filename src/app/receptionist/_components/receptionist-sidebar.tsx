@@ -17,6 +17,7 @@ import {
   Calendar,
   FileText,
   Settings,
+  Database,
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import Link from 'next/link';
@@ -27,6 +28,7 @@ const menuItems = [
   { href: '/receptionist/patients', label: 'Patients', icon: Users },
   { href: '/receptionist/appointments', label: 'Appointments', icon: Calendar },
   { href: '/receptionist/reports', label: 'Patient Reports', icon: FileText },
+  { href: '/receptionist/datastore', label: 'Data Store', icon: Database },
 ];
 
 export function ReceptionistSidebar() {

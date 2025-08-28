@@ -1,3 +1,4 @@
+
 'use client';
 
 import { usePathname } from 'next/navigation';
@@ -17,6 +18,7 @@ import {
   FileText,
   DollarSign,
   Settings,
+  Database,
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import Link from 'next/link';
@@ -28,6 +30,7 @@ const menuItems = [
   { href: '/admin/appointments', label: 'Appointments', icon: Calendar },
   { href: '/admin/reports', label: 'Patient Reports', icon: FileText },
   { href: '/admin/payments', label: 'Payments', icon: DollarSign },
+  { href: '/admin/datastore', label: 'Data Store', icon: Database },
 ];
 
 export function AdminSidebar() {
