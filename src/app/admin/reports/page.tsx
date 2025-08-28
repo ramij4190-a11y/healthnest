@@ -70,12 +70,12 @@ export default function ReportsPage() {
     
     return `
       <div style="padding: 20px; font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto; background: white;">
-        <div style="height: 140px;"></div>
+        <div style="height: 100px;"></div>
         <div style="text-align: right; font-size: 14px; margin-bottom: 20px;">
             <strong>Date:</strong> ${reportDate}
         </div>
         
-        <table style="width: 100%; border-collapse: collapse; margin-bottom: 50px;">
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
           <tbody>
             <tr>
               <td style="vertical-align: top; padding-right: 10px; width: 50%;">
@@ -98,8 +98,39 @@ export default function ReportsPage() {
           </tbody>
         </table>
 
-        <h3 style="font-size: 18px; font-weight: bold; margin-bottom: 15px;">Report Details & Prescription</h3>
-        <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.details}</div>
+        <div style="margin-bottom: 20px;">
+          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Vitals</h3>
+          <table style="width: 100%; font-size: 14px;">
+            <tr>
+              <td style="padding: 4px 0;"><strong>BP:</strong> ${report.bp || 'N/A'}</td>
+              <td style="padding: 4px 0;"><strong>HR:</strong> ${report.hr || 'N/A'}</td>
+              <td style="padding: 4px 0;"><strong>SpO2:</strong> ${report.spo2 || 'N/A'}</td>
+            </tr>
+          </table>
+        </div>
+        
+        <div style="margin-bottom: 20px;">
+          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Chief Complaint & General Examination</h3>
+          <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.chiefComplaint || ''}</div>
+        </div>
+
+        <div style="margin-bottom: 20px;">
+          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Medicines</h3>
+          <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.medicine || ''}</div>
+        </div>
+
+        <div style="margin-bottom: 20px;">
+          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Advice</h3>
+          <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.advise || ''}</div>
+        </div>
+        
+        ${report.followUpDate ? `
+        <div style="margin-bottom: 20px;">
+          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Next Follow-up</h3>
+          <p style="font-size: 14px;">${format(parse(report.followUpDate, 'yyyy-MM-dd', new Date()), 'PPP')}</p>
+        </div>
+        ` : ''}
+
       </div>
     `;
   }

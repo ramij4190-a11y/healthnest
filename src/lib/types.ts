@@ -66,7 +66,13 @@ export type PatientReport = {
   doctorId: string;
   submittedDate: string;
   title: string;
-  details: string;
+  bp?: string;
+  hr?: string;
+  spo2?: string;
+  chiefComplaint?: string;
+  medicine?: string;
+  advise?: string;
+  followUpDate?: string;
   attachmentUrl?: string;
 };
 

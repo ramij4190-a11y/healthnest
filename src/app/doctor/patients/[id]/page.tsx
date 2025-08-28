@@ -35,6 +35,22 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { format, parse } from 'date-fns';
 import Link from 'next/link';
+import { useForm, Controller } from 'react-hook-form';
+import * as z from 'zod';
+import { zodResolver } from '@hookform/resolvers/zod';
+
+const reportFormSchema = z.object({
+    title: z.string().min(1, 'Report title is required.'),
+    bp: z.string().optional(),
+    hr: z.string().optional(),
+    spo2: z.string().optional(),
+    chiefComplaint: z.string().optional(),
+    medicine: z.string().optional(),
+    advise: z.string().optional(),
+    followUpDate: z.string().optional(),
+});
+
+type ReportFormValues = z.infer<typeof reportFormSchema>;
 
 
 export default function PatientDetailPage() {
@@ -46,10 +62,21 @@ export default function PatientDetailPage() {
   const [patientReports, setPatientReports] = useState<PatientReport[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
-  const [newReportDetails, setNewReportDetails] = useState('');
-  const [newReportTitle, setNewReportTitle] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+
+  const form = useForm<ReportFormValues>({
+    resolver: zodResolver(reportFormSchema),
+    defaultValues: {
+        title: '',
+        bp: '',
+        hr: '',
+        spo2: '',
+        chiefComplaint: '',
+        medicine: '',
+        advise: '',
+        followUpDate: '',
+    },
+  });
 
    useEffect(() => {
     const doctorId = localStorage.getItem('loggedInDoctorId');
@@ -98,36 +125,25 @@ export default function PatientDetailPage() {
     fetchPatientData();
   }, [patientId, toast]);
 
-  const handleSubmitReport = async () => {
+  const onSubmitReport = async (data: ReportFormValues) => {
     if (!loggedInDoctorId) {
         toast({ title: 'Error', description: 'You must be logged in to submit a report.', variant: 'destructive'});
         return;
     }
-    if (!newReportTitle || !newReportDetails) {
-        toast({
-            title: 'Error',
-            description: 'Please fill out both the title and details for the report.',
-            variant: 'destructive',
-        });
-        return;
-    }
-
-    setIsSubmitting(true);
+   
     try {
         await addDoc(collection(db, 'patientreport'), {
+            ...data,
             patientId: patientId,
             doctorId: loggedInDoctorId,
             submittedDate: format(new Date(), 'yyyy-MM-dd'),
-            title: newReportTitle,
-            details: newReportDetails,
             attachmentUrl: '', // Optional: implement file upload logic here
         });
         toast({
             title: 'Success',
             description: 'New report has been submitted successfully.',
         });
-        setNewReportTitle('');
-        setNewReportDetails('');
+        form.reset();
         fetchPatientData(); // Refresh reports
     } catch (error) {
         console.error("Error submitting report:", error);
@@ -136,8 +152,6 @@ export default function PatientDetailPage() {
             description: 'Failed to submit the new report.',
             variant: 'destructive',
         });
-    } finally {
-        setIsSubmitting(false);
     }
   };
 
@@ -148,12 +162,12 @@ export default function PatientDetailPage() {
     
     return `
       <div style="padding: 20px; font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto; background: white;">
-        <div style="height: 140px;"></div>
+        <div style="height: 100px;"></div>
         <div style="text-align: right; font-size: 14px; margin-bottom: 20px;">
             <strong>Date:</strong> ${reportDate}
         </div>
         
-        <table style="width: 100%; border-collapse: collapse; margin-bottom: 50px;">
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
           <tbody>
             <tr>
               <td style="vertical-align: top; padding-right: 10px; width: 50%;">
@@ -176,8 +190,39 @@ export default function PatientDetailPage() {
           </tbody>
         </table>
 
-        <h3 style="font-size: 18px; font-weight: bold; margin-bottom: 15px;">Report Details & Prescription</h3>
-        <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.details}</div>
+        <div style="margin-bottom: 20px;">
+          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Vitals</h3>
+          <table style="width: 100%; font-size: 14px;">
+            <tr>
+              <td style="padding: 4px 0;"><strong>BP:</strong> ${report.bp || 'N/A'}</td>
+              <td style="padding: 4px 0;"><strong>HR:</strong> ${report.hr || 'N/A'}</td>
+              <td style="padding: 4px 0;"><strong>SpO2:</strong> ${report.spo2 || 'N/A'}</td>
+            </tr>
+          </table>
+        </div>
+        
+        <div style="margin-bottom: 20px;">
+          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Chief Complaint & General Examination</h3>
+          <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.chiefComplaint || ''}</div>
+        </div>
+
+        <div style="margin-bottom: 20px;">
+          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Medicines</h3>
+          <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.medicine || ''}</div>
+        </div>
+
+        <div style="margin-bottom: 20px;">
+          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Advice</h3>
+          <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.advise || ''}</div>
+        </div>
+        
+        ${report.followUpDate ? `
+        <div style="margin-bottom: 20px;">
+          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Next Follow-up</h3>
+          <p style="font-size: 14px;">${format(parse(report.followUpDate, 'yyyy-MM-dd', new Date()), 'PPP')}</p>
+        </div>
+        ` : ''}
+
       </div>
     `;
   };
@@ -335,32 +380,57 @@ export default function PatientDetailPage() {
               Add prescriptions, medicines, and optionally upload patient reports.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-6">
-             <div className="space-y-2">
-              <Label htmlFor="report-title">Report Title</Label>
-              <Input id="report-title" placeholder="e.g., Follow-up Consultation" value={newReportTitle} onChange={(e) => setNewReportTitle(e.target.value)} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="prescription">Prescription & Details</Label>
-              <Textarea id="prescription" placeholder="e.g., Take twice daily after meals..." rows={4} value={newReportDetails} onChange={(e) => setNewReportDetails(e.target.value)} />
-            </div>
-            
-             <div className="space-y-2">
-                <Label htmlFor="report-file">Upload Report (Optional)</Label>
-                <div className="flex items-center gap-4">
-                    <Input id="report-file" type="file" className="flex-1" />
-                    <Button variant="outline" disabled>
-                        <UploadCloud className="mr-2 h-4 w-4" />
-                        Upload
+          <CardContent>
+            <form onSubmit={form.handleSubmit(onSubmitReport)} className="space-y-6">
+                 <div className="space-y-2">
+                    <Label htmlFor="report-title">Report Title</Label>
+                    <Input id="report-title" placeholder="e.g., Follow-up Consultation" {...form.register('title')} />
+                    {form.formState.errors.title && <p className="text-sm text-destructive">{form.formState.errors.title.message}</p>}
+                </div>
+
+                <div className="grid grid-cols-3 gap-4">
+                     <div className="space-y-2">
+                        <Label htmlFor="bp">BP (mmHg)</Label>
+                        <Input id="bp" placeholder="e.g., 120/80" {...form.register('bp')} />
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="hr">HR (bpm)</Label>
+                        <Input id="hr" placeholder="e.g., 72" {...form.register('hr')} />
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="spo2">SpO2 (%)</Label>
+                        <Input id="spo2" placeholder="e.g., 98" {...form.register('spo2')} />
+                    </div>
+                </div>
+
+                <div className="space-y-2">
+                    <Label htmlFor="chiefComplaint">Chief Complaint & General Examination</Label>
+                    <Textarea id="chiefComplaint" placeholder="Describe the patient's main issues and findings..." rows={3} {...form.register('chiefComplaint')} />
+                </div>
+                
+                <div className="space-y-2">
+                    <Label htmlFor="medicine">Medicines</Label>
+                    <Textarea id="medicine" placeholder="e.g., Paracetamol 500mg - 1 tab after lunch..." rows={4} {...form.register('medicine')} />
+                </div>
+                
+                <div className="space-y-2">
+                    <Label htmlFor="advise">Advice</Label>
+                    <Textarea id="advise" placeholder="e.g., Take complete rest for 3 days..." rows={3} {...form.register('advise')} />
+                </div>
+
+                 <div className="space-y-2">
+                    <Label htmlFor="followUpDate">Next Follow-up Date (Optional)</Label>
+                    <Input id="followUpDate" type="date" {...form.register('followUpDate')} />
+                </div>
+
+                <Separator />
+
+                <div className="flex justify-end">
+                    <Button type="submit" disabled={form.formState.isSubmitting}>
+                        {form.formState.isSubmitting ? 'Submitting...' : <><Save className="mr-2 h-4 w-4" />Submit Report</>}
                     </Button>
                 </div>
-            </div>
-            <Separator />
-            <div className="flex justify-end">
-                <Button onClick={handleSubmitReport} disabled={isSubmitting}>
-                    {isSubmitting ? 'Submitting...' : <><Save className="mr-2 h-4 w-4" />Submit Report</>}
-                </Button>
-            </div>
+            </form>
           </CardContent>
         </Card>
         <Card>
