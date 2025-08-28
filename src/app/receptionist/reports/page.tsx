@@ -62,7 +62,6 @@ export default function ReceptionistReportsPage() {
   
   const getReportHtmlContent = (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
     const reportDate = report.submittedDate ? format(parse(report.submittedDate, 'yyyy-MM-dd', new Date()), 'dd-MM-yyyy') : 'N/A';
-    const fee = doctor?.fees ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(doctor.fees) : 'N/A';
     const primaryColor = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
     
     return `
@@ -81,7 +80,6 @@ export default function ReceptionistReportsPage() {
                   ${doctor?.name || 'N/A'}
                 </p>
                 <p style="margin: 4px 0; font-size: 14px;"><strong>Designation:</strong> ${doctor?.specialization || 'N/A'}</p>
-                <p style="margin: 4px 0; font-size: 14px;"><strong>Fees:</strong> ${fee}</p>
               </td>
               <td style="vertical-align: top; padding-left: 10px; width: 50%;">
                 <h3 style="color: #333; font-size: 16px; margin: 0 0 10px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Patient Details</h3>
