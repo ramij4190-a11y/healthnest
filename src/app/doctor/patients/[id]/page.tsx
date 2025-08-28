@@ -103,7 +103,7 @@ export default function PatientDetailPage() {
         ]);
 
         setPatientAppointments(appointmentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment)));
-        setPatientReports(reportsSnapshot.docs.map(doc => ({id: doc.id, ...doc.data()} as PatientReport)));
+        setPatientReports(reportsSnapshot.docs.map(doc => ({id: doc.id, ...doc.data()} as PatientReport)).sort((a, b) => new Date(b.submittedDate).getTime() - new Date(a.submittedDate).getTime()));
         setDoctors(doctorsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor)));
 
       } else {
@@ -208,7 +208,7 @@ export default function PatientDetailPage() {
 
         ${report.complaintNextPastHistory ? `
         <div style="margin-bottom: 20px;">
-          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Complaint Next Past History</h3>
+          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Complaint Next & Past History</h3>
           <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.complaintNextPastHistory}</div>
         </div>
         ` : ''}
@@ -418,7 +418,7 @@ export default function PatientDetailPage() {
                 </div>
                 
                  <div className="space-y-2">
-                    <Label htmlFor="complaintNextPastHistory">Complaint Next Past History</Label>
+                    <Label htmlFor="complaintNextPastHistory">Complaint Next & Past History</Label>
                     <Textarea id="complaintNextPastHistory" placeholder="Describe any relevant past medical history..." rows={3} {...form.register('complaintNextPastHistory')} />
                 </div>
                 
@@ -483,6 +483,11 @@ export default function PatientDetailPage() {
                             </TableRow>
                           )
                         })}
+                        {patientReports.length === 0 && (
+                            <TableRow>
+                                <TableCell colSpan={4} className="h-24 text-center">No reports have been submitted for this patient.</TableCell>
+                            </TableRow>
+                        )}
                     </TableBody>
                 </Table>
             </CardContent>

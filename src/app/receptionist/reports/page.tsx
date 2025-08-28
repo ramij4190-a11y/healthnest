@@ -111,7 +111,7 @@ export default function ReceptionistReportsPage() {
 
         ${report.complaintNextPastHistory ? `
         <div style="margin-bottom: 20px;">
-          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Complaint Next Past History</h3>
+          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Complaint Next & Past History</h3>
           <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.complaintNextPastHistory}</div>
         </div>
         ` : ''}
@@ -191,7 +191,7 @@ export default function ReceptionistReportsPage() {
   const filteredReports = allPatientReports.filter(report => {
     if (!filterDate) return true;
     return report.submittedDate === filterDate;
-  });
+  }).sort((a, b) => new Date(b.submittedDate).getTime() - new Date(a.submittedDate).getTime());
 
 
   if (loading) {
@@ -270,7 +270,7 @@ export default function ReceptionistReportsPage() {
               })}
                {filteredReports.length === 0 && (
                  <TableRow>
-                    <TableCell colSpan={5} className="text-center h-24">No reports found for this date.</TableCell>
+                    <TableCell colSpan={5} className="text-center h-24">No reports found for this filter.</TableCell>
                 </TableRow>
               )}
             </TableBody>
