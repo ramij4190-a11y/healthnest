@@ -112,10 +112,12 @@ export default function ReportsPage() {
           <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.chiefComplaint || ''}</div>
         </div>
 
+        ${report.complaintNextPastHistory ? `
         <div style="margin-bottom: 20px;">
-          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Medicines</h3>
-          <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.medicine || ''}</div>
+          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Complaint Next Past History</h3>
+          <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.complaintNextPastHistory}</div>
         </div>
+        ` : ''}
 
         <div style="margin-bottom: 20px;">
           <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Advice</h3>
@@ -126,6 +128,13 @@ export default function ReportsPage() {
         <div style="margin-bottom: 20px;">
           <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Next Follow-up</h3>
           <p style="font-size: 14px;">${format(parse(report.followUpDate, 'yyyy-MM-dd', new Date()), 'PPP')}</p>
+        </div>
+        ` : ''}
+        
+        ${report.investigation ? `
+        <div style="margin-bottom: 20px;">
+          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Investigation</h3>
+          <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.investigation}</div>
         </div>
         ` : ''}
 

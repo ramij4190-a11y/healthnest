@@ -70,9 +70,10 @@ export type PatientReport = {
   hr?: string;
   spo2?: string;
   chiefComplaint?: string;
-  medicine?: string;
+  complaintNextPastHistory?: string;
   advise?: string;
   followUpDate?: string;
+  investigation?: string;
   attachmentUrl?: string;
 };
 

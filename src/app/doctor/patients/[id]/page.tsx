@@ -45,9 +45,10 @@ const reportFormSchema = z.object({
     hr: z.string().optional(),
     spo2: z.string().optional(),
     chiefComplaint: z.string().optional(),
-    medicine: z.string().optional(),
+    complaintNextPastHistory: z.string().optional(),
     advise: z.string().optional(),
     followUpDate: z.string().optional(),
+    investigation: z.string().optional(),
 });
 
 type ReportFormValues = z.infer<typeof reportFormSchema>;
@@ -72,9 +73,10 @@ export default function PatientDetailPage() {
         hr: '',
         spo2: '',
         chiefComplaint: '',
-        medicine: '',
+        complaintNextPastHistory: '',
         advise: '',
         followUpDate: '',
+        investigation: '',
     },
   });
 
@@ -204,10 +206,12 @@ export default function PatientDetailPage() {
           <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.chiefComplaint || ''}</div>
         </div>
 
+        ${report.complaintNextPastHistory ? `
         <div style="margin-bottom: 20px;">
-          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Medicines</h3>
-          <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.medicine || ''}</div>
+          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Complaint Next Past History</h3>
+          <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.complaintNextPastHistory}</div>
         </div>
+        ` : ''}
 
         <div style="margin-bottom: 20px;">
           <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Advice</h3>
@@ -218,6 +222,13 @@ export default function PatientDetailPage() {
         <div style="margin-bottom: 20px;">
           <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Next Follow-up</h3>
           <p style="font-size: 14px;">${format(parse(report.followUpDate, 'yyyy-MM-dd', new Date()), 'PPP')}</p>
+        </div>
+        ` : ''}
+        
+        ${report.investigation ? `
+        <div style="margin-bottom: 20px;">
+          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Investigation</h3>
+          <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.investigation}</div>
         </div>
         ` : ''}
 
@@ -406,9 +417,9 @@ export default function PatientDetailPage() {
                     <Textarea id="chiefComplaint" placeholder="Describe the patient's main issues and findings..." rows={3} {...form.register('chiefComplaint')} />
                 </div>
                 
-                <div className="space-y-2">
-                    <Label htmlFor="medicine">Medicines</Label>
-                    <Textarea id="medicine" placeholder="e.g., Paracetamol 500mg - 1 tab after lunch..." rows={4} {...form.register('medicine')} />
+                 <div className="space-y-2">
+                    <Label htmlFor="complaintNextPastHistory">Complaint Next Past History</Label>
+                    <Textarea id="complaintNextPastHistory" placeholder="Describe any relevant past medical history..." rows={3} {...form.register('complaintNextPastHistory')} />
                 </div>
                 
                 <div className="space-y-2">
@@ -420,6 +431,12 @@ export default function PatientDetailPage() {
                     <Label htmlFor="followUpDate">Next Follow-up Date (Optional)</Label>
                     <Input id="followUpDate" type="date" {...form.register('followUpDate')} />
                 </div>
+                
+                 <div className="space-y-2">
+                    <Label htmlFor="investigation">Investigation (Optional)</Label>
+                    <Textarea id="investigation" placeholder="e.g., CBC, LFT, KFT..." rows={2} {...form.register('investigation')} />
+                </div>
+
 
                 <Separator />
 
