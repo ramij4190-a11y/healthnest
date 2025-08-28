@@ -65,11 +65,9 @@ export default function ReportsPage() {
   
   const getReportHtmlContent = (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
     const reportDate = report.submittedDate ? format(parse(report.submittedDate, 'yyyy-MM-dd', new Date()), 'dd-MM-yyyy') : 'N/A';
-    const primaryColor = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
     
     return `
       <div style="padding: 20px; font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto; background: white;">
-        <div style="height: 100px;"></div>
         <div style="text-align: right; font-size: 14px; margin-bottom: 20px;">
             <strong>Date:</strong> ${reportDate}
         </div>
@@ -79,7 +77,7 @@ export default function ReportsPage() {
             <tr>
               <td style="vertical-align: top; padding-right: 10px; width: 50%;">
                 <h3 style="color: #333; font-size: 16px; margin: 0 0 10px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Doctor Details</h3>
-                <p style="margin: 4px 0; font-size: 18px; font-weight: bold; color: hsl(${primaryColor});">
+                <p style="margin: 4px 0; font-size: 18px; font-weight: bold; color: hsl(var(--primary));">
                   ${doctor?.name || 'N/A'}
                 </p>
                 <p style="margin: 4px 0; font-size: 14px;"><strong>Designation:</strong> ${doctor?.specialization || 'N/A'}</p>
@@ -141,6 +139,7 @@ export default function ReportsPage() {
       </div>
     `;
   }
+
 
   const handleDownloadPdf = async (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
     const content = getReportHtmlContent(report, patient, doctor);
