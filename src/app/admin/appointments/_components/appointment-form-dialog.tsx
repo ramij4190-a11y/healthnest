@@ -30,14 +30,13 @@ import type { Appointment, Doctor, Patient, AppointmentStatus } from '@/lib/type
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { format } from 'date-fns';
-import { getAge } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
 const appointmentFormSchema = z.object({
   patientId: z.string().optional(), // Optional now, will create new patient if not provided
   patientName: z.string().min(1, 'Patient name is required'),
   patientContact: z.string().min(10, 'Patient contact is required'),
-  dob: z.string().optional(),
+  age: z.coerce.number().optional(),
   city: z.string().optional(),
   doctorId: z.string().min(1, 'Doctor is required'),
   appointmentDate: z.string().min(1, 'Date is required'),
@@ -72,7 +71,7 @@ export function AppointmentFormDialog({
       patientId: '',
       patientName: '',
       patientContact: '',
-      dob: '',
+      age: 0,
       city: '',
       doctorId: '',
       appointmentDate: format(new Date(), 'yyyy-MM-dd'),
@@ -99,7 +98,7 @@ export function AppointmentFormDialog({
           patientId: '',
           patientName: '',
           patientContact: '',
-          dob: '',
+          age: 0,
           city: '',
           doctorId: '',
           appointmentDate: format(new Date(), 'yyyy-MM-dd'),
@@ -129,8 +128,8 @@ export function AppointmentFormDialog({
             return;
         }
       } else {
-          if (!data.dob || !data.city) {
-            toast({ title: 'Error', description: 'Date of Birth and City are required for new patients.', variant: 'destructive'});
+          if (!data.age || !data.city) {
+            toast({ title: 'Error', description: 'Age and City are required for new patients.', variant: 'destructive'});
             return;
           }
           // Check if patient with this phone number already exists
@@ -149,11 +148,10 @@ export function AppointmentFormDialog({
               phone: data.patientContact,
               assignedDoctorId: data.doctorId,
               email: '', 
-              dob: data.dob, 
+              age: data.age,
               city: data.city, 
               gender: 'Other', 
               weight: 0, 
-              age: getAge(data.dob),
               lastVisit: data.appointmentDate, 
               medicalHistory: 'New patient.', 
               profile_image_url: 'https://placehold.co/100x100.png',
@@ -278,12 +276,12 @@ export function AppointmentFormDialog({
                         />
                     <FormField
                         control={form.control}
-                        name="dob"
+                        name="age"
                         render={({ field }) => (
                             <FormItem>
-                            <FormLabel>Date of Birth</FormLabel>
+                            <FormLabel>Age</FormLabel>
                             <FormControl>
-                                <Input type="date" {...field} />
+                                <Input type="number" placeholder="e.g. 25" {...field} />
                             </FormControl>
                             <FormMessage />
                             </FormItem>

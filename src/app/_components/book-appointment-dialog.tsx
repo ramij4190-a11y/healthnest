@@ -34,14 +34,13 @@ import { cn } from '@/lib/utils';
 import { CalendarIcon } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { getAge } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
 const appointmentFormSchema = z.object({
   patientName: z.string().min(1, 'Your name is required'),
   patientContact: z.string().min(10, 'A valid contact number is required'),
   email: z.string().email('Invalid email address').optional().or(z.literal('')),
-  dob: z.string().min(1, 'Date of birth is required'),
+  age: z.coerce.number().positive('Age must be a positive number.'),
   city: z.string().min(1, 'City is required'),
   gender: z.enum(['Male', 'Female', 'Other']),
   weight: z.coerce.number().positive('Weight must be positive'),
@@ -83,7 +82,7 @@ export function BookAppointmentDialog({
       patientName: '',
       patientContact: '',
       email: '',
-      dob: '',
+      age: 0,
       city: '',
       gender: 'Male',
       weight: 0,
@@ -115,11 +114,10 @@ export function BookAppointmentDialog({
             name: data.patientName,
             phone: data.patientContact,
             email: data.email || '',
-            dob: data.dob,
+            age: data.age,
             city: data.city,
             gender: data.gender,
             weight: data.weight,
-            age: getAge(data.dob),
             assignedDoctorId: doctor.id,
             lastVisit: format(data.appointmentDate, 'yyyy-MM-dd'),
             medicalHistory: 'New patient, history pending.',
@@ -222,12 +220,12 @@ export function BookAppointmentDialog({
                 <div className="grid grid-cols-2 gap-4">
                     <FormField
                       control={form.control}
-                      name="dob"
+                      name="age"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Date of Birth</FormLabel>
+                          <FormLabel>Age</FormLabel>
                           <FormControl>
-                            <Input type="date" {...field} />
+                            <Input type="number" placeholder="e.g. 30" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>

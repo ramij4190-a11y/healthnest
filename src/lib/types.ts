@@ -28,7 +28,6 @@ export type Patient = {
   name: string;
   email: string;
   phone: string;
-  dob: string;
   age: number;
   gender: 'Male' | 'Female' | 'Other';
   address?: string;

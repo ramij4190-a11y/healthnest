@@ -35,7 +35,7 @@ const patientFormSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   email: z.string().email('Invalid email address'),
   phone: z.string().min(10, 'Phone number must be at least 10 digits'),
-  dob: z.string().min(1, 'Date of birth is required'),
+  age: z.coerce.number().positive("Age must be a positive number."),
   gender: z.enum(['Male', 'Female', 'Other']),
   address: z.string().min(1, 'Address is required'),
   city: z.string().min(1, 'City is required'),
@@ -72,7 +72,7 @@ export function PatientFormDialog({
       name: '',
       email: '',
       phone: '',
-      dob: '',
+      age: 0,
       gender: 'Male',
       address: '',
       city: '',
@@ -89,16 +89,13 @@ export function PatientFormDialog({
   useEffect(() => {
     if (isOpen) {
         if (patient) {
-            form.reset({
-                ...patient,
-                age: undefined, // age is calculated, not stored in form
-            });
+            form.reset(patient);
         } else {
             form.reset({
               name: '',
               email: '',
               phone: '',
-              dob: '',
+              age: 0,
               gender: 'Male',
               address: '',
               city: '',
@@ -114,22 +111,10 @@ export function PatientFormDialog({
     }
   }, [patient, form, isOpen]);
   
-  const getAge = (dob: string) => {
-    const birthDate = new Date(dob);
-    const today = new Date();
-    let age = today.getFullYear() - birthDate.getFullYear();
-    const m = today.getMonth() - birthDate.getMonth();
-    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
-        age--;
-    }
-    return age;
-  }
-
   const onSubmit = async (data: PatientFormValues) => {
     try {
         const submissionData = {
             ...data,
-            age: getAge(data.dob),
             profile_image_url: data.profile_image_url || `https://placehold.co/100x100.png`
         };
 
@@ -206,12 +191,12 @@ export function PatientFormDialog({
               />
                <FormField
                 control={form.control}
-                name="dob"
+                name="age"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Date of Birth</FormLabel>
+                    <FormLabel>Age</FormLabel>
                     <FormControl>
-                      <Input type="date" {...field} />
+                      <Input type="number" placeholder="e.g. 30" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
