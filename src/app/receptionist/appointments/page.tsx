@@ -151,7 +151,8 @@ export default function ReceptionistAppointmentsPage() {
   
   const getBillHtmlContent = (appointment: Appointment, patient: Patient | undefined, doctor: Doctor | undefined) => {
     const billDate = format(new Date(), 'dd-MM-yyyy HH:mm');
-    const fee = doctor?.fees ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(doctor.fees) : 'N/A';
+    const totalFee = (doctor?.fees || 0) + (doctor?.clinicShare || 0);
+    const fee = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(totalFee);
     
     return `
       <div style="padding: 20px; font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto; background: white;">
@@ -392,3 +393,5 @@ export default function ReceptionistAppointmentsPage() {
     </>
   );
 }
+
+    
