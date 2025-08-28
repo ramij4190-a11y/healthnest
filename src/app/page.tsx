@@ -6,7 +6,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Calendar, IndianRupee } from 'lucide-react';
+import { Calendar } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -133,10 +133,6 @@ export default function Home() {
                       </div>
                     </CardHeader>
                     <CardContent className="flex-grow space-y-4">
-                        <div className="flex items-center justify-center gap-2 text-muted-foreground">
-                            <IndianRupee className="h-5 w-5" />
-                            <span>{formatCurrency(doctor.fees)} Consultation Fee</span>
-                        </div>
                         <div className="flex items-start justify-center gap-2 text-muted-foreground">
                             <Calendar className="h-5 w-5 mt-0.5 shrink-0" />
                             <div>
