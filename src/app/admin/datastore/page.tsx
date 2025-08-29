@@ -22,35 +22,30 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { collection, addDoc, serverTimestamp, query, orderBy, onSnapshot, deleteDoc, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format } from 'date-fns';
-import { Save, Trash2 } from 'lucide-react';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-
-
-type DataStoreEntry = {
-    id: string;
-    name: string;
-    phone: string;
-    pincode: string;
-    createdAt: any;
-}
+import { Plus, Save, Trash2 } from 'lucide-react';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import type { DataStoreCategory, DataStoreEntry } from '@/lib/types';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const dataStoreSchema = z.object({
   name: z.string().min(1, 'Name is required.'),
   phone: z.string().min(10, 'A valid phone number is required.'),
   pincode: z.string().min(1, 'Pin code is required.'),
+  categoryId: z.string().min(1, 'Category is required.'),
 });
 
 type DataStoreFormValues = z.infer<typeof dataStoreSchema>;
 
 export default function DataStorePage() {
   const [dataEntries, setDataEntries] = useState<DataStoreEntry[]>([]);
+  const [categories, setCategories] = useState<DataStoreCategory[]>([]);
+  const [newCategory, setNewCategory] = useState('');
   const [loading, setLoading] = useState(true);
   const [entryToDelete, setEntryToDelete] = useState<string | null>(null);
   const [isAlertOpen, setIsAlertOpen] = useState(false);
@@ -62,12 +57,13 @@ export default function DataStorePage() {
       name: '',
       phone: '',
       pincode: '',
+      categoryId: '',
     },
   });
 
   useEffect(() => {
-    const q = query(collection(db, 'data_store'), orderBy('createdAt', 'desc'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+    const qEntries = query(collection(db, 'data_store'), orderBy('createdAt', 'desc'));
+    const unsubEntries = onSnapshot(qEntries, (snapshot) => {
       setDataEntries(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as DataStoreEntry)));
       setLoading(false);
     }, (error) => {
@@ -75,14 +71,39 @@ export default function DataStorePage() {
       toast({ title: 'Error', description: 'Could not fetch data.', variant: 'destructive' });
       setLoading(false);
     });
+    
+    const qCategories = query(collection(db, 'data_store_categories'), orderBy('name'));
+    const unsubCategories = onSnapshot(qCategories, (snapshot) => {
+        setCategories(snapshot.docs.map(doc => ({id: doc.id, ...doc.data()} as DataStoreCategory)));
+    });
 
-    return () => unsubscribe();
+    return () => {
+        unsubEntries();
+        unsubCategories();
+    }
   }, [toast]);
+  
+  const handleAddCategory = async () => {
+    if (!newCategory.trim()) {
+        toast({ title: 'Error', description: 'Category name cannot be empty.', variant: 'destructive'});
+        return;
+    }
+    try {
+        await addDoc(collection(db, 'data_store_categories'), { name: newCategory.trim() });
+        toast({ title: 'Success', description: `Category "${newCategory}" added.`});
+        setNewCategory('');
+    } catch(error) {
+        console.error("Error adding category:", error);
+        toast({ title: 'Error', description: 'Failed to add category.', variant: 'destructive'});
+    }
+  }
 
   const onSubmit = async (data: DataStoreFormValues) => {
     try {
+      const category = categories.find(c => c.id === data.categoryId);
       await addDoc(collection(db, 'data_store'), {
         ...data,
+        categoryName: category?.name || 'N/A',
         createdAt: serverTimestamp(),
       });
       toast({
@@ -136,7 +157,7 @@ export default function DataStorePage() {
                             name="name"
                             render={({ field }) => (
                                 <FormItem>
-                                    <Label>Name</Label>
+                                    <FormLabel>Name</FormLabel>
                                     <FormControl>
                                         <Input placeholder="e.g., John Doe" {...field} />
                                     </FormControl>
@@ -149,7 +170,7 @@ export default function DataStorePage() {
                             name="phone"
                             render={({ field }) => (
                                 <FormItem>
-                                    <Label>Phone Number</Label>
+                                    <FormLabel>Phone Number</FormLabel>
                                     <FormControl>
                                         <Input placeholder="e.g., 9876543210" {...field} />
                                     </FormControl>
@@ -162,7 +183,7 @@ export default function DataStorePage() {
                             name="pincode"
                             render={({ field }) => (
                                 <FormItem>
-                                    <Label>Pin Code</Label>
+                                    <FormLabel>Pin Code</FormLabel>
                                     <FormControl>
                                         <Input placeholder="e.g., 713101" {...field} />
                                     </FormControl>
@@ -170,6 +191,44 @@ export default function DataStorePage() {
                                 </FormItem>
                             )}
                         />
+                        <FormField
+                            control={form.control}
+                            name="categoryId"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Category</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <FormControl>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Select a category" />
+                                    </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                    {categories.map(c => (
+                                        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                                    ))}
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                         <div className="space-y-2">
+                            <FormLabel>Add New Category</FormLabel>
+                            <div className="flex gap-2">
+                                <Input 
+                                    placeholder="e.g., Cardiology" 
+                                    value={newCategory}
+                                    onChange={(e) => setNewCategory(e.target.value)}
+                                />
+                                <Button type="button" onClick={handleAddCategory}>
+                                    <Plus className="h-4 w-4" />
+                                    <span className="sr-only">Add</span>
+                                </Button>
+                            </div>
+                        </div>
+
                         <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
                             <Save className="mr-2 h-4 w-4" />
                             {form.formState.isSubmitting ? 'Saving...' : 'Save Entry'}
@@ -188,10 +247,10 @@ export default function DataStorePage() {
                  <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead>Date Added</TableHead>
+                            <TableHead>Date</TableHead>
                             <TableHead>Name</TableHead>
                             <TableHead>Phone</TableHead>
-                            <TableHead>Pin Code</TableHead>
+                            <TableHead>Category</TableHead>
                             <TableHead className="text-right">Action</TableHead>
                         </TableRow>
                     </TableHeader>
@@ -202,7 +261,7 @@ export default function DataStorePage() {
                                     <TableCell><Skeleton className="h-5 w-24" /></TableCell>
                                     <TableCell><Skeleton className="h-5 w-32" /></TableCell>
                                     <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-                                    <TableCell><Skeleton className="h-5 w-16" /></TableCell>
+                                    <TableCell><Skeleton className="h-5 w-20" /></TableCell>
                                     <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
                                 </TableRow>
                             ))
@@ -213,10 +272,10 @@ export default function DataStorePage() {
                         ) : (
                             dataEntries.map((entry) => (
                                 <TableRow key={entry.id}>
-                                    <TableCell>{entry.createdAt ? format(entry.createdAt.toDate(), 'PPp') : 'N/A'}</TableCell>
+                                    <TableCell>{entry.createdAt ? format(entry.createdAt.toDate(), 'PP') : 'N/A'}</TableCell>
                                     <TableCell className="font-medium">{entry.name}</TableCell>
                                     <TableCell>{entry.phone}</TableCell>
-                                    <TableCell>{entry.pincode}</TableCell>
+                                    <TableCell>{entry.categoryName}</TableCell>
                                     <TableCell className="text-right">
                                         <Button variant="destructive" size="icon" onClick={() => handleDeleteClick(entry.id)}>
                                             <Trash2 className="h-4 w-4" />

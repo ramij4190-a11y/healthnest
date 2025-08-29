@@ -1,5 +1,6 @@
 
 
+
 export type Doctor = {
   id: string;
   name: string;
@@ -96,4 +97,19 @@ export type DoctorPaymentSummary = {
     totalDue: number;
     lastPaymentDate: string | null;
     paymentHistory: DoctorPayment[];
+}
+
+export type DataStoreEntry = {
+    id: string;
+    name: string;
+    phone: string;
+    pincode: string;
+    categoryId: string;
+    categoryName: string;
+    createdAt: any;
+}
+
+export type DataStoreCategory = {
+    id: string;
+    name: string;
 }
