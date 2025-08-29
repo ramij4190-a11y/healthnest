@@ -6,7 +6,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Calendar } from 'lucide-react';
+import { Calendar, Stethoscope, Clock } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -60,6 +60,9 @@ export default function Home() {
     }).format(amount || 0);
   };
 
+  const featuredDoctor = doctors.find(d => d.name === 'Dr. Soumyadeep Ghosh');
+  const otherDoctors = doctors.filter(d => d.name !== 'Dr. Soumyadeep Ghosh');
+
   return (
     <>
       <div className="flex flex-col min-h-screen">
@@ -94,6 +97,48 @@ export default function Home() {
         </div>
 
         <main className="flex-grow flex flex-col items-center p-4 md:p-8 bg-gray-50 dark:bg-gray-900/50">
+          
+          {/* Featured Doctor Section */}
+          {featuredDoctor && (
+            <div className="w-full max-w-5xl mx-auto text-center mb-16">
+              <h2 className="text-3xl font-bold text-primary mb-2">Featured Doctor</h2>
+              <p className="text-muted-foreground mb-8">Meet our expert physician, dedicated to your health.</p>
+              <Card className="grid md:grid-cols-3 items-center overflow-hidden shadow-lg">
+                <div className="md:col-span-1">
+                  <Image src="https://img.freepik.com/free-photo/doctor-smiling-with-stethoscope_1154-36.jpg?uid=R-94895967&ga=GA1.1.1345995431.1718012351&semt=ais_hybrid" alt={featuredDoctor.name} width={400} height={400} className="object-cover w-full h-full" data-ai-hint="doctor portrait" />
+                </div>
+                <div className="md:col-span-2 p-6 md:p-8 text-left">
+                  <CardTitle className="text-3xl mb-1">{featuredDoctor.name}</CardTitle>
+                  <CardDescription className="text-lg text-primary font-medium mb-4">{featuredDoctor.specialization}</CardDescription>
+                  <div className="space-y-3 text-muted-foreground">
+                    <div className="flex items-center gap-3">
+                      <Stethoscope className="w-5 h-5 text-primary" />
+                      <span>Years of Experience: {new Date().getFullYear() - parseInt(featuredDoctor.year_of_registration)}</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <Clock className="w-5 h-5 text-primary" />
+                      <span>{featuredDoctor.open_time} - {featuredDoctor.close_time}</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <Calendar className="w-5 h-5 text-primary" />
+                      <div className="flex flex-wrap gap-1">
+                        {featuredDoctor.availableDays?.map(day => (
+                            <Badge key={day} variant="secondary">{day}</Badge>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  <p className="my-4">
+                    Dr. Ghosh is a dedicated and compassionate physician with a commitment to providing comprehensive care. He believes in building strong patient relationships to achieve the best health outcomes.
+                  </p>
+                  <Button size="lg" className="w-full md:w-auto" onClick={() => handleBookClick(featuredDoctor)}>
+                    Book an Appointment
+                  </Button>
+                </div>
+              </Card>
+            </div>
+          )}
+
           <div className="w-full max-w-6xl mx-auto text-center">
             <h3 className="text-3xl font-bold text-primary mb-10">Our Doctors</h3>
             
@@ -118,7 +163,7 @@ export default function Home() {
                     </Card>
                 ))
               ) : (
-                doctors.map((doctor) => (
+                otherDoctors.map((doctor) => (
                   <Card key={doctor.id} className="text-center flex flex-col">
                      <CardHeader className="items-center">
                       <Avatar className="h-24 w-24 border-2 border-primary/20">

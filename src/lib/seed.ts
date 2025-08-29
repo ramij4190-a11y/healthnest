@@ -69,6 +69,28 @@ const doctorsData: any[] = [
     availabilities: ['telemedicine'],
     availableDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
   },
+  {
+    id: 'doc4',
+    name: 'Dr. Soumyadeep Ghosh',
+    specialization: 'General Physician',
+    profile_image_url: 'https://placehold.co/100x100.png',
+    username: 'soumyadeep.ghosh',
+    password: 'password123',
+    email: 'soumyadeep.ghosh@example.com',
+    phone: '9876543210',
+    dob: '1982-08-25',
+    city: 'Bardhaman',
+    clinic_name: 'Health Nest Clinic',
+    clinic_address: '123 Health St, Bardhaman',
+    open_time: '09:00',
+    close_time: '17:00',
+    fees: 350,
+    clinicShare: 100,
+    rating: 4.9,
+    year_of_registration: '2010',
+    availabilities: ['in-person', 'telemedicine'],
+    availableDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  }
 ];
 
 const patientsData: any[] = [
