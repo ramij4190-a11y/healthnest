@@ -99,7 +99,23 @@ export default function Home() {
         <main className="flex-grow flex flex-col items-center p-4 md:p-8 bg-gray-50 dark:bg-gray-900/50">
           
           {/* Featured Doctor Section */}
-          {featuredDoctor && (
+          {loading ? (
+            <div className="w-full max-w-5xl mx-auto text-center mb-16">
+              <Skeleton className="h-9 w-1/2 mx-auto mb-2" />
+              <Skeleton className="h-5 w-3/4 mx-auto mb-8" />
+              <Card className="grid md:grid-cols-3 items-center overflow-hidden shadow-lg">
+                 <Skeleton className="md:col-span-1 w-full h-full min-h-[300px]" />
+                 <div className="md:col-span-2 p-6 md:p-8 text-left space-y-4">
+                    <Skeleton className="h-8 w-1/2" />
+                    <Skeleton className="h-6 w-1/3" />
+                    <Skeleton className="h-5 w-3/4" />
+                    <Skeleton className="h-5 w-2/3" />
+                    <Skeleton className="h-5 w-3/4" />
+                    <Skeleton className="h-12 w-full mt-4" />
+                 </div>
+              </Card>
+            </div>
+          ) : featuredDoctor && (
             <div className="w-full max-w-5xl mx-auto text-center mb-16">
               <h2 className="text-3xl font-bold text-primary mb-2">Featured Doctor</h2>
               <p className="text-muted-foreground mb-8">Meet our expert physician, dedicated to your health.</p>
