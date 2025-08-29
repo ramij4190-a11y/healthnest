@@ -120,8 +120,8 @@ export default function Home() {
               <h2 className="text-3xl font-bold text-primary mb-2">Featured Doctor</h2>
               <p className="text-muted-foreground mb-8">Meet our expert physician, dedicated to your health.</p>
               <Card className="grid md:grid-cols-3 items-center overflow-hidden shadow-lg">
-                <div className="md:col-span-1">
-                  <Image src="https://www.hertzmusic.co.in/wp-content/uploads/2025/08/Dr.-Soumyadeep-Ghosh.jpg" alt={featuredDoctor.name} width={400} height={400} className="object-cover w-full h-full" data-ai-hint="doctor portrait" />
+                <div className="md:col-span-1 h-full">
+                  <img src="https://www.hertzmusic.co.in/wp-content/uploads/2025/08/Dr.-Soumyadeep-Ghosh.jpg" alt="Dr. Soumyadeep-Ghosh" className="object-cover w-full h-full" />
                 </div>
                 <div className="md:col-span-2 p-6 md:p-8 text-left">
                   <CardTitle className="text-3xl mb-1">{featuredDoctor.name}</CardTitle>
@@ -233,5 +233,3 @@ export default function Home() {
     </>
   );
 }
-
-    
