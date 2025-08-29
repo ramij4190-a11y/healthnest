@@ -73,7 +73,7 @@ const doctorsData: any[] = [
     id: 'doc4',
     name: 'Dr. Soumyadeep Ghosh',
     specialization: 'General Physician',
-    profile_image_url: 'https://placehold.co/100x100.png',
+    profile_image_url: 'https://www.hertzmusic.co.in/wp-content/uploads/2025/08/Dr.-Soumyadeep-Ghosh.jpg',
     username: 'soumyadeep.ghosh',
     password: 'password123',
     email: 'soumyadeep.ghosh@example.com',
