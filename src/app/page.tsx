@@ -119,32 +119,30 @@ export default function Home() {
             <div className="w-full max-w-5xl mx-auto text-center mb-16">
               <h2 className="text-3xl font-bold text-primary mb-2">Featured Doctor</h2>
               <p className="text-muted-foreground mb-8">Meet our expert physician, dedicated to your health.</p>
-              <Card className="grid md:grid-cols-3 items-center overflow-hidden shadow-lg">
+              <Card className="grid md:grid-cols-3 items-center overflow-hidden shadow-lg border-2 border-primary/10">
                 <div className="md:col-span-1 h-full">
                   <img src="https://www.hertzmusic.co.in/wp-content/uploads/2025/08/Dr.-Soumyadeep-Ghosh.jpg" alt="Dr. Soumyadeep-Ghosh" className="object-cover w-full h-full" />
                 </div>
-                <div className="md:col-span-2 p-6 md:p-8 text-left">
-                  <CardTitle className="text-3xl mb-1">{featuredDoctor.name}</CardTitle>
-                  <CardDescription className="text-lg text-primary font-medium mb-4">{featuredDoctor.specialization}</CardDescription>
-                  <div className="space-y-3 text-muted-foreground">
-                    <div className="flex items-center gap-3">
-                      <Stethoscope className="w-5 h-5 text-primary" />
-                      <span>Years of Experience: {new Date().getFullYear() - parseInt(featuredDoctor.year_of_registration)}</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <Clock className="w-5 h-5 text-primary" />
-                      <span>{featuredDoctor.open_time} - {featuredDoctor.close_time}</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <Calendar className="w-5 h-5 text-primary" />
-                      <div className="flex flex-wrap gap-1">
-                        {featuredDoctor.availableDays?.map(day => (
-                            <Badge key={day} variant="secondary">{day}</Badge>
-                        ))}
+                <div className="md:col-span-2 p-6 md:p-10 text-left bg-gradient-to-br from-background to-blue-50/50 flex flex-col h-full">
+                  <div className="flex-grow">
+                    <CardTitle className="text-4xl font-bold mb-1">{featuredDoctor.name}</CardTitle>
+                    <CardDescription className="text-xl text-primary font-medium mb-6">{featuredDoctor.specialization}</CardDescription>
+                    <div className="space-y-4 text-muted-foreground">
+                      <div className="flex items-center gap-3">
+                        <Clock className="w-5 h-5 text-primary shrink-0" />
+                        <span className="font-medium">{featuredDoctor.open_time} - {featuredDoctor.close_time}</span>
+                      </div>
+                      <div className="flex items-start gap-3">
+                        <Calendar className="w-5 h-5 text-primary shrink-0 mt-1" />
+                        <div className="flex flex-wrap gap-2">
+                          {featuredDoctor.availableDays?.map(day => (
+                              <Badge key={day} variant="outline" className="text-base px-3 py-1 bg-primary/5 border-primary/20">{day}</Badge>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   </div>
-                  <Button size="lg" className="w-full md:w-auto mt-6" onClick={() => handleBookClick(featuredDoctor)}>
+                  <Button size="lg" className="w-full md:w-auto mt-8 py-7 text-lg font-bold" onClick={() => handleBookClick(featuredDoctor)}>
                     Book an Appointment
                   </Button>
                 </div>
