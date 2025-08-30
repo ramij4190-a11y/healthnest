@@ -43,7 +43,6 @@ const appointmentFormSchema = z.object({
   age: z.coerce.number().positive('Age must be a positive number.'),
   city: z.string().min(1, 'City is required'),
   gender: z.enum(['Male', 'Female', 'Other']),
-  weight: z.coerce.number().positive('Weight must be positive'),
   appointmentDate: z.date({
     required_error: "An appointment date is required.",
   }),
@@ -85,7 +84,6 @@ export function BookAppointmentDialog({
       age: 0,
       city: '',
       gender: 'Male',
-      weight: 0,
       appointmentTime: '',
     },
   });
@@ -117,7 +115,7 @@ export function BookAppointmentDialog({
             age: data.age,
             city: data.city,
             gender: data.gender,
-            weight: data.weight,
+            weight: 0,
             assignedDoctorId: doctor.id,
             lastVisit: format(data.appointmentDate, 'yyyy-MM-dd'),
             medicalHistory: 'New patient, history pending.',
@@ -254,7 +252,7 @@ export function BookAppointmentDialog({
                       )}
                     />
                 </div>
-                 <div className="grid grid-cols-2 gap-4">
+                 <div className="grid grid-cols-1 gap-4">
                     <FormField
                         control={form.control}
                         name="city"
@@ -263,19 +261,6 @@ export function BookAppointmentDialog({
                             <FormLabel>City</FormLabel>
                             <FormControl>
                                 <Input placeholder="e.g. Bardhaman" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                    <FormField
-                        control={form.control}
-                        name="weight"
-                        render={({ field }) => (
-                            <FormItem>
-                            <FormLabel>Weight (kg)</FormLabel>
-                            <FormControl>
-                                <Input type="number" placeholder="e.g. 70" {...field} />
                             </FormControl>
                             <FormMessage />
                             </FormItem>

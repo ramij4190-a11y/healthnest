@@ -476,12 +476,12 @@ export default function PatientDetailPage() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>Medicine</TableHead>
-                                    <TableHead>Dose</TableHead>
-                                    <TableHead>When</TableHead>
-                                    <TableHead>Frequency</TableHead>
-                                    <TableHead>Duration</TableHead>
-                                    <TableHead>Note</TableHead>
+                                    <TableHead className="min-w-[150px]">Medicine</TableHead>
+                                    <TableHead className="min-w-[100px]">Dose</TableHead>
+                                    <TableHead className="min-w-[120px]">When</TableHead>
+                                    <TableHead className="min-w-[100px]">Frequency</TableHead>
+                                    <TableHead className="min-w-[100px]">Duration</TableHead>
+                                    <TableHead className="min-w-[150px]">Note</TableHead>
                                     <TableHead></TableHead>
                                 </TableRow>
                             </TableHeader>
