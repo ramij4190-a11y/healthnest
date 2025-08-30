@@ -66,31 +66,33 @@ export default function ReceptionistReportsPage() {
     let prescriptionsHtml = '';
     if (report.prescriptions && report.prescriptions.length > 0) {
         prescriptionsHtml = `
-            <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Prescriptions (Rx)</h3>
-            <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
-                <thead>
-                    <tr style="background-color: #f2f2f2;">
-                        <th style="padding: 6px; border: 1px solid #ddd; text-align: left; min-width: 150px;">Medicine</th>
-                        <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">Dose</th>
-                        <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">When</th>
-                        <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">Frequency</th>
-                        <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">Duration</th>
-                        <th style="padding: 6px; border: 1px solid #ddd; text-align: left; min-width: 150px;">Note</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${report.prescriptions.map(p => `
-                        <tr>
-                            <td style="padding: 6px; border: 1px solid #ddd;">${p.medicine || ''}</td>
-                            <td style="padding: 6px; border: 1px solid #ddd;">${p.dose || ''}</td>
-                            <td style="padding: 6px; border: 1px solid #ddd;">${p.when || ''}</td>
-                            <td style="padding: 6px; border: 1px solid #ddd;">${p.frequently || ''}</td>
-                            <td style="padding: 6px; border: 1px solid #ddd;">${p.duration || ''}</td>
-                            <td style="padding: 6px; border: 1px solid #ddd;">${p.note || ''}</td>
-                        </tr>
-                    `).join('')}
-                </tbody>
-            </table>
+            <div style="margin-bottom: 15px;">
+              <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Prescriptions (Rx)</h3>
+              <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+                  <thead>
+                      <tr style="background-color: #f2f2f2;">
+                          <th style="padding: 6px; border: 1px solid #ddd; text-align: left; min-width: 150px;">Medicine</th>
+                          <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">Dose</th>
+                          <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">When</th>
+                          <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">Frequency</th>
+                          <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">Duration</th>
+                          <th style="padding: 6px; border: 1px solid #ddd; text-align: left; min-width: 150px;">Note</th>
+                      </tr>
+                  </thead>
+                  <tbody>
+                      ${report.prescriptions.map(p => `
+                          <tr>
+                              <td style="padding: 6px; border: 1px solid #ddd;">${p.medicine || ''}</td>
+                              <td style="padding: 6px; border: 1px solid #ddd;">${p.dose || ''}</td>
+                              <td style="padding: 6px; border: 1px solid #ddd;">${p.when || ''}</td>
+                              <td style="padding: 6px; border: 1px solid #ddd;">${p.frequently || ''}</td>
+                              <td style="padding: 6px; border: 1px solid #ddd;">${p.duration || ''}</td>
+                              <td style="padding: 6px; border: 1px solid #ddd;">${p.note || ''}</td>
+                          </tr>
+                      `).join('')}
+                  </tbody>
+              </table>
+            </div>
         `;
     }
 
@@ -145,7 +147,7 @@ export default function ReceptionistReportsPage() {
         </div>
         ` : ''}
         
-        <div style="margin-bottom: 15px;">${prescriptionsHtml}</div>
+        ${prescriptionsHtml}
 
         ${report.followUpDate ? `
         <div style="margin-bottom: 15px;">
