@@ -101,7 +101,7 @@ export default function ReportsPage() {
 
     return `
       <div style="font-family: Arial, sans-serif; color: black; width: 210mm; height: 297mm; margin: auto; background: white; display: flex; flex-direction: column;">
-        <div style="height: 300px; width: 100%; flex-shrink: 0;"></div>
+        <div style="height: 180px; width: 100%; flex-shrink: 0;"></div>
         <div style="flex-grow: 1; padding: 0 20px;">
             <div style="text-align: right; font-size: 14px; margin-bottom: 20px;">
                 <strong>Date:</strong> ${reportDate}
