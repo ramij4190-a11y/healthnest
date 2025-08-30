@@ -40,9 +40,9 @@ const appointmentFormSchema = z.object({
   patientName: z.string().min(1, 'Your name is required'),
   patientContact: z.string().min(10, 'A valid contact number is required'),
   email: z.string().email('Invalid email address').optional().or(z.literal('')),
-  age: z.coerce.number().positive('Age must be a positive number.'),
-  city: z.string().min(1, 'City is required'),
-  gender: z.enum(['Male', 'Female', 'Other']),
+  age: z.coerce.number().positive('Age must be a positive number.').optional().or(z.literal(0).transform(() => undefined)),
+  city: z.string().optional(),
+  gender: z.enum(['Male', 'Female', 'Other']).optional(),
   appointmentDate: z.date({
     required_error: "An appointment date is required.",
   }),
@@ -81,9 +81,7 @@ export function BookAppointmentDialog({
       patientName: '',
       patientContact: '',
       email: '',
-      age: 0,
       city: '',
-      gender: 'Male',
       appointmentTime: '',
     },
   });
@@ -112,9 +110,9 @@ export function BookAppointmentDialog({
             name: data.patientName,
             phone: data.patientContact,
             email: data.email || '',
-            age: data.age,
-            city: data.city,
-            gender: data.gender,
+            age: data.age || 0,
+            city: data.city || '',
+            gender: data.gender || 'Other',
             weight: 0,
             assignedDoctorId: doctor.id,
             lastVisit: format(data.appointmentDate, 'yyyy-MM-dd'),
@@ -181,7 +179,7 @@ export function BookAppointmentDialog({
                   name="patientName"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Full Name</FormLabel>
+                      <FormLabel>Full Name <span className="text-destructive">*</span></FormLabel>
                       <FormControl>
                         <Input placeholder="e.g. John Doe" {...field} />
                       </FormControl>
@@ -194,7 +192,7 @@ export function BookAppointmentDialog({
                   name="patientContact"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Contact Number</FormLabel>
+                      <FormLabel>Contact Number <span className="text-destructive">*</span></FormLabel>
                       <FormControl>
                         <Input placeholder="e.g. 9876543210" {...field} />
                       </FormControl>
@@ -223,7 +221,7 @@ export function BookAppointmentDialog({
                         <FormItem>
                           <FormLabel>Age</FormLabel>
                           <FormControl>
-                            <Input type="number" placeholder="e.g. 30" {...field} />
+                            <Input type="number" placeholder="e.g. 30" {...field} value={field.value ?? ''} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -272,7 +270,7 @@ export function BookAppointmentDialog({
                   name="appointmentDate"
                   render={({ field }) => (
                     <FormItem className="flex flex-col">
-                      <FormLabel>Appointment Date</FormLabel>
+                      <FormLabel>Appointment Date <span className="text-destructive">*</span></FormLabel>
                       <Popover>
                         <PopoverTrigger asChild>
                           <FormControl>
