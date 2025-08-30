@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { collection, addDoc, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -124,7 +125,7 @@ export function ReportFormDialog({
       if (report) {
         // Update existing report
         const docRef = doc(db, 'patientreport', report.id);
-        await updateDoc(docRef, data);
+        await updateDoc(docRef, data as any);
         toast({ title: 'Success', description: 'Report updated successfully.' });
       } else {
         // Add new report
