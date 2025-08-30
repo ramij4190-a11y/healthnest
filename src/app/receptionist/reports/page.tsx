@@ -97,72 +97,75 @@ export default function ReceptionistReportsPage() {
     }
 
     return `
-      <div style="padding: 30px 20px; font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto; background: white; position: relative;">
-        <div style="text-align: right; font-size: 14px; margin-bottom: 20px;">
-            <strong>Date:</strong> ${reportDate}
-        </div>
-        
-        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
-          <tbody>
-            <tr>
-              <td style="vertical-align: top; padding-right: 10px; width: 50%;">
-                <h3 style="color: #333; font-size: 16px; margin: 0 0 5px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Doctor Details</h3>
-                <p style="margin: 4px 0; font-size: 18px; font-weight: bold; color: hsl(var(--primary));">
-                  ${doctor?.name || 'N/A'}
-                </p>
-                <p style="margin: 4px 0; font-size: 14px;"><strong>Designation:</strong> ${doctor?.specialization || 'N/A'}</p>
-              </td>
-              <td style="vertical-align: top; padding-left: 10px; width: 50%;">
-                <h3 style="color: #333; font-size: 16px; margin: 0 0 5px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Patient Details</h3>
-                <p style="margin: 4px 0; font-size: 14px;"><strong>Name:</strong> ${patient?.name || 'N/A'}</p>
-                <p style="margin: 4px 0; font-size: 14px;"><strong>Age:</strong> ${patient?.age || 'N/A'}</p>
-                <p style="margin: 4px 0; font-size: 14px;"><strong>Gender:</strong> ${patient?.gender || 'N/A'}</p>
-                <p style="margin: 4px 0; font-size: 14px;"><strong>Phone:</strong> ${patient?.phone || 'N/A'}</p>
-                <p style="margin: 4px 0; font-size: 14px;"><strong>City:</strong> ${patient?.city || 'N/A'}</p>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <div style="font-family: Arial, sans-serif; color: black; width: 210mm; height: 297mm; margin: auto; background: white; display: flex; flex-direction: column;">
+        <div style="height: 300px; width: 100%; flex-shrink: 0;"></div>
+        <div style="flex-grow: 1; padding: 0 20px;">
+            <div style="text-align: right; font-size: 14px; margin-bottom: 20px;">
+                <strong>Date:</strong> ${reportDate}
+            </div>
+            
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+              <tbody>
+                <tr>
+                  <td style="vertical-align: top; padding-right: 10px; width: 50%;">
+                    <h3 style="color: #333; font-size: 16px; margin: 0 0 5px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Doctor Details</h3>
+                    <p style="margin: 4px 0; font-size: 18px; font-weight: bold; color: hsl(var(--primary));">
+                      ${doctor?.name || 'N/A'}
+                    </p>
+                    <p style="margin: 4px 0; font-size: 14px;"><strong>Designation:</strong> ${doctor?.specialization || 'N/A'}</p>
+                  </td>
+                  <td style="vertical-align: top; padding-left: 10px; width: 50%;">
+                    <h3 style="color: #333; font-size: 16px; margin: 0 0 5px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Patient Details</h3>
+                    <p style="margin: 4px 0; font-size: 14px;"><strong>Name:</strong> ${patient?.name || 'N/A'}</p>
+                    <p style="margin: 4px 0; font-size: 14px;"><strong>Age:</strong> ${patient?.age || 'N/A'}</p>
+                    <p style="margin: 4px 0; font-size: 14px;"><strong>Gender:</strong> ${patient?.gender || 'N/A'}</p>
+                    <p style="margin: 4px 0; font-size: 14px;"><strong>Phone:</strong> ${patient?.phone || 'N/A'}</p>
+                    <p style="margin: 4px 0; font-size: 14px;"><strong>City:</strong> ${patient?.city || 'N/A'}</p>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
 
-        <div style="margin-bottom: 5px;">
-          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Vitals</h3>
-          <table style="width: 100%; font-size: 14px;">
-            <tr>
-              <td style="padding: 4px 0;"><strong>BP:</strong> ${report.bp || 'N/A'}</td>
-              <td style="padding: 4px 0;"><strong>HR:</strong> ${report.hr || 'N/A'}</td>
-              <td style="padding: 4px 0;"><strong>SpO2:</strong> ${report.spo2 || 'N/A'}</td>
-            </tr>
-          </table>
-        </div>
-        
-        <div style="margin-bottom: 5px;">
-          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Chief Complaint & General Examination</h3>
-          <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.chiefComplaint || ''}</div>
-        </div>
+            <div style="margin-bottom: 5px;">
+              <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Vitals</h3>
+              <table style="width: 100%; font-size: 14px;">
+                <tr>
+                  <td style="padding: 4px 0;"><strong>BP:</strong> ${report.bp || 'N/A'}</td>
+                  <td style="padding: 4px 0;"><strong>HR:</strong> ${report.hr || 'N/A'}</td>
+                  <td style="padding: 4px 0;"><strong>SpO2:</strong> ${report.spo2 || 'N/A'}</td>
+                </tr>
+              </table>
+            </div>
+            
+            <div style="margin-bottom: 5px;">
+              <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Chief Complaint & General Examination</h3>
+              <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.chiefComplaint || ''}</div>
+            </div>
 
-        ${report.complaintNextPastHistory ? `
-        <div style="margin-bottom: 5px;">
-          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Complaint Next & Past History</h3>
-          <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.complaintNextPastHistory}</div>
-        </div>
-        ` : ''}
-        
-        ${prescriptionsHtml}
+            ${report.complaintNextPastHistory ? `
+            <div style="margin-bottom: 5px;">
+              <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Complaint Next & Past History</h3>
+              <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.complaintNextPastHistory}</div>
+            </div>
+            ` : ''}
+            
+            ${prescriptionsHtml}
 
-        ${report.followUpDate ? `
-        <div style="margin-bottom: 5px;">
-          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Next Follow-up</h3>
-          <p style="font-size: 14px;">${format(parse(report.followUpDate, 'yyyy-MM-dd', new Date()), 'PPP')}</p>
+            ${report.followUpDate ? `
+            <div style="margin-bottom: 5px;">
+              <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Next Follow-up</h3>
+              <p style="font-size: 14px;">${format(parse(report.followUpDate, 'yyyy-MM-dd', new Date()), 'PPP')}</p>
+            </div>
+            ` : ''}
+            
+            ${report.investigation ? `
+            <div style="margin-bottom: 5px;">
+              <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Investigation</h3>
+              <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.investigation}</div>
+            </div>
+            ` : ''}
         </div>
-        ` : ''}
-        
-        ${report.investigation ? `
-        <div style="margin-bottom: 5px;">
-          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Investigation</h3>
-          <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.investigation}</div>
-        </div>
-        ` : ''}
-
+        <div style="height: 120px; width: 100%; flex-shrink: 0;"></div>
       </div>
     `;
   }
@@ -174,27 +177,15 @@ export default function ReceptionistReportsPage() {
     reportElement.innerHTML = content;
     document.body.appendChild(reportElement);
 
-    const canvas = await html2canvas(reportElement.firstChild as HTMLElement, { scale: 2 });
+    // Use the inner div for canvas rendering
+    const canvas = await html2canvas(reportElement.firstChild as HTMLElement, { scale: 2, width: 794, height: 1123 }); // A4 dimensions in px at 96 DPI
     const imgData = canvas.toDataURL('image/png');
+    
     const pdf = new jsPDF('p', 'mm', 'a4');
     const pdfWidth = pdf.internal.pageSize.getWidth();
     const pdfHeight = pdf.internal.pageSize.getHeight();
-    const imgProps= pdf.getImageProperties(imgData);
-    const ratio = imgProps.height / imgProps.width;
-    const imgHeight = pdfWidth * ratio;
     
-    let heightLeft = imgHeight;
-    let position = 0;
-
-    pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
-    heightLeft -= pdfHeight;
-
-    while (heightLeft > 0) {
-      position = heightLeft - imgHeight;
-      pdf.addPage();
-      pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
-      heightLeft -= pdfHeight;
-    }
+    pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
     
     pdf.save(`report-${patient?.name}-${report.submittedDate}.pdf`);
     document.body.removeChild(reportElement);
