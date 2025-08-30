@@ -20,47 +20,18 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Separator } from '@/components/ui/separator';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Download, Save, FileText, Printer, PlusCircle, Trash2 } from 'lucide-react';
-import { doc, getDoc, collection, getDocs, query, where, addDoc } from 'firebase/firestore';
+import { Download, FileText, Printer, PlusCircle, Edit } from 'lucide-react';
+import { doc, getDoc, collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Patient, Appointment, PatientReport, Doctor, Prescription } from '@/lib/types';
+import type { Patient, Appointment, PatientReport, Doctor } from '@/lib/types';
 import { notFound, useParams } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { format, parse } from 'date-fns';
 import Link from 'next/link';
-import { useForm, useFieldArray } from 'react-hook-form';
-import * as z from 'zod';
-import { zodResolver } from '@hookform/resolvers/zod';
-
-const prescriptionSchema = z.object({
-    medicine: z.string().min(1, "Required"),
-    dose: z.string().optional(),
-    when: z.string().optional(),
-    frequently: z.string().optional(),
-    duration: z.string().optional(),
-    note: z.string().optional(),
-});
-
-const reportFormSchema = z.object({
-    title: z.string().min(1, 'Report title is required.'),
-    bp: z.string().optional(),
-    hr: z.string().optional(),
-    spo2: z.string().optional(),
-    chiefComplaint: z.string().optional(),
-    complaintNextPastHistory: z.string().optional(),
-    prescriptions: z.array(prescriptionSchema).optional(),
-    followUpDate: z.string().optional(),
-    investigation: z.string().optional(),
-});
-
-type ReportFormValues = z.infer<typeof reportFormSchema>;
+import { ReportFormDialog } from './_components/report-form-dialog';
 
 
 export default function PatientDetailPage() {
@@ -72,28 +43,9 @@ export default function PatientDetailPage() {
   const [patientReports, setPatientReports] = useState<PatientReport[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isReportFormOpen, setIsReportFormOpen] = useState(false);
+  const [selectedReport, setSelectedReport] = useState<PatientReport | null>(null);
   const { toast } = useToast();
-
-  const form = useForm<ReportFormValues>({
-    resolver: zodResolver(reportFormSchema),
-    defaultValues: {
-        title: '',
-        bp: '',
-        hr: '',
-        spo2: '',
-        chiefComplaint: '',
-        complaintNextPastHistory: '',
-        prescriptions: [],
-        followUpDate: '',
-        investigation: '',
-    },
-  });
-  
-  const { fields, append, remove } = useFieldArray({
-    control: form.control,
-    name: "prescriptions",
-  });
-
 
    useEffect(() => {
     const doctorId = localStorage.getItem('loggedInDoctorId');
@@ -142,34 +94,14 @@ export default function PatientDetailPage() {
     fetchPatientData();
   }, [patientId, toast]);
 
-  const onSubmitReport = async (data: ReportFormValues) => {
-    if (!loggedInDoctorId) {
-        toast({ title: 'Error', description: 'You must be logged in to submit a report.', variant: 'destructive'});
-        return;
-    }
-   
-    try {
-        await addDoc(collection(db, 'patientreport'), {
-            ...data,
-            patientId: patientId,
-            doctorId: loggedInDoctorId,
-            submittedDate: format(new Date(), 'yyyy-MM-dd'),
-            attachmentUrl: '', 
-        });
-        toast({
-            title: 'Success',
-            description: 'New report has been submitted successfully.',
-        });
-        form.reset();
-        fetchPatientData(); // Refresh reports
-    } catch (error) {
-        console.error("Error submitting report:", error);
-        toast({
-            title: 'Error',
-            description: 'Failed to submit the new report.',
-            variant: 'destructive',
-        });
-    }
+  const handleCreateReportClick = () => {
+    setSelectedReport(null);
+    setIsReportFormOpen(true);
+  };
+
+  const handleEditReportClick = (report: PatientReport) => {
+    setSelectedReport(report);
+    setIsReportFormOpen(true);
   };
 
   const getReportHtmlContent = (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
@@ -179,7 +111,7 @@ export default function PatientDetailPage() {
     if (report.prescriptions && report.prescriptions.length > 0) {
         prescriptionsHtml = `
             <div style="margin-bottom: 5px;">
-              <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Prescriptions (Rx)</h3>
+              <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Advice</h3>
               <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
                   <thead>
                       <tr style="background-color: #f2f2f2;">
@@ -289,8 +221,7 @@ export default function PatientDetailPage() {
     reportElement.innerHTML = content;
     document.body.appendChild(reportElement);
 
-    // Use the inner div for canvas rendering
-    const canvas = await html2canvas(reportElement.firstChild as HTMLElement, { scale: 2, width: 794, height: 1123 }); // A4 dimensions in px at 96 DPI
+    const canvas = await html2canvas(reportElement.firstChild as HTMLElement, { scale: 2, width: 794, height: 1123 });
     const imgData = canvas.toDataURL('image/png');
     
     const pdf = new jsPDF('p', 'mm', 'a4');
@@ -343,8 +274,6 @@ export default function PatientDetailPage() {
                 <Card>
                     <CardHeader><Skeleton className="h-8 w-1/3" /><Skeleton className="h-4 w-2/3" /></CardHeader>
                     <CardContent className="space-y-6">
-                        <Skeleton className="h-24 w-full" />
-                        <Skeleton className="h-24 w-full" />
                         <Skeleton className="h-10 w-full" />
                     </CardContent>
                 </Card>
@@ -370,6 +299,7 @@ export default function PatientDetailPage() {
   }
 
   return (
+    <>
     <div className="grid gap-6 lg:grid-cols-3">
       <div className="lg:col-span-1 flex flex-col gap-6">
         <Card>
@@ -417,109 +347,17 @@ export default function PatientDetailPage() {
 
       <div className="lg:col-span-2 flex flex-col gap-6">
         <Card>
-          <CardHeader>
-            <CardTitle>Submit New Report</CardTitle>
-            <CardDescription>
-              Add prescriptions, medicines, and optionally upload patient reports.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={form.handleSubmit(onSubmitReport)} className="space-y-6">
-                 <div className="space-y-2">
-                    <Label htmlFor="report-title">Report Title</Label>
-                    <Input id="report-title" placeholder="e.g., Follow-up Consultation" {...form.register('title')} />
-                    {form.formState.errors.title && <p className="text-sm text-destructive">{form.formState.errors.title.message}</p>}
-                </div>
-
-                <div className="grid grid-cols-3 gap-4">
-                     <div className="space-y-2">
-                        <Label htmlFor="bp">BP (mmHg)</Label>
-                        <Input id="bp" placeholder="e.g., 120/80" {...form.register('bp')} />
-                    </div>
-                     <div className="space-y-2">
-                        <Label htmlFor="hr">HR (bpm)</Label>
-                        <Input id="hr" placeholder="e.g., 72" {...form.register('hr')} />
-                    </div>
-                     <div className="space-y-2">
-                        <Label htmlFor="spo2">SpO2 (%)</Label>
-                        <Input id="spo2" placeholder="e.g., 98" {...form.register('spo2')} />
-                    </div>
-                </div>
-
-                <div className="space-y-2">
-                    <Label htmlFor="chiefComplaint">Chief Complaint & General Examination</Label>
-                    <Textarea id="chiefComplaint" placeholder="Describe the patient's main issues and findings..." rows={3} {...form.register('chiefComplaint')} />
-                </div>
-                
-                 <div className="space-y-2">
-                    <Label htmlFor="complaintNextPastHistory">Complaint Next & Past History</Label>
-                    <Textarea id="complaintNextPastHistory" placeholder="Describe any relevant past medical history..." rows={3} {...form.register('complaintNextPastHistory')} />
-                </div>
-                
-                <div className="space-y-4">
-                    <Label className="text-base font-semibold">Prescriptions (Rx)</Label>
-                    <div className="overflow-x-auto">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead className="min-w-[150px]">Medicine</TableHead>
-                                    <TableHead className="min-w-[100px]">Dose</TableHead>
-                                    <TableHead className="min-w-[120px]">When</TableHead>
-                                    <TableHead className="min-w-[100px]">Frequency</TableHead>
-                                    <TableHead className="min-w-[100px]">Duration</TableHead>
-                                    <TableHead className="min-w-[150px]">Note</TableHead>
-                                    <TableHead></TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {fields.map((field, index) => (
-                                    <TableRow key={field.id}>
-                                        <TableCell><Input placeholder="e.g., Paracetamol" {...form.register(`prescriptions.${index}.medicine`)} /></TableCell>
-                                        <TableCell><Input placeholder="e.g., 500mg" {...form.register(`prescriptions.${index}.dose`)} /></TableCell>
-                                        <TableCell><Input placeholder="e.g., After Food" {...form.register(`prescriptions.${index}.when`)} /></TableCell>
-                                        <TableCell><Input placeholder="e.g., 1-0-1" {...form.register(`prescriptions.${index}.frequently`)} /></TableCell>
-                                        <TableCell><Input placeholder="e.g., 3 days" {...form.register(`prescriptions.${index}.duration`)} /></TableCell>
-                                        <TableCell><Input placeholder="e.g., If SOS" {...form.register(`prescriptions.${index}.note`)} /></TableCell>
-                                        <TableCell>
-                                            <Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}>
-                                                <Trash2 className="h-4 w-4" />
-                                            </Button>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
-                    <Button type="button" variant="outline" size="sm" onClick={() => append({ medicine: '', dose: '', when: '', frequently: '', duration: '', note: '' })}>
-                        <PlusCircle className="mr-2 h-4 w-4" /> Add Row
-                    </Button>
-                </div>
-
-
-                 <div className="space-y-2">
-                    <Label htmlFor="followUpDate">Next Follow-up Date (Optional)</Label>
-                    <Input id="followUpDate" type="date" {...form.register('followUpDate')} />
-                </div>
-                
-                 <div className="space-y-2">
-                    <Label htmlFor="investigation">Investigation (Optional)</Label>
-                    <Textarea id="investigation" placeholder="e.g., CBC, LFT, KFT..." rows={2} {...form.register('investigation')} />
-                </div>
-
-
-                <Separator />
-
-                <div className="flex justify-end">
-                    <Button type="submit" disabled={form.formState.isSubmitting}>
-                        {form.formState.isSubmitting ? 'Submitting...' : <><Save className="mr-2 h-4 w-4" />Submit Report</>}
-                    </Button>
-                </div>
-            </form>
-          </CardContent>
-        </Card>
-        <Card>
             <CardHeader>
-                <CardTitle>Patient Report History</CardTitle>
+                <div className="flex justify-between items-center">
+                    <div>
+                        <CardTitle>Patient Report History</CardTitle>
+                        <CardDescription>View, edit, or create new reports for this patient.</CardDescription>
+                    </div>
+                    <Button onClick={handleCreateReportClick}>
+                        <PlusCircle className="mr-2 h-4 w-4" />
+                        Create New Report
+                    </Button>
+                </div>
             </CardHeader>
             <CardContent>
                  <Table>
@@ -540,6 +378,10 @@ export default function PatientDetailPage() {
                                 <TableCell className="font-medium flex items-center gap-2"><FileText className="h-4 w-4 text-muted-foreground" />{report.title}</TableCell>
                                 <TableCell>{doctor?.name || 'N/A'}</TableCell>
                                 <TableCell className="text-right space-x-2">
+                                  <Button variant="outline" size="sm" onClick={() => handleEditReportClick(report)}>
+                                    <Edit className="mr-2 h-4 w-4" />
+                                    Edit
+                                  </Button>
                                   <Button variant="outline" size="sm" onClick={() => handleDownloadPdf(report, patient, doctor)}>
                                     <Download className="mr-2 h-4 w-4" />
                                     Download
@@ -563,5 +405,16 @@ export default function PatientDetailPage() {
         </Card>
       </div>
     </div>
+    {isReportFormOpen && (
+        <ReportFormDialog 
+            isOpen={isReportFormOpen}
+            onOpenChange={setIsReportFormOpen}
+            report={selectedReport}
+            patientId={patientId}
+            doctorId={loggedInDoctorId}
+            onFormSubmit={fetchPatientData}
+        />
+    )}
+    </>
   );
 }

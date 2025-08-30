@@ -1,0 +1,260 @@
+
+'use client';
+
+import { useEffect } from 'react';
+import { useForm, useFieldArray } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogClose,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useToast } from '@/hooks/use-toast';
+import { collection, addDoc, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { PatientReport } from '@/lib/types';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Textarea } from '@/components/ui/textarea';
+import { PlusCircle, Save, Trash2 } from 'lucide-react';
+import { Separator } from '@/components/ui/separator';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { format } from 'date-fns';
+
+const prescriptionSchema = z.object({
+    medicine: z.string().min(1, "Required"),
+    dose: z.string().optional(),
+    when: z.string().optional(),
+    frequently: z.string().optional(),
+    duration: z.string().optional(),
+    note: z.string().optional(),
+});
+
+const reportFormSchema = z.object({
+    title: z.string().min(1, 'Report title is required.'),
+    bp: z.string().optional(),
+    hr: z.string().optional(),
+    spo2: z.string().optional(),
+    chiefComplaint: z.string().optional(),
+    complaintNextPastHistory: z.string().optional(),
+    prescriptions: z.array(prescriptionSchema).optional(),
+    followUpDate: z.string().optional(),
+    investigation: z.string().optional(),
+});
+
+type ReportFormValues = z.infer<typeof reportFormSchema>;
+
+interface ReportFormDialogProps {
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+  report?: PatientReport | null;
+  patientId: string;
+  doctorId: string;
+  onFormSubmit: () => void;
+}
+
+export function ReportFormDialog({
+  isOpen,
+  onOpenChange,
+  report,
+  patientId,
+  doctorId,
+  onFormSubmit,
+}: ReportFormDialogProps) {
+  const { toast } = useToast();
+  const form = useForm<ReportFormValues>({
+    resolver: zodResolver(reportFormSchema),
+    defaultValues: {
+        title: '',
+        bp: '',
+        hr: '',
+        spo2: '',
+        chiefComplaint: '',
+        complaintNextPastHistory: '',
+        prescriptions: [],
+        followUpDate: '',
+        investigation: '',
+    },
+  });
+
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "prescriptions",
+  });
+
+  useEffect(() => {
+    if (isOpen) {
+        if (report) {
+            form.reset({
+                ...report,
+                prescriptions: report.prescriptions || [],
+            });
+        } else {
+            form.reset({
+                title: '',
+                bp: '',
+                hr: '',
+                spo2: '',
+                chiefComplaint: '',
+                complaintNextPastHistory: '',
+                prescriptions: [],
+                followUpDate: '',
+                investigation: '',
+            });
+        }
+    }
+  }, [report, form, isOpen]);
+  
+  const onSubmit = async (data: ReportFormValues) => {
+    try {
+      if (report) {
+        // Update existing report
+        const docRef = doc(db, 'patientreport', report.id);
+        await updateDoc(docRef, data);
+        toast({ title: 'Success', description: 'Report updated successfully.' });
+      } else {
+        // Add new report
+         await addDoc(collection(db, 'patientreport'), {
+            ...data,
+            patientId: patientId,
+            doctorId: doctorId,
+            submittedDate: format(new Date(), 'yyyy-MM-dd'),
+            attachmentUrl: '', 
+        });
+        toast({ title: 'Success', description: 'New report has been submitted successfully.' });
+      }
+      onFormSubmit();
+      onOpenChange(false);
+    } catch (error) {
+      console.error('Error saving report:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to save report.',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-4xl">
+        <DialogHeader>
+          <DialogTitle>{report ? 'Edit Report' : 'Create New Report'}</DialogTitle>
+          <DialogDescription>
+            {report ? 'Update the details of this patient report.' : 'Fill in the details to create a new patient report.'}
+          </DialogDescription>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)}>
+          <ScrollArea className="h-[70vh] p-1">
+            <div className="space-y-6 p-4">
+                 <div className="space-y-2">
+                    <Label htmlFor="report-title">Report Title</Label>
+                    <Input id="report-title" placeholder="e.g., Follow-up Consultation" {...form.register('title')} />
+                    {form.formState.errors.title && <p className="text-sm text-destructive">{form.formState.errors.title.message}</p>}
+                </div>
+
+                <div className="grid grid-cols-3 gap-4">
+                     <div className="space-y-2">
+                        <Label htmlFor="bp">BP (mmHg)</Label>
+                        <Input id="bp" placeholder="e.g., 120/80" {...form.register('bp')} />
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="hr">HR (bpm)</Label>
+                        <Input id="hr" placeholder="e.g., 72" {...form.register('hr')} />
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="spo2">SpO2 (%)</Label>
+                        <Input id="spo2" placeholder="e.g., 98" {...form.register('spo2')} />
+                    </div>
+                </div>
+
+                <div className="space-y-2">
+                    <Label htmlFor="chiefComplaint">Chief Complaint & General Examination</Label>
+                    <Textarea id="chiefComplaint" placeholder="Describe the patient's main issues and findings..." rows={3} {...form.register('chiefComplaint')} />
+                </div>
+                
+                 <div className="space-y-2">
+                    <Label htmlFor="complaintNextPastHistory">Complaint Next & Past History</Label>
+                    <Textarea id="complaintNextPastHistory" placeholder="Describe any relevant past medical history..." rows={3} {...form.register('complaintNextPastHistory')} />
+                </div>
+                
+                <div className="space-y-4">
+                    <Label className="text-base font-semibold">Advice</Label>
+                    <div className="overflow-x-auto">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead className="min-w-[150px]">Medicine</TableHead>
+                                    <TableHead className="min-w-[100px]">Dose</TableHead>
+                                    <TableHead className="min-w-[120px]">When</TableHead>
+                                    <TableHead className="min-w-[100px]">Frequency</TableHead>
+                                    <TableHead className="min-w-[100px]">Duration</TableHead>
+                                    <TableHead className="min-w-[150px]">Note</TableHead>
+                                    <TableHead></TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {fields.map((field, index) => (
+                                    <TableRow key={field.id}>
+                                        <TableCell><Input placeholder="e.g., Paracetamol" {...form.register(`prescriptions.${index}.medicine`)} /></TableCell>
+                                        <TableCell><Input placeholder="e.g., 500mg" {...form.register(`prescriptions.${index}.dose`)} /></TableCell>
+                                        <TableCell><Input placeholder="e.g., After Food" {...form.register(`prescriptions.${index}.when`)} /></TableCell>
+                                        <TableCell><Input placeholder="e.g., 1-0-1" {...form.register(`prescriptions.${index}.frequently`)} /></TableCell>
+                                        <TableCell><Input placeholder="e.g., 3 days" {...form.register(`prescriptions.${index}.duration`)} /></TableCell>
+                                        <TableCell><Input placeholder="e.g., If SOS" {...form.register(`prescriptions.${index}.note`)} /></TableCell>
+                                        <TableCell>
+                                            <Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}>
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                    <Button type="button" variant="outline" size="sm" onClick={() => append({ medicine: '', dose: '', when: '', frequently: '', duration: '', note: '' })}>
+                        <PlusCircle className="mr-2 h-4 w-4" /> Add Row
+                    </Button>
+                </div>
+
+
+                 <div className="space-y-2">
+                    <Label htmlFor="followUpDate">Next Follow-up Date (Optional)</Label>
+                    <Input id="followUpDate" type="date" {...form.register('followUpDate')} />
+                </div>
+                
+                 <div className="space-y-2">
+                    <Label htmlFor="investigation">Investigation (Optional)</Label>
+                    <Textarea id="investigation" placeholder="e.g., CBC, LFT, KFT..." rows={2} {...form.register('investigation')} />
+                </div>
+            </div>
+          </ScrollArea>
+            <DialogFooter className="pt-4 pr-4">
+               <DialogClose asChild>
+                <Button type="button" variant="ghost">Cancel</Button>
+               </DialogClose>
+              <Button type="submit" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting ? 'Saving...' : <><Save className="mr-2 h-4 w-4" />{report ? 'Save Changes' : 'Submit Report'}</>}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -70,7 +70,7 @@ export default function ReportsPage() {
     if (report.prescriptions && report.prescriptions.length > 0) {
         prescriptionsHtml = `
             <div style="margin-bottom: 5px;">
-              <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Prescriptions (Rx)</h3>
+              <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Advice</h3>
               <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
                   <thead>
                       <tr style="background-color: #f2f2f2;">
