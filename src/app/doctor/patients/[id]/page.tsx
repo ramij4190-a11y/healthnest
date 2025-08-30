@@ -178,7 +178,7 @@ export default function PatientDetailPage() {
     let prescriptionsHtml = '';
     if (report.prescriptions && report.prescriptions.length > 0) {
         prescriptionsHtml = `
-            <div style="margin-bottom: 15px;">
+            <div style="margin-bottom: 5px;">
               <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Prescriptions (Rx)</h3>
               <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
                   <thead>
@@ -209,7 +209,7 @@ export default function PatientDetailPage() {
     }
 
     return `
-      <div style="padding: 30px 20px 120px 20px; font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto; background: white; position: relative;">
+      <div style="padding: 30px 20px; font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto; background: white; position: relative;">
         <div style="text-align: right; font-size: 14px; margin-bottom: 20px;">
             <strong>Date:</strong> ${reportDate}
         </div>
@@ -236,7 +236,7 @@ export default function PatientDetailPage() {
           </tbody>
         </table>
 
-        <div style="margin-bottom: 15px;">
+        <div style="margin-bottom: 5px;">
           <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Vitals</h3>
           <table style="width: 100%; font-size: 14px;">
             <tr>
@@ -247,13 +247,13 @@ export default function PatientDetailPage() {
           </table>
         </div>
         
-        <div style="margin-bottom: 15px;">
+        <div style="margin-bottom: 5px;">
           <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Chief Complaint & General Examination</h3>
           <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.chiefComplaint || ''}</div>
         </div>
 
         ${report.complaintNextPastHistory ? `
-        <div style="margin-bottom: 15px;">
+        <div style="margin-bottom: 5px;">
           <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Complaint Next & Past History</h3>
           <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.complaintNextPastHistory}</div>
         </div>
@@ -262,24 +262,19 @@ export default function PatientDetailPage() {
         ${prescriptionsHtml}
         
         ${report.followUpDate ? `
-        <div style="margin-bottom: 15px;">
+        <div style="margin-bottom: 5px;">
           <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Next Follow-up</h3>
           <p style="font-size: 14px;">${format(parse(report.followUpDate, 'yyyy-MM-dd', new Date()), 'PPP')}</p>
         </div>
         ` : ''}
         
         ${report.investigation ? `
-        <div style="margin-bottom: 15px;">
+        <div style="margin-bottom: 5px;">
           <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Investigation</h3>
           <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.investigation}</div>
         </div>
         ` : ''}
 
-         <div style="position: absolute; bottom: 60px; right: 20px; text-align: right;">
-            <div style="margin-bottom: 40px;">.........................................</div>
-            <div><strong>${doctor?.name || 'N/A'}</strong></div>
-            <div>Signature</div>
-        </div>
       </div>
     `;
   };
