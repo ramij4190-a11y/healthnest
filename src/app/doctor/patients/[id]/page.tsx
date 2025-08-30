@@ -26,18 +26,27 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { UploadCloud, Save, FileText, Download, Printer } from 'lucide-react';
+import { UploadCloud, Save, FileText, Download, Printer, PlusCircle, Trash2 } from 'lucide-react';
 import { doc, getDoc, collection, getDocs, query, where, addDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Patient, Appointment, PatientReport, Doctor } from '@/lib/types';
+import type { Patient, Appointment, PatientReport, Doctor, Prescription } from '@/lib/types';
 import { notFound, useParams } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { format, parse } from 'date-fns';
 import Link from 'next/link';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, Controller, useFieldArray } from 'react-hook-form';
 import * as z from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
+
+const prescriptionSchema = z.object({
+    medicine: z.string().min(1, "Required"),
+    dose: z.string().optional(),
+    when: z.string().optional(),
+    frequently: z.string().optional(),
+    duration: z.string().optional(),
+    note: z.string().optional(),
+});
 
 const reportFormSchema = z.object({
     title: z.string().min(1, 'Report title is required.'),
@@ -46,7 +55,7 @@ const reportFormSchema = z.object({
     spo2: z.string().optional(),
     chiefComplaint: z.string().optional(),
     complaintNextPastHistory: z.string().optional(),
-    advise: z.string().optional(),
+    prescriptions: z.array(prescriptionSchema).optional(),
     followUpDate: z.string().optional(),
     investigation: z.string().optional(),
 });
@@ -74,11 +83,17 @@ export default function PatientDetailPage() {
         spo2: '',
         chiefComplaint: '',
         complaintNextPastHistory: '',
-        advise: '',
+        prescriptions: [],
         followUpDate: '',
         investigation: '',
     },
   });
+  
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "prescriptions",
+  });
+
 
    useEffect(() => {
     const doctorId = localStorage.getItem('loggedInDoctorId');
@@ -139,7 +154,7 @@ export default function PatientDetailPage() {
             patientId: patientId,
             doctorId: loggedInDoctorId,
             submittedDate: format(new Date(), 'yyyy-MM-dd'),
-            attachmentUrl: '', // Optional: implement file upload logic here
+            attachmentUrl: '', 
         });
         toast({
             title: 'Success',
@@ -160,6 +175,44 @@ export default function PatientDetailPage() {
   const getReportHtmlContent = (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
     const reportDate = report.submittedDate ? format(parse(report.submittedDate, 'yyyy-MM-dd', new Date()), 'dd-MM-yyyy') : 'N/A';
     
+    let prescriptionsHtml = '';
+    if (report.prescriptions && report.prescriptions.length > 0) {
+        prescriptionsHtml = `
+            <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Prescriptions (Rx)</h3>
+            <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+                <thead>
+                    <tr style="background-color: #f2f2f2;">
+                        <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">Medicine</th>
+                        <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">Dose</th>
+                        <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">When</th>
+                        <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">Frequency</th>
+                        <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">Duration</th>
+                        <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">Note</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${report.prescriptions.map(p => `
+                        <tr>
+                            <td style="padding: 6px; border: 1px solid #ddd;">${p.medicine || ''}</td>
+                            <td style="padding: 6px; border: 1px solid #ddd;">${p.dose || ''}</td>
+                            <td style="padding: 6px; border: 1px solid #ddd;">${p.when || ''}</td>
+                            <td style="padding: 6px; border: 1px solid #ddd;">${p.frequently || ''}</td>
+                            <td style="padding: 6px; border: 1px solid #ddd;">${p.duration || ''}</td>
+                            <td style="padding: 6px; border: 1px solid #ddd;">${p.note || ''}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        `;
+    } else if (report.advise) { // Fallback for old data
+        prescriptionsHtml = `
+            <div style="margin-bottom: 20px;">
+                <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Advice</h3>
+                <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.advise}</div>
+            </div>
+        `;
+    }
+
     return `
       <div style="padding: 20px; font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto; background: white;">
         <div style="text-align: right; font-size: 14px; margin-bottom: 20px;">
@@ -211,10 +264,7 @@ export default function PatientDetailPage() {
         </div>
         ` : ''}
 
-        <div style="margin-bottom: 20px;">
-          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Advice</h3>
-          <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.advise || ''}</div>
-        </div>
+        <div style="margin-bottom: 20px;">${prescriptionsHtml}</div>
         
         ${report.followUpDate ? `
         <div style="margin-bottom: 20px;">
@@ -420,10 +470,45 @@ export default function PatientDetailPage() {
                     <Textarea id="complaintNextPastHistory" placeholder="Describe any relevant past medical history..." rows={3} {...form.register('complaintNextPastHistory')} />
                 </div>
                 
-                <div className="space-y-2">
-                    <Label htmlFor="advise">Advice</Label>
-                    <Textarea id="advise" placeholder="e.g., Take complete rest for 3 days..." rows={3} {...form.register('advise')} />
+                <div className="space-y-4">
+                    <Label className="text-base font-semibold">Prescriptions (Rx)</Label>
+                    <div className="overflow-x-auto">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Medicine</TableHead>
+                                    <TableHead>Dose</TableHead>
+                                    <TableHead>When</TableHead>
+                                    <TableHead>Frequency</TableHead>
+                                    <TableHead>Duration</TableHead>
+                                    <TableHead>Note</TableHead>
+                                    <TableHead></TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {fields.map((field, index) => (
+                                    <TableRow key={field.id}>
+                                        <TableCell><Input placeholder="e.g., Paracetamol" {...form.register(`prescriptions.${index}.medicine`)} /></TableCell>
+                                        <TableCell><Input placeholder="e.g., 500mg" {...form.register(`prescriptions.${index}.dose`)} /></TableCell>
+                                        <TableCell><Input placeholder="e.g., After Food" {...form.register(`prescriptions.${index}.when`)} /></TableCell>
+                                        <TableCell><Input placeholder="e.g., 1-0-1" {...form.register(`prescriptions.${index}.frequently`)} /></TableCell>
+                                        <TableCell><Input placeholder="e.g., 3 days" {...form.register(`prescriptions.${index}.duration`)} /></TableCell>
+                                        <TableCell><Input placeholder="e.g., If SOS" {...form.register(`prescriptions.${index}.note`)} /></TableCell>
+                                        <TableCell>
+                                            <Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}>
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                    <Button type="button" variant="outline" size="sm" onClick={() => append({ medicine: '', dose: '', when: '', frequently: '', duration: '', note: '' })}>
+                        <PlusCircle className="mr-2 h-4 w-4" /> Add Row
+                    </Button>
                 </div>
+
 
                  <div className="space-y-2">
                     <Label htmlFor="followUpDate">Next Follow-up Date (Optional)</Label>

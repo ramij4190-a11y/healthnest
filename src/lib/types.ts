@@ -1,5 +1,13 @@
 
 
+export type Prescription = {
+  medicine: string;
+  dose: string;
+  when: string;
+  frequently: string;
+  duration: string;
+  note: string;
+}
 
 export type Doctor = {
   id: string;
@@ -72,7 +80,8 @@ export type PatientReport = {
   spo2?: string;
   chiefComplaint?: string;
   complaintNextPastHistory?: string;
-  advise?: string;
+  advise?: string; // Kept for legacy data, new reports will use prescriptions
+  prescriptions?: Prescription[];
   followUpDate?: string;
   investigation?: string;
   attachmentUrl?: string;

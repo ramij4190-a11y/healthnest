@@ -66,6 +66,44 @@ export default function ReportsPage() {
   const getReportHtmlContent = (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
     const reportDate = report.submittedDate ? format(parse(report.submittedDate, 'yyyy-MM-dd', new Date()), 'dd-MM-yyyy') : 'N/A';
     
+    let prescriptionsHtml = '';
+    if (report.prescriptions && report.prescriptions.length > 0) {
+        prescriptionsHtml = `
+            <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Prescriptions (Rx)</h3>
+            <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+                <thead>
+                    <tr style="background-color: #f2f2f2;">
+                        <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">Medicine</th>
+                        <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">Dose</th>
+                        <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">When</th>
+                        <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">Frequency</th>
+                        <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">Duration</th>
+                        <th style="padding: 6px; border: 1px solid #ddd; text-align: left;">Note</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${report.prescriptions.map(p => `
+                        <tr>
+                            <td style="padding: 6px; border: 1px solid #ddd;">${p.medicine || ''}</td>
+                            <td style="padding: 6px; border: 1px solid #ddd;">${p.dose || ''}</td>
+                            <td style="padding: 6px; border: 1px solid #ddd;">${p.when || ''}</td>
+                            <td style="padding: 6px; border: 1px solid #ddd;">${p.frequently || ''}</td>
+                            <td style="padding: 6px; border: 1px solid #ddd;">${p.duration || ''}</td>
+                            <td style="padding: 6px; border: 1px solid #ddd;">${p.note || ''}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        `;
+    } else if (report.advise) { // Fallback for old data
+        prescriptionsHtml = `
+            <div style="margin-bottom: 20px;">
+                <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Advice</h3>
+                <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.advise}</div>
+            </div>
+        `;
+    }
+
     return `
       <div style="padding: 20px; font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto; background: white;">
         <div style="text-align: right; font-size: 14px; margin-bottom: 20px;">
@@ -117,10 +155,7 @@ export default function ReportsPage() {
         </div>
         ` : ''}
 
-        <div style="margin-bottom: 20px;">
-          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Advice</h3>
-          <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${report.advise || ''}</div>
-        </div>
+        <div style="margin-bottom: 20px;">${prescriptionsHtml}</div>
         
         ${report.followUpDate ? `
         <div style="margin-bottom: 20px;">
