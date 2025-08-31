@@ -80,7 +80,6 @@ export function AppointmentFormDialog({
           appointmentTime: z.string().optional(),
           reason: z.string().optional(),
           status: z.enum(['Pending', 'Confirmed', 'Completed', 'Cancelled', 'Rejected']),
-          // These fields are not used for existing patients but need to be here for the schema
           patientName: z.string().optional(),
           patientContact: z.string().optional(),
           age: z.coerce.number().optional(),
@@ -97,7 +96,6 @@ export function AppointmentFormDialog({
           appointmentDate: z.string().min(1, 'Date is required'),
           appointmentTime: z.string().min(1, 'Time is required'),
           status: z.enum(['Pending', 'Confirmed', 'Completed', 'Cancelled', 'Rejected']),
-          // Optional fields
           age: z.coerce.number().optional(),
           city: z.string().optional(),
           weight: z.coerce.number().optional(),
@@ -110,10 +108,10 @@ export function AppointmentFormDialog({
       patientId: '',
       patientName: '',
       patientContact: '',
-      age: 0,
+      age: undefined,
       city: '',
       gender: undefined,
-      weight: 0,
+      weight: undefined,
       doctorId: '',
       appointmentDate: format(new Date(), 'yyyy-MM-dd'),
       appointmentTime: '',
@@ -138,7 +136,7 @@ export function AppointmentFormDialog({
             isExistingPatient: !!appointment.patientId,
         });
       } else {
-        setIsExistingPatient(true); // Default to selecting existing patient
+        setIsExistingPatient(true);
         form.reset({
           patientId: '',
           patientName: '',
@@ -165,7 +163,6 @@ export function AppointmentFormDialog({
       let patientName = data.patientName;
       let patientContact = data.patientContact;
 
-      // Handle patient selection/creation
       if (isExistingPatient) {
         const selectedPatient = patients.find(p => p.id === data.patientId);
         if (selectedPatient) {
@@ -176,7 +173,6 @@ export function AppointmentFormDialog({
             return;
         }
       } else {
-          // Check if patient with this phone number already exists
           const patientQuery = query(collection(db, 'patient'), where('phone', '==', data.patientContact));
           const existing = await getDocs(patientQuery);
           if (!existing.empty) {
@@ -184,7 +180,6 @@ export function AppointmentFormDialog({
               return;
           }
 
-          // Create new patient
           const newPatientRef = doc(collection(db, 'patient'));
           patientId = newPatientRef.id;
           batch.set(newPatientRef, { 
@@ -207,6 +202,8 @@ export function AppointmentFormDialog({
 
       const appointmentData: Partial<Appointment> & { status: AppointmentStatus } = {
           ...data,
+          age: data.age || 0,
+          weight: data.weight || 0,
           appointmentDate: data.appointmentDate || format(new Date(), 'yyyy-MM-dd'),
           patientId,
           patientName,
@@ -214,12 +211,10 @@ export function AppointmentFormDialog({
       }
 
       if (appointment) {
-        // Update existing appointment
         const docRef = doc(db, 'appointment', appointment.id);
         batch.update(docRef, appointmentData);
         toast({ title: 'Success', description: 'Appointment updated successfully.' });
       } else {
-        // Add new appointment
         const newData = {
           ...appointmentData,
           createdAt: serverTimestamp(),
@@ -272,6 +267,10 @@ export function AppointmentFormDialog({
                                     if(selectedPatient) {
                                         form.setValue('patientName', selectedPatient.name);
                                         form.setValue('patientContact', selectedPatient.phone);
+                                        form.setValue('age', selectedPatient.age);
+                                        form.setValue('gender', selectedPatient.gender);
+                                        form.setValue('city', selectedPatient.city);
+                                        form.setValue('weight', selectedPatient.weight);
                                     }
                                 }} 
                                 defaultValue={field.value}
