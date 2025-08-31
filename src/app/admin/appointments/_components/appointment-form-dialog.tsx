@@ -33,7 +33,7 @@ import { format } from 'date-fns';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
 const appointmentFormSchema = z.object({
-  patientId: z.string().optional(), 
+  patientId: z.string().optional(),
   patientName: z.string().min(1, 'Patient name is required'),
   patientContact: z.string().min(10, 'Patient contact is required'),
   age: z.coerce.number().optional(),
@@ -41,8 +41,8 @@ const appointmentFormSchema = z.object({
   gender: z.enum(['Male', 'Female', 'Other']).optional(),
   weight: z.coerce.number().optional(),
   doctorId: z.string().min(1, 'Doctor is required'),
-  appointmentDate: z.string().min(1, 'Date is required'),
-  appointmentTime: z.string().min(1, 'Time is required'),
+  appointmentDate: z.string().optional(),
+  appointmentTime: z.string().optional(),
   reason: z.string().optional(),
   status: z.enum(['Pending', 'Confirmed', 'Completed', 'Cancelled', 'Rejected']),
 });
@@ -67,8 +67,45 @@ export function AppointmentFormDialog({
   onFormSubmit,
 }: AppointmentFormDialogProps) {
   const { toast } = useToast();
+  const [isExistingPatient, setIsExistingPatient] = useState(true);
+
   const form = useForm<AppointmentFormValues>({
-    resolver: zodResolver(appointmentFormSchema),
+    resolver: zodResolver(
+      z.discriminatedUnion('isExistingPatient', [
+        z.object({
+          isExistingPatient: z.literal(true),
+          patientId: z.string().min(1, 'Please select a patient.'),
+          doctorId: z.string().min(1, 'Please select a doctor.'),
+          appointmentDate: z.string().optional(),
+          appointmentTime: z.string().optional(),
+          reason: z.string().optional(),
+          status: z.enum(['Pending', 'Confirmed', 'Completed', 'Cancelled', 'Rejected']),
+          // These fields are not used for existing patients but need to be here for the schema
+          patientName: z.string().optional(),
+          patientContact: z.string().optional(),
+          age: z.coerce.number().optional(),
+          city: z.string().optional(),
+          gender: z.enum(['Male', 'Female', 'Other']).optional(),
+          weight: z.coerce.number().optional(),
+        }),
+        z.object({
+          isExistingPatient: z.literal(false),
+          patientName: z.string().min(1, 'Patient name is required'),
+          patientContact: z.string().min(10, 'Patient contact is required'),
+          gender: z.enum(['Male', 'Female', 'Other']),
+          doctorId: z.string().min(1, 'Doctor is required'),
+          appointmentDate: z.string().min(1, 'Date is required'),
+          appointmentTime: z.string().min(1, 'Time is required'),
+          status: z.enum(['Pending', 'Confirmed', 'Completed', 'Cancelled', 'Rejected']),
+          // Optional fields
+          age: z.coerce.number().optional(),
+          city: z.string().optional(),
+          weight: z.coerce.number().optional(),
+          reason: z.string().optional(),
+          patientId: z.string().optional(),
+        }),
+      ])
+    ),
     defaultValues: {
       patientId: '',
       patientName: '',
@@ -82,10 +119,13 @@ export function AppointmentFormDialog({
       appointmentTime: '',
       reason: '',
       status: 'Pending',
+      isExistingPatient: true,
     },
   });
 
-  const [isExistingPatient, setIsExistingPatient] = useState(true);
+  useEffect(() => {
+    form.setValue('isExistingPatient', isExistingPatient);
+  }, [isExistingPatient, form]);
 
   useEffect(() => {
     if (isOpen) {
@@ -93,8 +133,9 @@ export function AppointmentFormDialog({
         setIsExistingPatient(!!appointment.patientId);
         form.reset({
             ...appointment,
-            appointmentDate: appointment.appointmentDate,
+            appointmentDate: appointment.appointmentDate || format(new Date(), 'yyyy-MM-dd'),
             appointmentTime: appointment.appointmentTime || '',
+            isExistingPatient: !!appointment.patientId,
         });
       } else {
         setIsExistingPatient(true); // Default to selecting existing patient
@@ -111,6 +152,7 @@ export function AppointmentFormDialog({
           appointmentTime: '',
           reason: '',
           status: 'Pending',
+          isExistingPatient: true,
         });
       }
     }
@@ -154,7 +196,7 @@ export function AppointmentFormDialog({
               city: data.city || '', 
               gender: data.gender || 'Other', 
               weight: data.weight || 0, 
-              lastVisit: data.appointmentDate, 
+              lastVisit: data.appointmentDate || format(new Date(), 'yyyy-MM-dd'), 
               medicalHistory: 'New patient.', 
               profile_image_url: 'https://placehold.co/100x100.png',
               height_feet: 0, 
@@ -165,6 +207,7 @@ export function AppointmentFormDialog({
 
       const appointmentData: Partial<Appointment> & { status: AppointmentStatus } = {
           ...data,
+          appointmentDate: data.appointmentDate || format(new Date(), 'yyyy-MM-dd'),
           patientId,
           patientName,
           patientContact,
@@ -221,7 +264,7 @@ export function AppointmentFormDialog({
                         name="patientId"
                         render={({ field }) => (
                             <FormItem>
-                            <FormLabel>Patient</FormLabel>
+                            <FormLabel>Patient <span className="text-destructive">*</span></FormLabel>
                             <Select 
                                 onValueChange={(value) => {
                                     field.onChange(value);
@@ -255,7 +298,7 @@ export function AppointmentFormDialog({
                         name="patientName"
                         render={({ field }) => (
                             <FormItem>
-                            <FormLabel>New Patient Name</FormLabel>
+                            <FormLabel>New Patient Name <span className="text-destructive">*</span></FormLabel>
                             <FormControl>
                                 <Input placeholder="e.g. Jane Doe" {...field} />
                             </FormControl>
@@ -268,7 +311,7 @@ export function AppointmentFormDialog({
                         name="patientContact"
                         render={({ field }) => (
                             <FormItem>
-                            <FormLabel>New Patient Contact</FormLabel>
+                            <FormLabel>New Patient Contact <span className="text-destructive">*</span></FormLabel>
                             <FormControl>
                                 <Input placeholder="e.g. 9876543210" {...field} />
                             </FormControl>
@@ -310,7 +353,7 @@ export function AppointmentFormDialog({
                             name="gender"
                             render={({ field }) => (
                                 <FormItem>
-                                <FormLabel>Gender</FormLabel>
+                                <FormLabel>Gender <span className="text-destructive">*</span></FormLabel>
                                  <Select onValueChange={field.onChange} defaultValue={field.value}>
                                     <FormControl>
                                     <SelectTrigger>
@@ -349,7 +392,7 @@ export function AppointmentFormDialog({
                 name="doctorId"
                 render={({ field }) => (
                     <FormItem>
-                    <FormLabel>Doctor</FormLabel>
+                    <FormLabel>Doctor <span className="text-destructive">*</span></FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
                         <SelectTrigger>
@@ -372,7 +415,7 @@ export function AppointmentFormDialog({
                     name="appointmentDate"
                     render={({ field }) => (
                         <FormItem>
-                        <FormLabel>Date</FormLabel>
+                        <FormLabel>Date {!isExistingPatient && <span className="text-destructive">*</span>}</FormLabel>
                         <FormControl>
                             <Input type="date" {...field} />
                         </FormControl>
@@ -385,7 +428,7 @@ export function AppointmentFormDialog({
                     name="appointmentTime"
                     render={({ field }) => (
                         <FormItem>
-                        <FormLabel>Time</FormLabel>
+                        <FormLabel>Time {!isExistingPatient && <span className="text-destructive">*</span>}</FormLabel>
                         <FormControl>
                             <Input type="time" {...field} />
                         </FormControl>
