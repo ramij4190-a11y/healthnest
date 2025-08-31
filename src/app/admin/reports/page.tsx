@@ -154,13 +154,20 @@ export default function ReportsPage() {
 
             ${prescriptionsHtml}
             
-            ${report.followUpDate ? `
+            ${report.followUpDays ? `
             <div style="margin-bottom: 5px;">
               <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Next Follow-up</h3>
-              <p style="font-size: 14px;">${format(parse(report.followUpDate, 'yyyy-MM-dd', new Date()), 'PPP')}</p>
+              <p style="font-size: 14px;">After ${report.followUpDays} days</p>
             </div>
             ` : ''}
             
+            ${report.referredTo ? `
+            <div style="margin-bottom: 5px;">
+              <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Referred To</h3>
+              <p style="font-size: 14px;">${report.referredTo}</p>
+            </div>
+            ` : ''}
+
             ${report.investigation ? `
             <div style="margin-bottom: 5px;">
               <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Investigation</h3>

@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -26,15 +26,18 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { collection, addDoc, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { PatientReport } from '@/lib/types';
+import type { PatientReport, Doctor } from '@/lib/types';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Textarea } from '@/components/ui/textarea';
-import { PlusCircle, Save, Trash2 } from 'lucide-react';
-import { Separator } from '@/components/ui/separator';
+import { PlusCircle, Save, Trash2, ChevronsUpDown, Check } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
+
 
 const prescriptionSchema = z.object({
     medicine: z.string().min(1, "Required"),
@@ -53,8 +56,9 @@ const reportFormSchema = z.object({
     chiefComplaint: z.string().optional(),
     complaintNextPastHistory: z.string().optional(),
     prescriptions: z.array(prescriptionSchema).optional(),
-    followUpDate: z.string().optional(),
+    followUpDays: z.string().optional(),
     investigation: z.string().optional(),
+    referredTo: z.string().optional(),
 });
 
 type ReportFormValues = z.infer<typeof reportFormSchema>;
@@ -65,6 +69,7 @@ interface ReportFormDialogProps {
   report?: PatientReport | null;
   patientId: string;
   doctorId: string;
+  doctors: Doctor[];
   onFormSubmit: () => void;
 }
 
@@ -74,6 +79,7 @@ export function ReportFormDialog({
   report,
   patientId,
   doctorId,
+  doctors,
   onFormSubmit,
 }: ReportFormDialogProps) {
   const { toast } = useToast();
@@ -87,8 +93,9 @@ export function ReportFormDialog({
         chiefComplaint: '',
         complaintNextPastHistory: '',
         prescriptions: [],
-        followUpDate: '',
+        followUpDays: '',
         investigation: '',
+        referredTo: '',
     },
   });
 
@@ -97,12 +104,16 @@ export function ReportFormDialog({
     name: "prescriptions",
   });
 
+  const [popoverOpen, setPopoverOpen] = useState(false);
+
   useEffect(() => {
     if (isOpen) {
         if (report) {
             form.reset({
                 ...report,
                 prescriptions: report.prescriptions || [],
+                referredTo: report.referredTo || '',
+                followUpDays: report.followUpDays || '',
             });
         } else {
             form.reset({
@@ -113,8 +124,9 @@ export function ReportFormDialog({
                 chiefComplaint: '',
                 complaintNextPastHistory: '',
                 prescriptions: [],
-                followUpDate: '',
+                followUpDays: '',
                 investigation: '',
+                referredTo: '',
             });
         }
     }
@@ -122,15 +134,17 @@ export function ReportFormDialog({
   
   const onSubmit = async (data: ReportFormValues) => {
     try {
+      const submissionData = { ...data };
+
       if (report) {
         // Update existing report
         const docRef = doc(db, 'patientreport', report.id);
-        await updateDoc(docRef, data as any);
+        await updateDoc(docRef, submissionData as any);
         toast({ title: 'Success', description: 'Report updated successfully.' });
       } else {
         // Add new report
          await addDoc(collection(db, 'patientreport'), {
-            ...data,
+            ...submissionData,
             patientId: patientId,
             doctorId: doctorId,
             submittedDate: format(new Date(), 'yyyy-MM-dd'),
@@ -200,12 +214,12 @@ export function ReportFormDialog({
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead className="min-w-[150px]">Medicine</TableHead>
+                                    <TableHead className="min-w-[200px]">Medicine</TableHead>
                                     <TableHead className="min-w-[100px]">Dose</TableHead>
                                     <TableHead className="min-w-[120px]">When</TableHead>
                                     <TableHead className="min-w-[100px]">Frequency</TableHead>
                                     <TableHead className="min-w-[100px]">Duration</TableHead>
-                                    <TableHead className="min-w-[150px]">Note</TableHead>
+                                    <TableHead className="min-w-[200px]">Note</TableHead>
                                     <TableHead></TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -234,9 +248,75 @@ export function ReportFormDialog({
                 </div>
 
 
-                 <div className="space-y-2">
-                    <Label htmlFor="followUpDate">Next Follow-up Date (Optional)</Label>
-                    <Input id="followUpDate" type="date" {...form.register('followUpDate')} />
+                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField
+                        control={form.control}
+                        name="referredTo"
+                        render={({ field }) => (
+                            <FormItem className="flex flex-col">
+                                <FormLabel>Referred To (Optional)</FormLabel>
+                                <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+                                <PopoverTrigger asChild>
+                                    <FormControl>
+                                    <Button
+                                        variant="outline"
+                                        role="combobox"
+                                        className={cn(
+                                        "w-full justify-between",
+                                        !field.value && "text-muted-foreground"
+                                        )}
+                                    >
+                                        {field.value
+                                        ? doctors.find(
+                                            (doctor) => doctor.name === field.value
+                                            )?.name
+                                        : "Select or type a doctor's name"}
+                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                    </Button>
+                                    </FormControl>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                    <Command>
+                                        <CommandInput 
+                                            placeholder="Search doctor or type custom..."
+                                            onInput={(e) => field.onChange(e.currentTarget.value)}
+                                         />
+                                        <CommandList>
+                                        <CommandEmpty>No doctor found.</CommandEmpty>
+                                        <CommandGroup>
+                                            {doctors.map((doctor) => (
+                                            <CommandItem
+                                                value={doctor.name}
+                                                key={doctor.id}
+                                                onSelect={() => {
+                                                    form.setValue("referredTo", doctor.name)
+                                                    setPopoverOpen(false)
+                                                }}
+                                            >
+                                                <Check
+                                                className={cn(
+                                                    "mr-2 h-4 w-4",
+                                                    doctor.name === field.value
+                                                    ? "opacity-100"
+                                                    : "opacity-0"
+                                                )}
+                                                />
+                                                {doctor.name}
+                                            </CommandItem>
+                                            ))}
+                                        </CommandGroup>
+                                        </CommandList>
+                                    </Command>
+                                </PopoverContent>
+                                </Popover>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                        />
+                    <div className="space-y-2">
+                        <Label htmlFor="followUpDays">Follow-up After (Days)</Label>
+                        <Input id="followUpDays" type="number" placeholder="e.g. 7" {...form.register('followUpDays')} />
+                    </div>
                 </div>
                 
                  <div className="space-y-2">

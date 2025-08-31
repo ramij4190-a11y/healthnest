@@ -80,10 +80,10 @@ export type PatientReport = {
   spo2?: string;
   chiefComplaint?: string;
   complaintNextPastHistory?: string;
-  advise?: string; // Kept for legacy data, new reports will use prescriptions
   prescriptions?: Prescription[];
-  followUpDate?: string;
+  followUpDays?: string;
   investigation?: string;
+  referredTo?: string;
   attachmentUrl?: string;
 };
 
