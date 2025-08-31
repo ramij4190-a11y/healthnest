@@ -321,6 +321,7 @@ export default function PaymentsPage() {
         isOpen={isFormOpen}
         onOpenChange={setIsFormOpen}
         summary={selectedDoctorSummary}
+        paymentDate={selectedDate}
         onFormSubmit={() => setIsFormOpen(false)}
     />
     </>

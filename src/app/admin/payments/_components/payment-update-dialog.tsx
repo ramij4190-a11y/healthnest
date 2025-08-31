@@ -28,7 +28,7 @@ import { useToast } from '@/hooks/use-toast';
 import { doc, addDoc, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { DoctorPaymentSummary } from '@/lib/types';
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 
 const paymentUpdateSchema = z.object({
   paymentAmount: z.coerce.number().positive("Payment amount must be a positive number."),
@@ -40,6 +40,7 @@ interface PaymentUpdateDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   summary: DoctorPaymentSummary | null;
+  paymentDate: string; // The date for which the payment is being recorded
   onFormSubmit: () => void;
 }
 
@@ -47,6 +48,7 @@ export function PaymentUpdateDialog({
   isOpen,
   onOpenChange,
   summary,
+  paymentDate,
   onFormSubmit,
 }: PaymentUpdateDialogProps) {
   const { toast } = useToast();
@@ -78,14 +80,17 @@ export function PaymentUpdateDialog({
     }
 
     try {
-      const now = new Date();
+      // Use the paymentDate passed from the parent component.
+      // Add current time to the selected date to create a full timestamp.
+      const paymentTimestamp = new Date(`${paymentDate}T${format(new Date(), 'HH:mm:ss')}`);
+
       const newRemainingDue = summary.totalDue - data.paymentAmount;
 
       const paymentRecord = {
         doctorId: summary.doctor.id,
         amountPaid: data.paymentAmount,
-        date: now.toISOString(),
-        year: format(now, 'yyyy'),
+        date: paymentTimestamp.toISOString(),
+        year: format(paymentTimestamp, 'yyyy'),
         remainingDue: newRemainingDue,
       };
 
@@ -118,14 +123,14 @@ export function PaymentUpdateDialog({
         <DialogHeader>
           <DialogTitle>Update Payment</DialogTitle>
           <DialogDescription>
-            Record a payment for {summary?.doctor.name}.
+            Record a payment for {summary?.doctor.name} for the date {format(new Date(paymentDate), 'PP')}.
           </DialogDescription>
         </DialogHeader>
         {summary && (
              <div className="space-y-1 text-sm">
-                <p><strong>Total Net Earnings:</strong> {formatCurrency(summary.totalNetEarnings)}</p>
-                <p><strong>Total Already Paid:</strong> {formatCurrency(summary.totalPaid)}</p>
-                <p className="font-bold text-lg text-destructive"><strong>Current Amount Due:</strong> {formatCurrency(summary.totalDue)}</p>
+                <p><strong>Total Net Earnings (All Time):</strong> {formatCurrency(summary.totalNetEarnings)}</p>
+                <p><strong>Total Already Paid (All Time):</strong> {formatCurrency(summary.totalPaid)}</p>
+                <p className="font-bold text-lg text-destructive"><strong>Current Amount Due (All Time):</strong> {formatCurrency(summary.totalDue)}</p>
              </div>
         )}
         <Form {...form}>
