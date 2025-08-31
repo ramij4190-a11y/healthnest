@@ -40,7 +40,7 @@ const appointmentFormSchema = z.object({
   patientName: z.string().min(1, 'Your name is required'),
   patientContact: z.string().min(10, 'A valid contact number is required'),
   email: z.string().email('Invalid email address').optional().or(z.literal('')),
-  age: z.coerce.number().positive('Age must be a positive number.').optional().or(z.literal(0).transform(() => undefined)),
+  age: z.coerce.number().optional(),
   city: z.string().optional(),
   gender: z.enum(['Male', 'Female', 'Other']).optional(),
   appointmentDate: z.date({
