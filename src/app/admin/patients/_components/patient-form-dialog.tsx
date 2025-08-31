@@ -30,21 +30,22 @@ import type { Patient, Doctor } from '@/lib/types';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { format } from 'date-fns';
 
 const patientFormSchema = z.object({
   name: z.string().min(1, 'Name is required'),
-  email: z.string().email('Invalid email address'),
+  email: z.string().email('Invalid email address').optional().or(z.literal('')),
   phone: z.string().min(10, 'Phone number must be at least 10 digits'),
-  age: z.coerce.number().positive("Age must be a positive number."),
+  age: z.coerce.number().optional(),
   gender: z.enum(['Male', 'Female', 'Other']),
-  address: z.string().min(1, 'Address is required'),
-  city: z.string().min(1, 'City is required'),
-  assignedDoctorId: z.string().min(1, 'Please assign a doctor'),
-  lastVisit: z.string().min(1, "Last visit date is required"),
-  medicalHistory: z.string().min(1, 'Medical history is required'),
-  weight: z.coerce.number().positive('Weight must be positive'),
-  height_feet: z.coerce.number().int().min(0),
-  height_inch: z.coerce.number().int().min(0).max(11),
+  address: z.string().optional(),
+  city: z.string().optional(),
+  assignedDoctorId: z.string().optional(),
+  lastVisit: z.string().optional(),
+  medicalHistory: z.string().optional(),
+  weight: z.coerce.number().optional(),
+  height_feet: z.coerce.number().int().optional(),
+  height_inch: z.coerce.number().int().min(0).max(11).optional(),
   profile_image_url: z.string().url('Invalid URL').optional().or(z.literal('')),
 });
 
@@ -58,6 +59,24 @@ interface PatientFormDialogProps {
   onFormSubmit: () => void;
 }
 
+const initialPatientValues = {
+    name: '',
+    email: '',
+    phone: '',
+    age: undefined,
+    gender: 'Male' as const,
+    address: '',
+    city: '',
+    assignedDoctorId: '',
+    lastVisit: format(new Date(), 'yyyy-MM-dd'),
+    medicalHistory: '',
+    weight: undefined,
+    height_feet: undefined,
+    height_inch: undefined,
+    profile_image_url: '',
+};
+
+
 export function PatientFormDialog({
   isOpen,
   onOpenChange,
@@ -68,45 +87,21 @@ export function PatientFormDialog({
   const { toast } = useToast();
   const form = useForm<PatientFormValues>({
     resolver: zodResolver(patientFormSchema),
-    defaultValues: {
-      name: '',
-      email: '',
-      phone: '',
-      age: 0,
-      gender: 'Male',
-      address: '',
-      city: '',
-      assignedDoctorId: '',
-      lastVisit: new Date().toISOString().split('T')[0],
-      medicalHistory: '',
-      weight: 0,
-      height_feet: 0,
-      height_inch: 0,
-      profile_image_url: '',
-    },
+    defaultValues: initialPatientValues,
   });
 
   useEffect(() => {
     if (isOpen) {
         if (patient) {
-            form.reset(patient);
-        } else {
             form.reset({
-              name: '',
-              email: '',
-              phone: '',
-              age: 0,
-              gender: 'Male',
-              address: '',
-              city: '',
-              assignedDoctorId: '',
-              lastVisit: new Date().toISOString().split('T')[0],
-              medicalHistory: '',
-              weight: 0,
-              height_feet: 0,
-              height_inch: 0,
-              profile_image_url: '',
+              ...patient,
+              age: patient.age || undefined,
+              weight: patient.weight || undefined,
+              height_feet: patient.height_feet || undefined,
+              height_inch: patient.height_inch || undefined,
             });
+        } else {
+            form.reset(initialPatientValues);
         }
     }
   }, [patient, form, isOpen]);
@@ -121,7 +116,7 @@ export function PatientFormDialog({
       if (patient) {
         // Update existing patient
         const docRef = doc(db, 'patient', patient.id);
-        await updateDoc(docRef, submissionData);
+        await updateDoc(docRef, submissionData as Partial<Patient>);
         toast({ title: 'Success', description: 'Patient updated successfully.' });
       } else {
         // Add new patient
@@ -155,9 +150,22 @@ export function PatientFormDialog({
                 name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Full Name</FormLabel>
+                    <FormLabel>Full Name <span className="text-destructive">*</span></FormLabel>
                     <FormControl>
                       <Input placeholder="e.g. Jane Doe" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+               <FormField
+                control={form.control}
+                name="phone"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Phone <span className="text-destructive">*</span></FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g. 9876543210" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -176,19 +184,6 @@ export function PatientFormDialog({
                   </FormItem>
                 )}
               />
-              <FormField
-                control={form.control}
-                name="phone"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Phone</FormLabel>
-                    <FormControl>
-                      <Input placeholder="e.g. 9876543210" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
                <FormField
                 control={form.control}
                 name="age"
@@ -196,7 +191,7 @@ export function PatientFormDialog({
                   <FormItem>
                     <FormLabel>Age</FormLabel>
                     <FormControl>
-                      <Input type="number" placeholder="e.g. 30" {...field} />
+                      <Input type="number" placeholder="e.g. 30" {...field} value={field.value ?? ''} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -207,7 +202,7 @@ export function PatientFormDialog({
                 name="gender"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Gender</FormLabel>
+                    <FormLabel>Gender <span className="text-destructive">*</span></FormLabel>
                      <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
                           <SelectTrigger>
@@ -280,7 +275,7 @@ export function PatientFormDialog({
                         <FormItem>
                         <FormLabel>Weight (kg)</FormLabel>
                         <FormControl>
-                            <Input type="number" placeholder="e.g. 70" {...field} />
+                            <Input type="number" placeholder="e.g. 70" {...field} value={field.value ?? ''}/>
                         </FormControl>
                         <FormMessage />
                         </FormItem>
@@ -308,7 +303,7 @@ export function PatientFormDialog({
                         <FormItem>
                         <FormLabel>Height (ft)</FormLabel>
                         <FormControl>
-                            <Input type="number" placeholder="e.g. 5" {...field} />
+                            <Input type="number" placeholder="e.g. 5" {...field} value={field.value ?? ''} />
                         </FormControl>
                         <FormMessage />
                         </FormItem>
@@ -321,7 +316,7 @@ export function PatientFormDialog({
                         <FormItem>
                         <FormLabel>Height (in)</FormLabel>
                         <FormControl>
-                            <Input type="number" placeholder="e.g. 9" {...field} />
+                            <Input type="number" placeholder="e.g. 9" {...field} value={field.value ?? ''} />
                         </FormControl>
                         <FormMessage />
                         </FormItem>

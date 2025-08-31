@@ -33,11 +33,13 @@ import { format } from 'date-fns';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
 const appointmentFormSchema = z.object({
-  patientId: z.string().optional(), // Optional now, will create new patient if not provided
+  patientId: z.string().optional(), 
   patientName: z.string().min(1, 'Patient name is required'),
   patientContact: z.string().min(10, 'Patient contact is required'),
   age: z.coerce.number().optional(),
   city: z.string().optional(),
+  gender: z.enum(['Male', 'Female', 'Other']).optional(),
+  weight: z.coerce.number().optional(),
   doctorId: z.string().min(1, 'Doctor is required'),
   appointmentDate: z.string().min(1, 'Date is required'),
   appointmentTime: z.string().min(1, 'Time is required'),
@@ -73,6 +75,8 @@ export function AppointmentFormDialog({
       patientContact: '',
       age: 0,
       city: '',
+      gender: undefined,
+      weight: 0,
       doctorId: '',
       appointmentDate: format(new Date(), 'yyyy-MM-dd'),
       appointmentTime: '',
@@ -98,8 +102,10 @@ export function AppointmentFormDialog({
           patientId: '',
           patientName: '',
           patientContact: '',
-          age: 0,
+          age: undefined,
           city: '',
+          gender: undefined,
+          weight: undefined,
           doctorId: '',
           appointmentDate: format(new Date(), 'yyyy-MM-dd'),
           appointmentTime: '',
@@ -128,10 +134,6 @@ export function AppointmentFormDialog({
             return;
         }
       } else {
-          if (!data.age || !data.city) {
-            toast({ title: 'Error', description: 'Age and City are required for new patients.', variant: 'destructive'});
-            return;
-          }
           // Check if patient with this phone number already exists
           const patientQuery = query(collection(db, 'patient'), where('phone', '==', data.patientContact));
           const existing = await getDocs(patientQuery);
@@ -148,10 +150,10 @@ export function AppointmentFormDialog({
               phone: data.patientContact,
               assignedDoctorId: data.doctorId,
               email: '', 
-              age: data.age,
-              city: data.city, 
-              gender: 'Other', 
-              weight: 0, 
+              age: data.age || 0,
+              city: data.city || '', 
+              gender: data.gender || 'Other', 
+              weight: data.weight || 0, 
               lastVisit: data.appointmentDate, 
               medicalHistory: 'New patient.', 
               profile_image_url: 'https://placehold.co/100x100.png',
@@ -274,32 +276,71 @@ export function AppointmentFormDialog({
                             </FormItem>
                         )}
                         />
-                    <FormField
-                        control={form.control}
-                        name="age"
-                        render={({ field }) => (
-                            <FormItem>
-                            <FormLabel>Age</FormLabel>
-                            <FormControl>
-                                <Input type="number" placeholder="e.g. 25" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                            </FormItem>
-                        )}
-                        />
-                     <FormField
-                        control={form.control}
-                        name="city"
-                        render={({ field }) => (
-                            <FormItem>
-                            <FormLabel>City</FormLabel>
-                            <FormControl>
-                                <Input placeholder="e.g. Bardhaman" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                            </FormItem>
-                        )}
-                        />
+                    <div className="grid grid-cols-2 gap-4">
+                        <FormField
+                            control={form.control}
+                            name="age"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Age</FormLabel>
+                                <FormControl>
+                                    <Input type="number" placeholder="e.g. 25" {...field} value={field.value ?? ''} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                        <FormField
+                            control={form.control}
+                            name="city"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>City</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="e.g. Bardhaman" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <FormField
+                            control={form.control}
+                            name="gender"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Gender</FormLabel>
+                                 <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <FormControl>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Select gender" />
+                                    </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                    <SelectItem value="Male">Male</SelectItem>
+                                    <SelectItem value="Female">Female</SelectItem>
+                                    <SelectItem value="Other">Other</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                        <FormField
+                            control={form.control}
+                            name="weight"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Weight (kg)</FormLabel>
+                                <FormControl>
+                                    <Input type="number" placeholder="e.g. 70" {...field} value={field.value ?? ''}/>
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                    </div>
                     </>
                 )}
                
