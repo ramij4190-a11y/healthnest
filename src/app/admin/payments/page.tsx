@@ -28,12 +28,11 @@ import { db } from '@/lib/firebase';
 import type { Doctor, Appointment, DoctorPayment, DoctorPaymentSummary } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { format, parseISO, startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, isWithinInterval } from 'date-fns';
+import { format, parseISO, startOfDay, endOfDay } from 'date-fns';
 import { ChevronsUpDown, History, Receipt, DollarSign, Wallet, LineChart } from 'lucide-react';
 import { PaymentUpdateDialog } from './_components/payment-update-dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
 
-type TimeRangeFilter = 'day' | 'week' | 'month';
 
 export default function PaymentsPage() {
   const [allDoctors, setAllDoctors] = useState<Doctor[]>([]);
@@ -44,7 +43,7 @@ export default function PaymentsPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedDoctorSummary, setSelectedDoctorSummary] = useState<DoctorPaymentSummary | null>(null);
   const { toast } = useToast();
-  const [timeRange, setTimeRange] = useState<TimeRangeFilter>('month');
+  const [selectedDate, setSelectedDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
 
   useEffect(() => {
     setLoading(true);
@@ -74,28 +73,17 @@ export default function PaymentsPage() {
   useEffect(() => {
     if (loading) return;
 
-    const now = new Date();
-    let interval: Interval;
-    switch (timeRange) {
-        case 'day':
-            interval = { start: startOfDay(now), end: endOfDay(now) };
-            break;
-        case 'week':
-            interval = { start: startOfWeek(now), end: endOfWeek(now) };
-            break;
-        case 'month':
-        default:
-            interval = { start: startOfMonth(now), end: endOfMonth(now) };
-            break;
-    }
+    const dateToFilter = new Date(selectedDate);
+    const interval = { start: startOfDay(dateToFilter), end: endOfDay(dateToFilter) };
 
     const filteredAppointments = allAppointments.filter(a =>
-        a.status === 'Completed' && isWithinInterval(parseISO(a.appointmentDate), interval)
+        a.status === 'Completed' && a.appointmentDate === selectedDate
     );
     
-    const filteredPayments = allPayments.filter(p =>
-      isWithinInterval(parseISO(p.date), interval)
-    );
+    const filteredPayments = allPayments.filter(p => {
+        const paymentDate = parseISO(p.date);
+        return format(paymentDate, 'yyyy-MM-dd') === selectedDate;
+    });
 
     const summaries = allDoctors.map(doctor => {
         const doctorAppointments = filteredAppointments.filter(a => a.doctorId === doctor.id);
@@ -130,7 +118,7 @@ export default function PaymentsPage() {
 
     setPaymentSummaries(summaries);
 
-  }, [allDoctors, allAppointments, allPayments, timeRange, loading]);
+  }, [allDoctors, allAppointments, allPayments, selectedDate, loading]);
   
   const handleUpdateClick = (summary: DoctorPaymentSummary) => {
     // We pass the ALL-TIME summary to the dialog, not the filtered one
@@ -181,59 +169,58 @@ export default function PaymentsPage() {
             <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
                 <div>
                     <CardTitle>Financial Overview</CardTitle>
-                    <CardDescription>Track clinic and doctor earnings for the selected period.</CardDescription>
+                    <CardDescription>Track clinic and doctor earnings for the selected date.</CardDescription>
                 </div>
-                <Select value={timeRange} onValueChange={(value: TimeRangeFilter) => setTimeRange(value)}>
-                    <SelectTrigger className="w-full sm:w-[180px]">
-                        <SelectValue placeholder="Select time range" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="day">Today</SelectItem>
-                        <SelectItem value="week">This Week</SelectItem>
-                        <SelectItem value="month">This Month</SelectItem>
-                    </SelectContent>
-                </Select>
+                <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium">Select Date:</span>
+                    <Input 
+                        type="date"
+                        value={selectedDate}
+                        onChange={(e) => setSelectedDate(e.target.value)}
+                        className="w-full sm:w-[180px]"
+                    />
+                </div>
             </div>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
            <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Gross Revenue</CardTitle>
+                <CardTitle className="text-sm font-medium">Gross Revenue</CardTitle>
                 <DollarSign className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{formatCurrency(totalGrossRevenue)}</div>
-                <p className="text-xs text-muted-foreground">Total fees from completed appointments</p>
+                <p className="text-xs text-muted-foreground">Total fees on {format(new Date(selectedDate), 'PP')}</p>
               </CardContent>
             </Card>
              <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Clinic Earnings</CardTitle>
+                <CardTitle className="text-sm font-medium">Clinic Earnings</CardTitle>
                 <Wallet className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{formatCurrency(totalClinicEarnings)}</div>
-                <p className="text-xs text-muted-foreground">Clinic's share of revenue</p>
+                <p className="text-xs text-muted-foreground">Clinic's share for the day</p>
               </CardContent>
             </Card>
              <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Doctor Earnings</CardTitle>
+                <CardTitle className="text-sm font-medium">Doctor Earnings</CardTitle>
                  <LineChart className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold text-green-600">{formatCurrency(totalDoctorEarnings)}</div>
-                <p className="text-xs text-muted-foreground">Total net earnings for all doctors</p>
+                <p className="text-xs text-muted-foreground">Net earnings for doctors</p>
               </CardContent>
             </Card>
              <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Due to Doctors</CardTitle>
+                <CardTitle className="text-sm font-medium">Due to Doctors</CardTitle>
                  <Receipt className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold text-destructive">{formatCurrency(totalDoctorDue)}</div>
-                <p className="text-xs text-muted-foreground">Outstanding payments for the period</p>
+                <p className="text-xs text-muted-foreground">Outstanding daily payments</p>
               </CardContent>
             </Card>
         </CardContent>
@@ -243,7 +230,7 @@ export default function PaymentsPage() {
       <CardHeader>
         <CardTitle>Doctor Payment Breakdown</CardTitle>
         <CardDescription>
-            Earnings and payment status for each doctor for the selected period.
+            Earnings and payment status for each doctor for {format(new Date(selectedDate), 'PP')}.
         </CardDescription>
       </CardHeader>
       <CardContent>
