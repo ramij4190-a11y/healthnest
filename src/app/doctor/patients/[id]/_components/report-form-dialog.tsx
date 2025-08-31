@@ -288,8 +288,8 @@ export function ReportFormDialog({
                                             <CommandItem
                                                 value={doctor.name}
                                                 key={doctor.id}
-                                                onSelect={() => {
-                                                    form.setValue("referredTo", doctor.name)
+                                                onSelect={(currentValue) => {
+                                                    form.setValue("referredTo", currentValue === field.value ? "" : currentValue)
                                                     setPopoverOpen(false)
                                                 }}
                                             >
