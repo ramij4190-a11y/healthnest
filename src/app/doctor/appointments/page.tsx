@@ -28,13 +28,14 @@ import { Check, FilePlus, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
+import { format } from 'date-fns';
 
 export default function DoctorAppointmentsPage() {
   const [loggedInDoctorId, setLoggedInDoctorId] = useState<string | null>(null);
   const [allAppointments, setAllAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<AppointmentStatus | 'All'>('All');
-  const [filterDate, setFilterDate] = useState<string>('');
+  const [filterDate, setFilterDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
   const { toast } = useToast();
 
   useEffect(() => {
@@ -144,7 +145,7 @@ export default function DoctorAppointmentsPage() {
       <CardHeader>
         <CardTitle>My Appointments</CardTitle>
         <CardDescription>
-          A list of your paid and confirmed appointments.
+          A list of your paid and confirmed appointments. Defaulting to today's date.
         </CardDescription>
         <div className="pt-4 flex items-center gap-4">
             <h3 className="text-sm font-medium">Filter by:</h3>
@@ -153,7 +154,7 @@ export default function DoctorAppointmentsPage() {
                     <SelectValue placeholder="Select status" />
                 </SelectTrigger>
                 <SelectContent>
-                    <SelectItem value="All">All</SelectItem>
+                    <SelectItem value="All">All Statuses</SelectItem>
                     <SelectItem value="Confirmed">Confirmed</SelectItem>
                     <SelectItem value="Completed">Completed</SelectItem>
                     <SelectItem value="Cancelled">Cancelled</SelectItem>
