@@ -18,6 +18,7 @@ import {
   FileText,
   Settings,
   Database,
+  CreditCard,
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import Link from 'next/link';
@@ -28,6 +29,7 @@ const menuItems = [
   { href: '/receptionist/patients', label: 'Patients', icon: Users },
   { href: '/receptionist/appointments', label: 'Appointments', icon: Calendar },
   { href: '/receptionist/reports', label: 'Patient Reports', icon: FileText },
+  { href: '/receptionist/payment-methods', label: 'Payment Methods', icon: CreditCard },
   { href: '/receptionist/datastore', label: 'Data Store', icon: Database },
 ];
 

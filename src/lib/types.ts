@@ -53,6 +53,7 @@ export type Patient = {
 
 export type AppointmentStatus = 'Pending' | 'Confirmed' | 'Completed' | 'Cancelled' | 'Rejected';
 export type PaymentStatus = 'Paid' | 'Unpaid';
+export type PaymentMethod = 'Cash' | 'UPI' | 'Card';
 
 export type Appointment = {
   id: string;
@@ -64,6 +65,9 @@ export type Appointment = {
   appointmentTime?: string;
   status: AppointmentStatus;
   paymentStatus: PaymentStatus;
+  paymentMethod?: PaymentMethod;
+  paymentDetails?: string;
+  amountPaid?: number;
   billNumber?: string;
   reason?: string;
   createdAt: any; // serverTimestamp

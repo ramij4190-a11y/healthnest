@@ -19,6 +19,7 @@ import {
   DollarSign,
   Settings,
   Database,
+  CreditCard,
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import Link from 'next/link';
@@ -30,6 +31,7 @@ const menuItems = [
   { href: '/admin/appointments', label: 'Appointments', icon: Calendar },
   { href: '/admin/reports', label: 'Patient Reports', icon: FileText },
   { href: '/admin/payments', label: 'Payments', icon: DollarSign },
+  { href: '/admin/payment-methods', label: 'Payment Methods', icon: CreditCard },
   { href: '/admin/datastore', label: 'Data Store', icon: Database },
 ];
 

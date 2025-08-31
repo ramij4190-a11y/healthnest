@@ -49,6 +49,7 @@ import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { Input } from '@/components/ui/input';
 import { ManualVitalsDialog } from './_components/manual-vitals-dialog';
+import { PaymentMethodDialog } from './_components/payment-method-dialog';
 
 export default function AppointmentsPage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -61,6 +62,7 @@ export default function AppointmentsPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const [isVitalsOpen, setIsVitalsOpen] = useState(false);
+  const [isPaymentMethodOpen, setIsPaymentMethodOpen] = useState(false);
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
   const [appointmentToDelete, setAppointmentToDelete] = useState<string | null>(null);
 
@@ -94,17 +96,9 @@ export default function AppointmentsPage() {
     };
   }, [toast]);
 
-  const handlePaymentUpdate = async (appointmentId: string) => {
-      const batch = writeBatch(db);
-      const appointmentRef = doc(db, 'appointment', appointmentId);
-      
-      const allDocs = await getDocs(collection(db, "appointment"));
-      const billNumber = `HNB-${new Date().getFullYear()}-${(allDocs.size + 1).toString().padStart(3, '0')}`;
-
-      batch.update(appointmentRef, { paymentStatus: 'Paid', billNumber: billNumber });
-      
-      await batch.commit();
-      toast({ title: "Success", description: "Payment status updated to Paid." });
+  const handleMarkAsPaidClick = (appointment: Appointment) => {
+    setSelectedAppointment(appointment);
+    setIsPaymentMethodOpen(true);
   };
 
   const handleStatusUpdate = async (appointmentId: string, status: AppointmentStatus) => {
@@ -189,7 +183,7 @@ export default function AppointmentsPage() {
 
   const getBillHtmlContent = (appointment: Appointment, patient: Patient | undefined, doctor: Doctor | undefined) => {
     const billDate = format(new Date(), 'dd-MM-yyyy HH:mm');
-    const totalFee = (doctor?.fees || 0) + (doctor?.clinicShare || 0);
+    const totalFee = appointment.amountPaid || 0;
     const fee = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(totalFee);
     
     return `
@@ -395,7 +389,7 @@ export default function AppointmentsPage() {
                                         </DropdownMenuItem>
                                     )}
                                      {appointment.status === 'Confirmed' && appointment.paymentStatus === 'Unpaid' && (
-                                        <DropdownMenuItem onClick={() => handlePaymentUpdate(appointment.id)}>
+                                        <DropdownMenuItem onClick={() => handleMarkAsPaidClick(appointment)}>
                                             <IndianRupee className="mr-2 h-4 w-4" /> Mark as Paid
                                         </DropdownMenuItem>
                                     )}
@@ -443,6 +437,13 @@ export default function AppointmentsPage() {
         appointment={selectedAppointment}
         patient={patients.find(p => p.id === selectedAppointment?.patientId)}
         doctor={doctors.find(d => d.id === selectedAppointment?.doctorId)}
+     />
+     <PaymentMethodDialog
+        isOpen={isPaymentMethodOpen}
+        onOpenChange={setIsPaymentMethodOpen}
+        appointment={selectedAppointment}
+        doctor={doctors.find(d => d.id === selectedAppointment?.doctorId)}
+        onFormSubmit={() => setIsPaymentMethodOpen(false)}
      />
      <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
         <AlertDialogContent>

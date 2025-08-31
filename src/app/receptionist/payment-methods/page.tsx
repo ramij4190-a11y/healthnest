@@ -1,0 +1,263 @@
+
+'use client';
+
+import { useEffect, useState } from 'react';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { Appointment, Doctor } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/hooks/use-toast';
+import { format, parseISO, startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, isValid } from 'date-fns';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import { IndianRupee } from 'lucide-react';
+
+type TimeRangePreset = 'today' | 'week' | 'month';
+
+export default function ReceptionistPaymentMethodsPage() {
+  const [paidAppointments, setPaidAppointments] = useState<Appointment[]>([]);
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
+  
+  const [timeRangePreset, setTimeRangePreset] = useState<TimeRangePreset>('today');
+  const [dateRange, setDateRange] = useState<{ start: Date; end: Date } | null>(null);
+
+  useEffect(() => {
+    setLoading(true);
+
+    const qDoctors = query(collection(db, 'doctor'));
+    const qAppointments = query(collection(db, 'appointment'), where('paymentStatus', '==', 'Paid'));
+
+    const unsubDoctors = onSnapshot(qDoctors, (snapshot) => {
+        setDoctors(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor)));
+    });
+
+    const unsubAppointments = onSnapshot(qAppointments, (snapshot) => {
+        const appointmentsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment))
+            .sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
+        setPaidAppointments(appointmentsData);
+        setLoading(false);
+    }, (error) => {
+        console.error("Error fetching payments:", error);
+        toast({ title: "Error", description: "Could not fetch payment data.", variant: "destructive" });
+        setLoading(false);
+    });
+
+    return () => {
+      unsubDoctors();
+      unsubAppointments();
+    };
+  }, [toast]);
+  
+  useEffect(() => {
+    const now = new Date();
+    let start, end;
+
+    switch (timeRangePreset) {
+      case 'today':
+        start = startOfDay(now);
+        end = endOfDay(now);
+        break;
+      case 'week':
+        start = startOfWeek(now);
+        end = endOfWeek(now);
+        break;
+      case 'month':
+      default:
+        start = startOfMonth(now);
+        end = endOfMonth(now);
+        break;
+    }
+    setDateRange({ start, end });
+  }, [timeRangePreset]);
+  
+  const getFilteredAppointments = () => {
+    if (!dateRange) return [];
+    return paidAppointments.filter(a => {
+        const appointmentDate = parseISO(a.appointmentDate);
+        return isValid(appointmentDate) && appointmentDate >= dateRange.start && appointmentDate <= dateRange.end;
+    });
+  }
+  
+  const filteredAppointments = getFilteredAppointments();
+
+  const getPaymentTotals = () => {
+    const totals = {
+      Cash: 0,
+      UPI: 0,
+      Card: 0,
+      Total: 0,
+    };
+
+    filteredAppointments.forEach(app => {
+      const amount = app.amountPaid || 0;
+      if (app.paymentMethod && totals[app.paymentMethod] !== undefined) {
+        totals[app.paymentMethod] += amount;
+      }
+      totals.Total += amount;
+    });
+
+    return totals;
+  };
+
+  const paymentTotals = getPaymentTotals();
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+    }).format(amount || 0);
+  };
+
+  const getRangeTitle = () => {
+    switch (timeRangePreset) {
+      case 'today': return 'Today\'s';
+      case 'week': return 'This Week\'s';
+      case 'month': return 'This Month\'s';
+      default: return 'Total';
+    }
+  }
+
+  if (loading) {
+    return (
+        <Card>
+            <CardHeader><Skeleton className="h-8 w-1/4" /><Skeleton className="h-4 w-1/2" /></CardHeader>
+            <CardContent><div className="space-y-4"><Skeleton className="h-12 w-full" /><Skeleton className="h-20 w-full" /><Skeleton className="h-20 w-full" /></div></CardContent>
+        </Card>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+    <Card>
+        <CardHeader>
+            <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+                <div>
+                    <CardTitle>Payment Method Summary</CardTitle>
+                    <CardDescription>Review all successful transactions and their payment methods.</CardDescription>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Select value={timeRangePreset} onValueChange={(value) => setTimeRangePreset(value as TimeRangePreset)}>
+                        <SelectTrigger className="w-full sm:w-[150px]">
+                            <SelectValue placeholder="Select Range" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="today">Today</SelectItem>
+                            <SelectItem value="week">This Week</SelectItem>
+                            <SelectItem value="month">This Month</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+            </div>
+        </CardHeader>
+        <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Cash</CardTitle>
+                <IndianRupee className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{formatCurrency(paymentTotals.Cash)}</div>
+                <p className="text-xs text-muted-foreground">{getRangeTitle()} cash payments</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total UPI</CardTitle>
+                <IndianRupee className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{formatCurrency(paymentTotals.UPI)}</div>
+                <p className="text-xs text-muted-foreground">{getRangeTitle()} UPI payments</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Card</CardTitle>
+                <IndianRupee className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{formatCurrency(paymentTotals.Card)}</div>
+                <p className="text-xs text-muted-foreground">{getRangeTitle()} card payments</p>
+              </CardContent>
+            </Card>
+             <Card className="bg-primary/5">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Received</CardTitle>
+                <IndianRupee className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{formatCurrency(paymentTotals.Total)}</div>
+                <p className="text-xs text-muted-foreground">{getRangeTitle()} total collections</p>
+              </CardContent>
+            </Card>
+        </CardContent>
+    </Card>
+
+    <Card>
+      <CardHeader>
+        <CardTitle>Transaction Log</CardTitle>
+        <CardDescription>
+            A detailed list of all payments received {getRangeTitle().toLocaleLowerCase()}.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Patient</TableHead>
+              <TableHead>Doctor</TableHead>
+              <TableHead>Date</TableHead>
+              <TableHead>Method</TableHead>
+              <TableHead>Details</TableHead>
+              <TableHead className="text-right">Amount</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filteredAppointments.map((appointment) => {
+              const doctor = doctors.find(d => d.id === appointment.doctorId);
+              return (
+                <TableRow key={appointment.id}>
+                    <TableCell className="font-medium">{appointment.patientName}</TableCell>
+                    <TableCell>{doctor?.name || 'N/A'}</TableCell>
+                    <TableCell>{appointment.appointmentDate}</TableCell>
+                    <TableCell>
+                        <Badge variant={
+                            appointment.paymentMethod === 'Cash' ? 'secondary' :
+                            appointment.paymentMethod === 'UPI' ? 'default' :
+                            'outline'
+                        }>{appointment.paymentMethod}</Badge>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{appointment.paymentDetails || '-'}</TableCell>
+                    <TableCell className="text-right font-semibold text-green-600">{formatCurrency(appointment.amountPaid || 0)}</TableCell>
+                </TableRow>
+              )
+            })}
+            {filteredAppointments.length === 0 && (
+                <TableRow>
+                    <TableCell colSpan={6} className="text-center h-24">No payments recorded for the selected period.</TableCell>
+                </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+    </div>
+  );
+}
