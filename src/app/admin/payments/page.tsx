@@ -28,10 +28,13 @@ import { db } from '@/lib/firebase';
 import type { Doctor, Appointment, DoctorPayment, DoctorPaymentSummary } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { format, parseISO, startOfDay, endOfDay } from 'date-fns';
+import { format, parseISO, startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, isValid } from 'date-fns';
 import { ChevronsUpDown, History, Receipt, DollarSign, Wallet, LineChart } from 'lucide-react';
 import { PaymentUpdateDialog } from './_components/payment-update-dialog';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+type TimeRangePreset = 'today' | 'week' | 'month' | 'year' | 'custom';
 
 
 export default function PaymentsPage() {
@@ -43,7 +46,12 @@ export default function PaymentsPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedDoctorSummary, setSelectedDoctorSummary] = useState<DoctorPaymentSummary | null>(null);
   const { toast } = useToast();
-  const [selectedDate, setSelectedDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
+  
+  const [timeRangePreset, setTimeRangePreset] = useState<TimeRangePreset>('today');
+  const [customStartDate, setCustomStartDate] = useState<string>('');
+  const [customEndDate, setCustomEndDate] = useState<string>('');
+  const [dateRange, setDateRange] = useState<{ start: Date; end: Date } | null>(null);
+  const [paymentDateForDialog, setPaymentDateForDialog] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
 
   useEffect(() => {
     setLoading(true);
@@ -69,20 +77,64 @@ export default function PaymentsPage() {
       unsubPayments();
     };
   }, [toast]);
+  
+  useEffect(() => {
+    const now = new Date();
+    let start, end;
+
+    switch (timeRangePreset) {
+      case 'today':
+        start = startOfDay(now);
+        end = endOfDay(now);
+        setPaymentDateForDialog(format(now, 'yyyy-MM-dd'));
+        break;
+      case 'week':
+        start = startOfWeek(now);
+        end = endOfWeek(now);
+        setPaymentDateForDialog(format(now, 'yyyy-MM-dd'));
+        break;
+      case 'month':
+        start = startOfMonth(now);
+        end = endOfMonth(now);
+        setPaymentDateForDialog(format(now, 'yyyy-MM-dd'));
+        break;
+      case 'year':
+        start = startOfYear(now);
+        end = endOfYear(now);
+        setPaymentDateForDialog(format(now, 'yyyy-MM-dd'));
+        break;
+      case 'custom':
+        const parsedStart = customStartDate ? startOfDay(parseISO(customStartDate)) : null;
+        const parsedEnd = customEndDate ? endOfDay(parseISO(customEndDate)) : null;
+        if (parsedStart && parsedEnd && isValid(parsedStart) && isValid(parsedEnd)) {
+            start = parsedStart;
+            end = parsedEnd;
+            setPaymentDateForDialog(customStartDate);
+        } else {
+            setDateRange(null);
+            return;
+        }
+        break;
+      default:
+        start = startOfDay(now);
+        end = endOfDay(now);
+    }
+    setDateRange({ start, end });
+  }, [timeRangePreset, customStartDate, customEndDate]);
+
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || !dateRange) return;
 
-    const dateToFilter = new Date(selectedDate);
-    const interval = { start: startOfDay(dateToFilter), end: endOfDay(dateToFilter) };
-
-    const filteredAppointments = allAppointments.filter(a =>
-        a.status === 'Completed' && a.appointmentDate === selectedDate
-    );
+    const filteredAppointments = allAppointments.filter(a => {
+        const appointmentDate = parseISO(a.appointmentDate);
+        return a.status === 'Completed' && isValid(appointmentDate) &&
+               appointmentDate >= dateRange.start && appointmentDate <= dateRange.end;
+    });
     
     const filteredPayments = allPayments.filter(p => {
         const paymentDate = parseISO(p.date);
-        return format(paymentDate, 'yyyy-MM-dd') === selectedDate;
+        return isValid(paymentDate) && paymentDate >= dateRange.start && paymentDate <= dateRange.end;
     });
 
     const summaries = allDoctors.map(doctor => {
@@ -118,10 +170,9 @@ export default function PaymentsPage() {
 
     setPaymentSummaries(summaries);
 
-  }, [allDoctors, allAppointments, allPayments, selectedDate, loading]);
+  }, [allDoctors, allAppointments, allPayments, dateRange, loading]);
   
   const handleUpdateClick = (summary: DoctorPaymentSummary) => {
-    // We pass the ALL-TIME summary to the dialog, not the filtered one
     const allTimeAppointments = allAppointments.filter(a => a.status === 'Completed' && a.doctorId === summary.doctor.id);
     const allTimeTotalFees = allTimeAppointments.length * ((summary.doctor.fees || 0) + (summary.doctor.clinicShare || 0));
     const allTimeTotalNetEarnings = allTimeTotalFees - (allTimeAppointments.length * (summary.doctor.clinicShare || 0));
@@ -152,6 +203,22 @@ export default function PaymentsPage() {
   const totalDoctorEarnings = paymentSummaries.reduce((acc, s) => acc + s.totalNetEarnings, 0);
   const totalDoctorDue = paymentSummaries.reduce((acc, s) => acc + s.totalDue, 0);
 
+  const getRangeTitle = () => {
+    switch (timeRangePreset) {
+      case 'today': return 'for Today';
+      case 'week': return 'for This Week';
+      case 'month': return 'for This Month';
+      case 'year': return 'for This Year';
+      case 'custom':
+        if (customStartDate && customEndDate) {
+            return `from ${format(parseISO(customStartDate), 'PP')} to ${format(parseISO(customEndDate), 'PP')}`;
+        }
+        return 'for custom range';
+      default: return '';
+    }
+  }
+
+
   if (loading) {
     return (
         <Card>
@@ -169,16 +236,37 @@ export default function PaymentsPage() {
             <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
                 <div>
                     <CardTitle>Financial Overview</CardTitle>
-                    <CardDescription>Track clinic and doctor earnings for the selected date.</CardDescription>
+                    <CardDescription>Track clinic and doctor earnings. The default date for new payments is the start of the selected range.</CardDescription>
                 </div>
-                <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium">Select Date:</span>
-                    <Input 
-                        type="date"
-                        value={selectedDate}
-                        onChange={(e) => setSelectedDate(e.target.value)}
-                        className="w-full sm:w-[180px]"
-                    />
+                <div className="flex flex-wrap items-center gap-2">
+                    <Select value={timeRangePreset} onValueChange={(value) => setTimeRangePreset(value as TimeRangePreset)}>
+                        <SelectTrigger className="w-full sm:w-[150px]">
+                            <SelectValue placeholder="Select Range" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="today">Today</SelectItem>
+                            <SelectItem value="week">This Week</SelectItem>
+                            <SelectItem value="month">This Month</SelectItem>
+                            <SelectItem value="year">This Year</SelectItem>
+                            <SelectItem value="custom">Custom</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    {timeRangePreset === 'custom' && (
+                        <>
+                         <Input 
+                            type="date"
+                            value={customStartDate}
+                            onChange={(e) => setCustomStartDate(e.target.value)}
+                            className="w-full sm:w-auto"
+                        />
+                         <Input 
+                            type="date"
+                            value={customEndDate}
+                            onChange={(e) => setCustomEndDate(e.target.value)}
+                            className="w-full sm:w-auto"
+                        />
+                        </>
+                    )}
                 </div>
             </div>
         </CardHeader>
@@ -190,7 +278,7 @@ export default function PaymentsPage() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{formatCurrency(totalGrossRevenue)}</div>
-                <p className="text-xs text-muted-foreground">Total fees on {format(new Date(selectedDate), 'PP')}</p>
+                <p className="text-xs text-muted-foreground">Total fees {getRangeTitle()}</p>
               </CardContent>
             </Card>
              <Card>
@@ -200,7 +288,7 @@ export default function PaymentsPage() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{formatCurrency(totalClinicEarnings)}</div>
-                <p className="text-xs text-muted-foreground">Clinic's share for the day</p>
+                <p className="text-xs text-muted-foreground">Clinic's share {getRangeTitle()}</p>
               </CardContent>
             </Card>
              <Card>
@@ -210,7 +298,7 @@ export default function PaymentsPage() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold text-green-600">{formatCurrency(totalDoctorEarnings)}</div>
-                <p className="text-xs text-muted-foreground">Net earnings for doctors</p>
+                <p className="text-xs text-muted-foreground">Net doctor earnings {getRangeTitle()}</p>
               </CardContent>
             </Card>
              <Card>
@@ -220,7 +308,7 @@ export default function PaymentsPage() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold text-destructive">{formatCurrency(totalDoctorDue)}</div>
-                <p className="text-xs text-muted-foreground">Outstanding daily payments</p>
+                <p className="text-xs text-muted-foreground">Outstanding payments {getRangeTitle()}</p>
               </CardContent>
             </Card>
         </CardContent>
@@ -230,7 +318,7 @@ export default function PaymentsPage() {
       <CardHeader>
         <CardTitle>Doctor Payment Breakdown</CardTitle>
         <CardDescription>
-            Earnings and payment status for each doctor for {format(new Date(selectedDate), 'PP')}.
+            Earnings and payment status for each doctor {getRangeTitle()}.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -321,7 +409,7 @@ export default function PaymentsPage() {
         isOpen={isFormOpen}
         onOpenChange={setIsFormOpen}
         summary={selectedDoctorSummary}
-        paymentDate={selectedDate}
+        paymentDate={paymentDateForDialog}
         onFormSubmit={() => setIsFormOpen(false)}
     />
     </>
