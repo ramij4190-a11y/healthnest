@@ -126,7 +126,7 @@ export default function Home() {
                 <div className="md:col-span-2 p-6 md:p-10 text-left bg-gradient-to-br from-background to-blue-50/50 flex flex-col h-full">
                   <div className="flex-grow">
                     <CardTitle className="text-4xl font-bold mb-1">{featuredDoctor.name}</CardTitle>
-                    <CardDescription className="text-xl text-primary font-medium mb-6">{featuredDoctor.specialization}</CardDescription>
+                    <CardDescription className="text-xl text-primary font-medium mb-6 whitespace-pre-wrap">{featuredDoctor.specialization}</CardDescription>
                     <div className="space-y-4 text-muted-foreground">
                       <div className="flex items-center gap-3">
                         <Clock className="w-5 h-5 text-primary shrink-0" />
@@ -185,7 +185,7 @@ export default function Home() {
                         <CardTitle className="text-xl">
                           {doctor.name}
                         </CardTitle>
-                        <CardDescription>{doctor.specialization}</CardDescription>
+                        <CardDescription className="whitespace-pre-wrap">{doctor.specialization}</CardDescription>
                       </div>
                     </CardHeader>
                     <CardContent className="flex-grow space-y-4">
@@ -231,3 +231,5 @@ export default function Home() {
     </>
   );
 }
+
+    

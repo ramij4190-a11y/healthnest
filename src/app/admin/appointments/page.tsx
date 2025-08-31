@@ -208,7 +208,7 @@ export default function AppointmentsPage() {
               <td style="vertical-align: top; padding-left: 10px; width: 50%;">
                 <h3 style="color: #333; font-size: 16px; margin: 0 0 10px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Doctor Details</h3>
                 <p style="margin: 4px 0; font-size: 14px;"><strong>Doctor:</strong> ${doctor?.name || 'N/A'}</p>
-                <p style="margin: 4px 0; font-size: 14px;"><strong>Designation:</strong> ${doctor?.specialization || 'N/A'}</p>
+                <p style="margin: 4px 0; font-size: 14px; white-space: pre-wrap;">${doctor?.specialization || 'N/A'}</p>
               </td>
             </tr>
           </tbody>
@@ -442,5 +442,7 @@ export default function AppointmentsPage() {
     </>
   );
 }
+
+    
 
     

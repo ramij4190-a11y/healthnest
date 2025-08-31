@@ -30,6 +30,7 @@ import { db } from '@/lib/firebase';
 import type { Doctor } from '@/lib/types';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Textarea } from '@/components/ui/textarea';
 
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -261,7 +262,7 @@ export function DoctorFormDialog({
                 <FormItem>
                   <FormLabel>Specialization</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g. Cardiology" {...field} />
+                    <Textarea placeholder="e.g. Cardiology&#10;MBBS, MD" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -518,3 +519,5 @@ export function DoctorFormDialog({
     </Dialog>
   );
 }
+
+    

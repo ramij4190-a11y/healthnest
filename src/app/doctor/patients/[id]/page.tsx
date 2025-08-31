@@ -156,7 +156,7 @@ export default function PatientDetailPage() {
                     <p style="margin: 4px 0; font-size: 18px; font-weight: bold; color: hsl(var(--primary));">
                       ${doctor?.name || 'N/A'}
                     </p>
-                    <p style="margin: 4px 0; font-size: 14px;">${doctor?.specialization || 'N/A'}</p>
+                    <p style="margin: 4px 0; font-size: 14px; white-space: pre-wrap;">${doctor?.specialization || 'N/A'}</p>
                   </td>
                   <td style="vertical-align: top; padding-left: 10px; width: 50%;">
                     <h3 style="color: #333; font-size: 16px; margin: 0 0 5px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Patient Details</h3>
@@ -418,3 +418,5 @@ export default function PatientDetailPage() {
     </>
   );
 }
+
+    

@@ -100,7 +100,7 @@ export default function ReceptionistDoctorsPage() {
                       <span>{doctor.name}</span>
                     </div>
                   </TableCell>
-                  <TableCell>{doctor.specialization}</TableCell>
+                  <TableCell className="whitespace-pre-wrap">{doctor.specialization}</TableCell>
                   <TableCell>{doctor.email}</TableCell>
                   <TableCell>{doctor.phone}</TableCell>
                   <TableCell>
@@ -117,3 +117,5 @@ export default function ReceptionistDoctorsPage() {
     </>
   );
 }
+
+    
