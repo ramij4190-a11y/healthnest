@@ -19,7 +19,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Check, X, PlusCircle, Edit, Trash2, Printer, IndianRupee } from 'lucide-react';
+import { Check, X, PlusCircle, Edit, Trash2, Printer, IndianRupee, FileSignature } from 'lucide-react';
 import { collection, doc, onSnapshot, query, updateDoc, deleteDoc, orderBy, writeBatch, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, Doctor, Patient, AppointmentStatus } from '@/lib/types';
@@ -48,6 +48,7 @@ import { format, parse } from 'date-fns';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { Input } from '@/components/ui/input';
+import { ManualVitalsDialog } from './_components/manual-vitals-dialog';
 
 export default function AppointmentsPage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -59,6 +60,7 @@ export default function AppointmentsPage() {
   const { toast } = useToast();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isAlertOpen, setIsAlertOpen] = useState(false);
+  const [isVitalsOpen, setIsVitalsOpen] = useState(false);
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
   const [appointmentToDelete, setAppointmentToDelete] = useState<string | null>(null);
 
@@ -146,6 +148,11 @@ export default function AppointmentsPage() {
   const handleEditClick = (appointment: Appointment) => {
     setSelectedAppointment(appointment);
     setIsFormOpen(true);
+  }
+
+  const handleVitalsClick = (appointment: Appointment) => {
+    setSelectedAppointment(appointment);
+    setIsVitalsOpen(true);
   }
 
   const handleDeleteClick = (appointmentId: string) => {
@@ -382,6 +389,11 @@ export default function AppointmentsPage() {
                                              <DropdownMenuSeparator />
                                         </>
                                     )}
+                                     {appointment.status === 'Confirmed' && (
+                                        <DropdownMenuItem onClick={() => handleVitalsClick(appointment)}>
+                                            <FileSignature className="mr-2 h-4 w-4" /> Manual Prescription
+                                        </DropdownMenuItem>
+                                    )}
                                      {appointment.status === 'Confirmed' && appointment.paymentStatus === 'Unpaid' && (
                                         <DropdownMenuItem onClick={() => handlePaymentUpdate(appointment.id)}>
                                             <IndianRupee className="mr-2 h-4 w-4" /> Mark as Paid
@@ -425,6 +437,13 @@ export default function AppointmentsPage() {
         doctors={doctors}
         onFormSubmit={() => setIsFormOpen(false)}
      />
+     <ManualVitalsDialog
+        isOpen={isVitalsOpen}
+        onOpenChange={setIsVitalsOpen}
+        appointment={selectedAppointment}
+        patient={patients.find(p => p.id === selectedAppointment?.patientId)}
+        doctor={doctors.find(d => d.id === selectedAppointment?.doctorId)}
+     />
      <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
         <AlertDialogContent>
             <AlertDialogHeader>
@@ -442,7 +461,3 @@ export default function AppointmentsPage() {
     </>
   );
 }
-
-    
-
-    

@@ -19,7 +19,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Check, X, PlusCircle, Edit, Printer, IndianRupee } from 'lucide-react';
+import { Check, X, PlusCircle, Edit, Printer, IndianRupee, FileSignature } from 'lucide-react';
 import { collection, doc, onSnapshot, query, updateDoc, orderBy, writeBatch, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, Doctor, Patient, AppointmentStatus } from '@/lib/types';
@@ -36,6 +36,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { format } from 'date-fns';
 import { Input } from '@/components/ui/input';
+import { ManualVitalsDialog } from '@/app/admin/appointments/_components/manual-vitals-dialog';
 
 
 export default function ReceptionistAppointmentsPage() {
@@ -47,6 +48,7 @@ export default function ReceptionistAppointmentsPage() {
   const [filterDate, setFilterDate] = useState<string>('');
   const { toast } = useToast();
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isVitalsOpen, setIsVitalsOpen] = useState(false);
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
 
   useEffect(() => {
@@ -136,6 +138,11 @@ export default function ReceptionistAppointmentsPage() {
     setIsFormOpen(true);
   };
 
+  const handleVitalsClick = (appointment: Appointment) => {
+    setSelectedAppointment(appointment);
+    setIsVitalsOpen(true);
+  };
+
   const getFilteredAppointments = () => {
     let filtered = appointments;
     if (filter !== 'All') {
@@ -177,7 +184,7 @@ export default function ReceptionistAppointmentsPage() {
               <td style="vertical-align: top; padding-left: 10px; width: 50%;">
                 <h3 style="color: #333; font-size: 16px; margin: 0 0 10px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Doctor Details</h3>
                 <p style="margin: 4px 0; font-size: 14px;"><strong>Doctor:</strong> ${doctor?.name || 'N/A'}</p>
-                <p style="margin: 4px 0; font-size: 14px;"><strong>Designation:</strong> ${doctor?.specialization || 'N/A'}</p>
+                <p style="margin: 4px 0; font-size: 14px; white-space: pre-wrap;">${doctor?.specialization || 'N/A'}</p>
               </td>
             </tr>
           </tbody>
@@ -351,6 +358,11 @@ export default function ReceptionistAppointmentsPage() {
                                              <DropdownMenuSeparator />
                                         </>
                                     )}
+                                    {appointment.status === 'Confirmed' && (
+                                        <DropdownMenuItem onClick={() => handleVitalsClick(appointment)}>
+                                            <FileSignature className="mr-2 h-4 w-4" /> Manual Prescription
+                                        </DropdownMenuItem>
+                                    )}
                                     {appointment.status === 'Confirmed' && appointment.paymentStatus !== 'Paid' && (
                                         <DropdownMenuItem onClick={() => handlePaymentUpdate(appointment.id)}>
                                             <IndianRupee className="mr-2 h-4 w-4" /> Mark as Paid
@@ -390,8 +402,13 @@ export default function ReceptionistAppointmentsPage() {
         doctors={doctors}
         onFormSubmit={() => setIsFormOpen(false)}
      />
+     <ManualVitalsDialog
+        isOpen={isVitalsOpen}
+        onOpenChange={setIsVitalsOpen}
+        appointment={selectedAppointment}
+        patient={patients.find(p => p.id === selectedAppointment?.patientId)}
+        doctor={doctors.find(d => d.id === selectedAppointment?.doctorId)}
+     />
     </>
   );
 }
-
-    
