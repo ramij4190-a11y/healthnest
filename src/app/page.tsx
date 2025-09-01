@@ -121,7 +121,7 @@ export default function Home() {
               <p className="text-muted-foreground mb-8">Meet our expert physician, dedicated to your health.</p>
               <Card className="grid md:grid-cols-3 items-center overflow-hidden shadow-lg border-2 border-primary/10">
                 <div className="md:col-span-1 h-full">
-                  <img src="https://www.hertzmusic.co.in/wp-content/uploads/2025/08/Dr.-Soumyadeep-Ghosh.jpg" alt="Dr. Soumyadeep-Ghosh" className="object-cover w-full h-full" />
+                  <Image src={featuredDoctor.profile_image_url} alt={featuredDoctor.name} width={600} height={800} className="object-cover w-full h-full" />
                 </div>
                 <div className="md:col-span-2 p-6 md:p-10 text-left bg-gradient-to-br from-background to-blue-50/50 flex flex-col h-full">
                   <div className="flex-grow">
@@ -231,5 +231,3 @@ export default function Home() {
     </>
   );
 }
-
-    
