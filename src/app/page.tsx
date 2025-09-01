@@ -60,8 +60,8 @@ export default function Home() {
     }).format(amount || 0);
   };
 
-  const featuredDoctor = doctors.find(d => d.name === 'Dr. Soumyadeep Ghosh');
-  const otherDoctors = doctors.filter(d => d.name !== 'Dr. Soumyadeep Ghosh');
+  const featuredDoctor = doctors.find(d => d.name === 'DR. SOUMYADEEP GHOSH');
+  const otherDoctors = doctors.filter(d => d.name !== 'DR. SOUMYADEEP GHOSH');
 
   return (
     <>
