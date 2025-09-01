@@ -33,6 +33,10 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'www.hertzmusic.co.in',
       },
+      {
+        protocol: 'https',
+        hostname: 'theadrenalinerush.in',
+      },
     ],
   },
 };

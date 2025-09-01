@@ -86,7 +86,7 @@ export default function Home() {
 
         <div className="w-full">
             <Image
-                src="https://www.hertzmusic.co.in/wp-content/uploads/2025/08/health-nest-website-banner.jpg"
+                src="https://theadrenalinerush.in/wp-content/uploads/2025/09/health-nest-website-banner.jpg"
                 alt="Health Nest Banner"
                 width={1920}
                 height={600}
