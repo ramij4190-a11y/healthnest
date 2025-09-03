@@ -49,6 +49,7 @@ export type Patient = {
   medicalHistory: string;
   profile_image_url: string;
   uid?: string;
+  bp?: string;
 };
 
 export type AppointmentStatus = 'Pending' | 'Confirmed' | 'Completed' | 'Cancelled' | 'Rejected';

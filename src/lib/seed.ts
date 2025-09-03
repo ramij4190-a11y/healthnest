@@ -110,6 +110,7 @@ const patientsData: any[] = [
     height_feet: 6,
     height_inch: 0,
     weight: 85,
+    bp: '140/90',
   },
   {
     id: 'pat2',
@@ -127,6 +128,7 @@ const patientsData: any[] = [
     height_feet: 5,
     height_inch: 6,
     weight: 60,
+    bp: '110/70',
   },
   {
     id: 'pat3',
@@ -144,6 +146,7 @@ const patientsData: any[] = [
     height_feet: 4,
     height_inch: 2,
     weight: 25,
+    bp: '95/60',
   },
   {
     id: 'pat4',
@@ -161,6 +164,7 @@ const patientsData: any[] = [
     height_feet: 5,
     height_inch: 4,
     weight: 58,
+    bp: '120/80',
   },
 ];
 

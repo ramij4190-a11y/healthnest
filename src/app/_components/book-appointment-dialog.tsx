@@ -47,6 +47,7 @@ const appointmentFormSchema = z.object({
     required_error: "An appointment date is required.",
   }),
   appointmentTime: z.string().optional(),
+  bp: z.string().optional(),
 });
 
 type AppointmentFormValues = z.infer<typeof appointmentFormSchema>;
@@ -83,6 +84,7 @@ export function BookAppointmentDialog({
       email: '',
       city: '',
       appointmentTime: '',
+      bp: '',
     },
   });
 
@@ -120,6 +122,7 @@ export function BookAppointmentDialog({
             profile_image_url: `https://placehold.co/100x100.png`,
             height_feet: 0,
             height_inch: 0,
+            bp: data.bp || '',
         };
         batch.set(newPatientRef, newPatient);
       } else {
@@ -250,7 +253,7 @@ export function BookAppointmentDialog({
                       )}
                     />
                 </div>
-                 <div className="grid grid-cols-1 gap-4">
+                 <div className="grid grid-cols-2 gap-4">
                     <FormField
                         control={form.control}
                         name="city"
@@ -263,6 +266,19 @@ export function BookAppointmentDialog({
                             <FormMessage />
                             </FormItem>
                         )}
+                    />
+                     <FormField
+                      control={form.control}
+                      name="bp"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>BP (mmHg)</FormLabel>
+                          <FormControl>
+                            <Input placeholder="e.g., 120/80" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
                     />
                  </div>
                 <FormField

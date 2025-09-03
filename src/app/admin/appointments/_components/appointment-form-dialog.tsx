@@ -40,6 +40,7 @@ const appointmentFormSchema = z.object({
   city: z.string().optional(),
   gender: z.enum(['Male', 'Female', 'Other']).optional(),
   weight: z.coerce.number().optional(),
+  bp: z.string().optional(),
   doctorId: z.string().min(1, 'Doctor is required'),
   appointmentDate: z.string().optional(),
   appointmentTime: z.string().optional(),
@@ -86,6 +87,7 @@ export function AppointmentFormDialog({
           city: z.string().optional(),
           gender: z.enum(['Male', 'Female', 'Other']).optional(),
           weight: z.coerce.number().optional(),
+          bp: z.string().optional(),
         }),
         z.object({
           isExistingPatient: z.literal(false),
@@ -99,6 +101,7 @@ export function AppointmentFormDialog({
           age: z.coerce.number().optional(),
           city: z.string().optional(),
           weight: z.coerce.number().optional(),
+          bp: z.string().optional(),
           reason: z.string().optional(),
           patientId: z.string().optional(),
         }),
@@ -112,6 +115,7 @@ export function AppointmentFormDialog({
       city: '',
       gender: undefined,
       weight: undefined,
+      bp: '',
       doctorId: '',
       appointmentDate: format(new Date(), 'yyyy-MM-dd'),
       appointmentTime: '',
@@ -134,6 +138,7 @@ export function AppointmentFormDialog({
             appointmentDate: appointment.appointmentDate || format(new Date(), 'yyyy-MM-dd'),
             appointmentTime: appointment.appointmentTime || '',
             isExistingPatient: !!appointment.patientId,
+            bp: patients.find(p => p.id === appointment.patientId)?.bp || '',
         });
       } else {
         setIsExistingPatient(true);
@@ -145,6 +150,7 @@ export function AppointmentFormDialog({
           city: '',
           gender: undefined,
           weight: undefined,
+          bp: '',
           doctorId: '',
           appointmentDate: format(new Date(), 'yyyy-MM-dd'),
           appointmentTime: '',
@@ -154,9 +160,9 @@ export function AppointmentFormDialog({
         });
       }
     }
-  }, [appointment, form, isOpen]);
+  }, [appointment, form, isOpen, patients]);
 
-  const onSubmit = async (data: AppointmentFormValues) => {
+  const onSubmit = async (data: any) => {
     try {
       const batch = writeBatch(db);
       let patientId = data.patientId;
@@ -168,6 +174,10 @@ export function AppointmentFormDialog({
         if (selectedPatient) {
             patientName = selectedPatient.name;
             patientContact = selectedPatient.phone;
+            if (data.bp && data.bp !== selectedPatient.bp) {
+                const patientRef = doc(db, 'patient', selectedPatient.id);
+                batch.update(patientRef, { bp: data.bp });
+            }
         } else {
             toast({ title: 'Error', description: 'Please select a valid existing patient.', variant: 'destructive'});
             return;
@@ -190,7 +200,8 @@ export function AppointmentFormDialog({
               age: data.age || 0,
               city: data.city || '', 
               gender: data.gender || 'Other', 
-              weight: data.weight || 0, 
+              weight: data.weight || 0,
+              bp: data.bp || '', 
               lastVisit: data.appointmentDate || format(new Date(), 'yyyy-MM-dd'), 
               medicalHistory: 'New patient.', 
               profile_image_url: 'https://placehold.co/100x100.png',
@@ -271,6 +282,7 @@ export function AppointmentFormDialog({
                                         form.setValue('gender', selectedPatient.gender);
                                         form.setValue('city', selectedPatient.city);
                                         form.setValue('weight', selectedPatient.weight);
+                                        form.setValue('bp', selectedPatient.bp || '');
                                     }
                                 }} 
                                 defaultValue={field.value}
@@ -386,6 +398,20 @@ export function AppointmentFormDialog({
                     </>
                 )}
                
+                <FormField
+                  control={form.control}
+                  name="bp"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>BP (mmHg)</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g., 120/80" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
                 <FormField
                 control={form.control}
                 name="doctorId"

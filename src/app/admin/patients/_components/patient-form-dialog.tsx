@@ -47,6 +47,7 @@ const patientFormSchema = z.object({
   height_feet: z.coerce.number().int().optional(),
   height_inch: z.coerce.number().int().min(0).max(11).optional(),
   profile_image_url: z.string().url('Invalid URL').optional().or(z.literal('')),
+  bp: z.string().optional(),
 });
 
 type PatientFormValues = z.infer<typeof patientFormSchema>;
@@ -74,6 +75,7 @@ const initialPatientValues = {
     height_feet: undefined,
     height_inch: undefined,
     profile_image_url: '',
+    bp: '',
 };
 
 
@@ -99,6 +101,7 @@ export function PatientFormDialog({
               weight: patient.weight || undefined,
               height_feet: patient.height_feet || undefined,
               height_inch: patient.height_inch || undefined,
+              bp: patient.bp || '',
             });
         } else {
             form.reset(initialPatientValues);
@@ -110,6 +113,10 @@ export function PatientFormDialog({
     try {
         const submissionData = {
             ...data,
+            age: data.age || 0,
+            weight: data.weight || 0,
+            height_feet: data.height_feet || 0,
+            height_inch: data.height_inch || 0,
             profile_image_url: data.profile_image_url || `https://placehold.co/100x100.png`
         };
 
@@ -323,6 +330,19 @@ export function PatientFormDialog({
                     )}
                     />
               </div>
+               <FormField
+                  control={form.control}
+                  name="bp"
+                  render={({ field }) => (
+                    <FormItem className="md:col-span-2">
+                      <FormLabel>BP (mmHg)</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g., 120/80" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               <FormField
                 control={form.control}
                 name="medicalHistory"
