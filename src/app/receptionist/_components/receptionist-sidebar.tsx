@@ -33,7 +33,7 @@ const menuItems = [
   { href: '/receptionist/reports', label: 'Patient Reports', icon: FileText },
   { href: '/receptionist/payment-methods', label: 'Payment Methods', icon: CreditCard },
   { href: '/receptionist/datastore', label: 'Data Store', icon: Database },
-  { href: '/receptionist/follow-ups', label: 'Follow-ups', icon: PhoneForwarded },
+  { href: '/receptionist/follow-ups', label: 'Phone Calls', icon: PhoneForwarded },
   { href: '/receptionist/follow-up-tracking', label: 'Follow-up Tracking', icon: CalendarCheck },
 ];
 
