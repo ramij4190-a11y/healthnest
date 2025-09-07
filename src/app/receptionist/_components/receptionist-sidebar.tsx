@@ -19,6 +19,7 @@ import {
   Settings,
   Database,
   CreditCard,
+  PhoneForwarded,
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import Link from 'next/link';
@@ -31,6 +32,7 @@ const menuItems = [
   { href: '/receptionist/reports', label: 'Patient Reports', icon: FileText },
   { href: '/receptionist/payment-methods', label: 'Payment Methods', icon: CreditCard },
   { href: '/receptionist/datastore', label: 'Data Store', icon: Database },
+  { href: '/receptionist/follow-ups', label: 'Follow-ups', icon: PhoneForwarded },
 ];
 
 export function ReceptionistSidebar() {

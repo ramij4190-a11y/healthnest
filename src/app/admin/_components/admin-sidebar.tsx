@@ -20,6 +20,7 @@ import {
   Settings,
   Database,
   CreditCard,
+  PhoneForwarded,
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import Link from 'next/link';
@@ -33,6 +34,7 @@ const menuItems = [
   { href: '/admin/payments', label: 'Payments', icon: DollarSign },
   { href: '/admin/payment-methods', label: 'Payment Methods', icon: CreditCard },
   { href: '/admin/datastore', label: 'Data Store', icon: Database },
+  { href: '/admin/follow-ups', label: 'Follow-ups', icon: PhoneForwarded },
 ];
 
 export function AdminSidebar() {

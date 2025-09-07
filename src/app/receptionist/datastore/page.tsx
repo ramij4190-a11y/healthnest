@@ -2,7 +2,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useForm, useFieldArray, FormProvider } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -23,19 +23,15 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { collection, addDoc, serverTimestamp, query, orderBy, onSnapshot, deleteDoc, doc, writeBatch, updateDoc } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, query, orderBy, onSnapshot, deleteDoc, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format } from 'date-fns';
-import { Plus, Save, Trash2, ChevronDown } from 'lucide-react';
+import { Plus, Save, Trash2 } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import type { DataStoreCategory, DataStoreEntry } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
 
 const dataStoreSchema = z.object({
   name: z.string().min(1, 'Name is required.'),
@@ -46,10 +42,6 @@ const dataStoreSchema = z.object({
 
 type DataStoreFormValues = z.infer<typeof dataStoreSchema>;
 
-type FollowUpFormValues = {
-    entries: DataStoreEntry[];
-};
-
 export default function DataStorePage() {
   const [dataEntries, setDataEntries] = useState<DataStoreEntry[]>([]);
   const [categories, setCategories] = useState<DataStoreCategory[]>([]);
@@ -57,11 +49,10 @@ export default function DataStorePage() {
   const [loading, setLoading] = useState(true);
   const [entryToDelete, setEntryToDelete] = useState<string | null>(null);
   const [isAlertOpen, setIsAlertOpen] = useState(false);
-  const [activeAccordion, setActiveAccordion] = useState<string[]>([]);
   
   const { toast } = useToast();
 
-  const addEntryForm = useForm<DataStoreFormValues>({
+  const form = useForm<DataStoreFormValues>({
     resolver: zodResolver(dataStoreSchema),
     defaultValues: {
       name: '',
@@ -71,36 +62,15 @@ export default function DataStorePage() {
     },
   });
 
-  const followUpForm = useForm<FollowUpFormValues>({
-    defaultValues: { entries: [] }
-  });
-
-  const { fields, replace } = useFieldArray({
-      control: followUpForm.control,
-      name: "entries",
-  });
-
   useEffect(() => {
     const qCategories = query(collection(db, 'data_store_categories'), orderBy('name'));
     const unsubCategories = onSnapshot(qCategories, (snapshot) => {
-        const fetchedCategories = snapshot.docs.map(doc => ({id: doc.id, ...doc.data()} as DataStoreCategory));
-        setCategories(fetchedCategories);
-        if (fetchedCategories.length > 0 && activeAccordion.length === 0) {
-            setActiveAccordion([fetchedCategories[0].id]);
-        }
+        setCategories(snapshot.docs.map(doc => ({id: doc.id, ...doc.data()} as DataStoreCategory)));
     });
 
     const qEntries = query(collection(db, 'data_store'), orderBy('createdAt', 'desc'));
     const unsubEntries = onSnapshot(qEntries, (snapshot) => {
-      const allEntries = snapshot.docs.map(doc => ({ 
-        id: doc.id, 
-        ...doc.data(),
-        response: doc.data().response || 'Pending',
-        summary: doc.data().summary || '',
-        lastFollowUpDate: doc.data().lastFollowUpDate || '',
-       } as DataStoreEntry));
-      setDataEntries(allEntries);
-      replace(allEntries);
+      setDataEntries(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as DataStoreEntry)));
       setLoading(false);
     }, (error) => {
       console.error("Error fetching data:", error);
@@ -112,7 +82,7 @@ export default function DataStorePage() {
         unsubEntries();
         unsubCategories();
     }
-  }, [toast, replace]);
+  }, [toast]);
   
   const handleAddCategory = async () => {
     if (!newCategory.trim()) {
@@ -129,7 +99,7 @@ export default function DataStorePage() {
     }
   }
 
-  const handleAddEntrySubmit = async (data: DataStoreFormValues) => {
+  const onSubmit = async (data: DataStoreFormValues) => {
     try {
       const category = categories.find(c => c.id === data.categoryId);
       await addDoc(collection(db, 'data_store'), {
@@ -144,7 +114,7 @@ export default function DataStorePage() {
         title: 'Success!',
         description: 'New entry has been saved.',
       });
-      addEntryForm.reset();
+      form.reset();
     } catch (error) {
       console.error('Error saving data:', error);
       toast({
@@ -152,22 +122,6 @@ export default function DataStorePage() {
         description: 'Failed to save the new entry.',
         variant: 'destructive',
       });
-    }
-  };
-
-  const handleFollowUpUpdate = async (index: number) => {
-    const entryData = followUpForm.getValues(`entries.${index}`);
-    try {
-      const docRef = doc(db, 'data_store', entryData.id);
-      await updateDoc(docRef, {
-        response: entryData.response,
-        summary: entryData.summary,
-        lastFollowUpDate: entryData.lastFollowUpDate,
-      });
-      toast({ title: 'Success', description: `Entry for ${entryData.name} updated.` });
-    } catch (error) {
-        console.error('Error updating entry:', error);
-        toast({ title: 'Error', description: 'Failed to update entry.', variant: 'destructive' });
     }
   };
   
@@ -190,24 +144,19 @@ export default function DataStorePage() {
     }
   }
 
-  const entriesByCategory = (categoryId: string) => {
-    return fields.map((field, index) => ({ field, index }))
-                 .filter(({ field }) => field.categoryId === categoryId);
-  }
-
   return (
     <>
-    <div className="grid gap-6 lg:grid-cols-5">
-        <Card className="lg:col-span-2">
+    <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-1">
             <CardHeader>
                 <CardTitle>Add New Entry</CardTitle>
                 <CardDescription>Quickly add a name, phone, and pin code.</CardDescription>
             </CardHeader>
             <CardContent>
-                 <Form {...addEntryForm}>
-                    <form onSubmit={addEntryForm.handleSubmit(handleAddEntrySubmit)} className="space-y-4">
+                 <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                         <FormField
-                            control={addEntryForm.control}
+                            control={form.control}
                             name="name"
                             render={({ field }) => (
                                 <FormItem>
@@ -220,7 +169,7 @@ export default function DataStorePage() {
                             )}
                         />
                          <FormField
-                            control={addEntryForm.control}
+                            control={form.control}
                             name="phone"
                             render={({ field }) => (
                                 <FormItem>
@@ -233,7 +182,7 @@ export default function DataStorePage() {
                             )}
                         />
                          <FormField
-                            control={addEntryForm.control}
+                            control={form.control}
                             name="pincode"
                             render={({ field }) => (
                                 <FormItem>
@@ -246,7 +195,7 @@ export default function DataStorePage() {
                             )}
                         />
                         <FormField
-                            control={addEntryForm.control}
+                            control={form.control}
                             name="categoryId"
                             render={({ field }) => (
                                 <FormItem>
@@ -283,120 +232,56 @@ export default function DataStorePage() {
                             </div>
                         </div>
 
-                        <Button type="submit" className="w-full" disabled={addEntryForm.formState.isSubmitting}>
+                        <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
                             <Save className="mr-2 h-4 w-4" />
-                            {addEntryForm.formState.isSubmitting ? 'Saving...' : 'Save Entry'}
+                            {form.formState.isSubmitting ? 'Saving...' : 'Save Entry'}
                         </Button>
                     </form>
                  </Form>
             </CardContent>
         </Card>
 
-        <Card className="lg:col-span-3">
+        <Card className="lg:col-span-2">
             <CardHeader>
                 <CardTitle>Stored Data</CardTitle>
-                <CardDescription>List of all saved entries, grouped by category.</CardDescription>
+                <CardDescription>List of all saved entries.</CardDescription>
             </CardHeader>
             <CardContent>
                 {loading ? (
-                    <div className="space-y-2">
+                     <div className="space-y-4">
                         <Skeleton className="h-12 w-full" />
-                        <Skeleton className="h-12 w-full" />
-                        <Skeleton className="h-12 w-full" />
+                        <Skeleton className="h-20 w-full" />
+                        <Skeleton className="h-20 w-full" />
                     </div>
                 ) : (
-                    <FormProvider {...followUpForm}>
-                    <Accordion type="multiple" value={activeAccordion} onValueChange={setActiveAccordion} className="w-full">
-                       {categories.map((category) => (
-                         <AccordionItem value={category.id} key={category.id}>
-                            <AccordionTrigger>
-                                <div className="flex items-center gap-2">
-                                    <span>{category.name}</span>
-                                    <Badge variant="secondary">{entriesByCategory(category.id).length}</Badge>
-                                </div>
-                            </AccordionTrigger>
-                            <AccordionContent>
-                                 <div className="space-y-4">
-                                   {entriesByCategory(category.id).length > 0 ? (
-                                    entriesByCategory(category.id).map(({ field, index }) => (
-                                        <div key={field.id} className="p-4 border rounded-lg space-y-4">
-                                            <div className="flex justify-between items-start">
-                                                <div>
-                                                    <p className="font-semibold">{field.name}</p>
-                                                    <p className="text-sm text-muted-foreground">{field.phone} | Pincode: {field.pincode}</p>
-                                                    <p className="text-xs text-muted-foreground">
-                                                        Added on: {field.createdAt ? format(field.createdAt.toDate(), 'PP') : 'N/A'}
-                                                    </p>
-                                                </div>
-                                                <Button variant="destructive" size="icon" onClick={() => handleDeleteClick(field.id)}>
-                                                    <Trash2 className="h-4 w-4" />
-                                                </Button>
-                                            </div>
-                                            
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                <FormField
-                                                    control={followUpForm.control}
-                                                    name={`entries.${index}.response`}
-                                                    render={({ field: formField }) => (
-                                                        <FormItem className="space-y-3">
-                                                        <FormLabel>Patient Response</FormLabel>
-                                                        <FormControl>
-                                                            <RadioGroup
-                                                            onValueChange={formField.onChange}
-                                                            defaultValue={formField.value}
-                                                            className="flex space-x-4"
-                                                            >
-                                                            <FormItem className="flex items-center space-x-2 space-y-0">
-                                                                <FormControl><RadioGroupItem value="Positive" /></FormControl>
-                                                                <FormLabel className="font-normal">Positive</FormLabel>
-                                                            </FormItem>
-                                                            <FormItem className="flex items-center space-x-2 space-y-0">
-                                                                <FormControl><RadioGroupItem value="Negative" /></FormControl>
-                                                                <FormLabel className="font-normal">Negative</FormLabel>
-                                                            </FormItem>
-                                                            </RadioGroup>
-                                                        </FormControl>
-                                                        </FormItem>
-                                                    )}
-                                                    />
-                                                <FormField
-                                                    control={followUpForm.control}
-                                                    name={`entries.${index}.lastFollowUpDate`}
-                                                    render={({ field: formField }) => (
-                                                        <FormItem>
-                                                        <FormLabel>Follow-up Date</FormLabel>
-                                                        <FormControl>
-                                                            <Input type="date" {...formField}/>
-                                                        </FormControl>
-                                                        </FormItem>
-                                                    )}
-                                                />
-                                            </div>
-
-                                            <FormField
-                                                control={followUpForm.control}
-                                                name={`entries.${index}.summary`}
-                                                render={({ field: formField }) => (
-                                                    <FormItem>
-                                                    <FormLabel>Summary</FormLabel>
-                                                    <FormControl>
-                                                        <Textarea placeholder="e.g., Called for follow-up, patient is feeling better..." {...formField}/>
-                                                    </FormControl>
-                                                    </FormItem>
-                                                )}
-                                                />
-                                            <Button size="sm" onClick={() => handleFollowUpUpdate(index)}><Save className="mr-2 h-4 w-4"/>Save Update</Button>
-                                        </div>
-                                     ))
-                                   ) : (
-                                     <p className="text-center text-muted-foreground py-4">No entries in this category.</p>
-                                   )}
-                                </div>
-                            </AccordionContent>
-                         </AccordionItem>
-                       ))}
-                    </Accordion>
-                    </FormProvider>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Name</TableHead>
+                            <TableHead>Phone</TableHead>
+                            <TableHead>Pincode</TableHead>
+                             <TableHead>Category</TableHead>
+                            <TableHead>Date Added</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {dataEntries.map((entry) => (
+                            <TableRow key={entry.id}>
+                                <TableCell className="font-medium">{entry.name}</TableCell>
+                                <TableCell>{entry.phone}</TableCell>
+                                <TableCell>{entry.pincode}</TableCell>
+                                <TableCell>{entry.categoryName}</TableCell>
+                                <TableCell>{entry.createdAt ? format(entry.createdAt.toDate(), 'PP') : 'N/A'}</TableCell>
+                                <TableCell className="text-right">
+                                    <Button variant="ghost" size="icon" onClick={() => handleDeleteClick(entry.id)}>
+                                        <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
                 )}
             </CardContent>
         </Card>
