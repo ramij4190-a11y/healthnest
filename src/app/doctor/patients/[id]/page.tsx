@@ -417,7 +417,7 @@ export default function PatientDetailPage() {
             isOpen={isReportFormOpen}
             onOpenChange={setIsReportFormOpen}
             report={selectedReport}
-            patientId={patientId}
+            patient={patient}
             doctorId={loggedInDoctorId!}
             doctors={doctors}
             onFormSubmit={fetchPatientData}

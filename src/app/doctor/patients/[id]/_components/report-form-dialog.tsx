@@ -28,7 +28,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { collection, addDoc, updateDoc, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { PatientReport, Doctor } from '@/lib/types';
+import type { PatientReport, Doctor, Patient } from '@/lib/types';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Textarea } from '@/components/ui/textarea';
 import { PlusCircle, Save, Trash2, ChevronsUpDown, Check } from 'lucide-react';
@@ -67,7 +67,7 @@ interface ReportFormDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   report?: PatientReport | null;
-  patientId: string;
+  patient: Patient | null;
   doctorId: string;
   doctors: Doctor[];
   onFormSubmit: () => void;
@@ -77,7 +77,7 @@ export function ReportFormDialog({
   isOpen,
   onOpenChange,
   report,
-  patientId,
+  patient,
   doctorId,
   doctors,
   onFormSubmit,
@@ -118,7 +118,7 @@ export function ReportFormDialog({
         } else {
             form.reset({
                 title: '',
-                bp: '',
+                bp: patient?.bp || '',
                 hr: '',
                 spo2: '',
                 chiefComplaint: '',
@@ -130,9 +130,10 @@ export function ReportFormDialog({
             });
         }
     }
-  }, [report, form, isOpen]);
+  }, [report, patient, form, isOpen]);
   
   const onSubmit = async (data: ReportFormValues) => {
+    if (!patient) return;
     try {
       const submissionData = { ...data };
 
@@ -145,7 +146,7 @@ export function ReportFormDialog({
         // Add new report
          await addDoc(collection(db, 'patientreport'), {
             ...submissionData,
-            patientId: patientId,
+            patientId: patient.id,
             doctorId: doctorId,
             submittedDate: format(new Date(), 'yyyy-MM-dd'),
             attachmentUrl: '', 

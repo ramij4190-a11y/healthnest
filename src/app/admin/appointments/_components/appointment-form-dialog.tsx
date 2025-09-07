@@ -183,13 +183,6 @@ export function AppointmentFormDialog({
             return;
         }
       } else {
-          const patientQuery = query(collection(db, 'patient'), where('phone', '==', data.patientContact));
-          const existing = await getDocs(patientQuery);
-          if (!existing.empty) {
-              toast({ title: 'Error', description: 'A patient with this contact number already exists. Please use the "Existing Patient" option.', variant: 'destructive'});
-              return;
-          }
-
           const newPatientRef = doc(collection(db, 'patient'));
           patientId = newPatientRef.id;
           batch.set(newPatientRef, { 
