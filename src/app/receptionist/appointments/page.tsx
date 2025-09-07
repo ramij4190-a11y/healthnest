@@ -47,6 +47,7 @@ export default function ReceptionistAppointmentsPage() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<AppointmentStatus | 'All'>('Pending');
   const [filterDate, setFilterDate] = useState<string>('');
+  const [filterDoctor, setFilterDoctor] = useState<string>('All');
   const { toast } = useToast();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isVitalsOpen, setIsVitalsOpen] = useState(false);
@@ -138,14 +139,12 @@ export default function ReceptionistAppointmentsPage() {
   };
 
   const getFilteredAppointments = () => {
-    let filtered = appointments;
-    if (filter !== 'All') {
-        filtered = filtered.filter(a => a.status === filter);
-    }
-    if (filterDate) {
-        filtered = filtered.filter(a => a.appointmentDate === filterDate);
-    }
-    return filtered;
+    return appointments.filter(a => {
+        const statusMatch = filter === 'All' || a.status === filter;
+        const dateMatch = !filterDate || a.appointmentDate === filterDate;
+        const doctorMatch = filterDoctor === 'All' || a.doctorId === filterDoctor;
+        return statusMatch && dateMatch && doctorMatch;
+    });
   };
   
   const filteredAppointments = getFilteredAppointments();
@@ -243,7 +242,7 @@ export default function ReceptionistAppointmentsPage() {
               <PlusCircle className="mr-2 h-4 w-4" /> Create Appointment
             </Button>
         </div>
-        <div className="pt-4 flex items-center gap-4">
+        <div className="pt-4 flex flex-wrap items-center gap-4">
             <h3 className="text-sm font-medium">Filter by:</h3>
             <Select value={filter} onValueChange={(value) => setFilter(value as AppointmentStatus | 'All')}>
                 <SelectTrigger className="w-[180px]">
@@ -264,7 +263,18 @@ export default function ReceptionistAppointmentsPage() {
                 onChange={(e) => setFilterDate(e.target.value)}
                 className="w-[180px]"
             />
-            <Button variant="outline" onClick={() => setFilterDate('')}>Clear Date</Button>
+            <Select value={filterDoctor} onValueChange={setFilterDoctor}>
+                <SelectTrigger className="w-[180px]">
+                    <SelectValue placeholder="Select doctor" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="All">All Doctors</SelectItem>
+                    {doctors.map(d => (
+                        <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+            <Button variant="outline" onClick={() => { setFilterDate(''); setFilter('Pending'); setFilterDoctor('All'); }}>Clear Filters</Button>
         </div>
       </CardHeader>
       <CardContent>
