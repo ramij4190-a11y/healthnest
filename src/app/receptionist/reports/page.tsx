@@ -67,27 +67,27 @@ export default function ReceptionistReportsPage() {
     if (report.prescriptions && report.prescriptions.length > 0) {
         prescriptionsHtml = `
             <div style="margin-bottom: 5px;">
-              <h3 style="font-size: 14px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Advice</h3>
-              <table style="width: 100%; border-collapse: collapse; font-size: 10px;">
+              <h3 style="font-size: 12px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Advice</h3>
+              <table style="width: 100%; border-collapse: collapse; font-size: 9px;">
                   <thead>
                       <tr style="background-color: #f2f2f2;">
-                          <th style="padding: 4px; border: 1px solid #ddd; text-align: left; min-width: 120px;">Medicine</th>
-                          <th style="padding: 4px; border: 1px solid #ddd; text-align: left;">Dose</th>
-                          <th style="padding: 4px; border: 1px solid #ddd; text-align: left;">When</th>
-                          <th style="padding: 4px; border: 1px solid #ddd; text-align: left;">Frequency</th>
-                          <th style="padding: 4px; border: 1px solid #ddd; text-align: left;">Duration</th>
-                          <th style="padding: 4px; border: 1px solid #ddd; text-align: left; min-width: 120px;">Note</th>
+                          <th style="padding: 3px; border: 1px solid #ddd; text-align: left; min-width: 100px;">Medicine</th>
+                          <th style="padding: 3px; border: 1px solid #ddd; text-align: left;">Dose</th>
+                          <th style="padding: 3px; border: 1px solid #ddd; text-align: left;">When</th>
+                          <th style="padding: 3px; border: 1px solid #ddd; text-align: left;">Frequency</th>
+                          <th style="padding: 3px; border: 1px solid #ddd; text-align: left;">Duration</th>
+                          <th style="padding: 3px; border: 1px solid #ddd; text-align: left; min-width: 100px;">Note</th>
                       </tr>
                   </thead>
                   <tbody>
                       ${report.prescriptions.map(p => `
                           <tr>
-                              <td style="padding: 4px; border: 1px solid #ddd;">${p.medicine || ''}</td>
-                              <td style="padding: 4px; border: 1px solid #ddd;">${p.dose || ''}</td>
-                              <td style="padding: 4px; border: 1px solid #ddd;">${p.when || ''}</td>
-                              <td style="padding: 4px; border: 1px solid #ddd;">${p.frequently || ''}</td>
-                              <td style="padding: 4px; border: 1px solid #ddd;">${p.duration || ''}</td>
-                              <td style="padding: 4px; border: 1px solid #ddd;">${p.note || ''}</td>
+                              <td style="padding: 3px; border: 1px solid #ddd;">${p.medicine || ''}</td>
+                              <td style="padding: 3px; border: 1px solid #ddd;">${p.dose || ''}</td>
+                              <td style="padding: 3px; border: 1px solid #ddd;">${p.when || ''}</td>
+                              <td style="padding: 3px; border: 1px solid #ddd;">${p.frequently || ''}</td>
+                              <td style="padding: 3px; border: 1px solid #ddd;">${p.duration || ''}</td>
+                              <td style="padding: 3px; border: 1px solid #ddd;">${p.note || ''}</td>
                           </tr>
                       `).join('')}
                   </tbody>
@@ -100,7 +100,7 @@ export default function ReceptionistReportsPage() {
       <div style="font-family: Arial, sans-serif; color: black; width: 210mm; height: 297mm; margin: auto; background: white; display: flex; flex-direction: column;">
         <div style="height: 180px; width: 100%; flex-shrink: 0;"></div>
         <div style="flex-grow: 1; padding: 0 20px;">
-            <div style="text-align: right; font-size: 12px; margin-bottom: 20px;">
+            <div style="text-align: right; font-size: 11px; margin-bottom: 20px;">
                 <strong>Date:</strong> ${reportDate}
             </div>
             
@@ -108,46 +108,46 @@ export default function ReceptionistReportsPage() {
               <tbody>
                 <tr>
                   <td style="vertical-align: top; padding-right: 10px; width: 50%;">
-                    <h3 style="color: #333; font-size: 14px; margin: 0 0 5px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Doctor Details</h3>
-                    <p style="margin: 4px 0; font-size: 16px; font-weight: bold; color: hsl(var(--primary));">
+                    <h3 style="color: #333; font-size: 12px; margin: 0 0 5px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Doctor Details</h3>
+                    <p style="margin: 4px 0; font-size: 14px; font-weight: bold; color: hsl(var(--primary));">
                       ${doctor?.name || 'N/A'}
                     </p>
-                    <p style="margin: 4px 0; font-size: 12px; white-space: pre-wrap;">${doctor?.specialization || 'N/A'}</p>
+                    <p style="margin: 4px 0; font-size: 11px; white-space: pre-wrap;">${doctor?.specialization || 'N/A'}</p>
                   </td>
                   <td style="vertical-align: top; padding-left: 10px; width: 50%;">
-                    <h3 style="color: #333; font-size: 14px; margin: 0 0 5px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Patient Details</h3>
-                    <p style="margin: 4px 0; font-size: 12px;"><strong>Name:</strong> ${patient?.name || 'N/A'}</p>
-                    <p style="margin: 4px 0; font-size: 12px;"><strong>Age:</strong> ${patient?.age || 'N/A'}</p>
-                    <p style="margin: 4px 0; font-size: 12px;"><strong>Gender:</strong> ${patient?.gender || 'N/A'}</p>
-                    <p style="margin: 4px 0; font-size: 12px;"><strong>Phone:</strong> ${patient?.phone || 'N/A'}</p>
-                    <p style="margin: 4px 0; font-size: 12px;"><strong>City:</strong> ${patient?.city || 'N/A'}</p>
+                    <h3 style="color: #333; font-size: 12px; margin: 0 0 5px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Patient Details</h3>
+                    <p style="margin: 4px 0; font-size: 11px;"><strong>Name:</strong> ${patient?.name || 'N/A'}</p>
+                    <p style="margin: 4px 0; font-size: 11px;"><strong>Age:</strong> ${patient?.age || 'N/A'}</p>
+                    <p style="margin: 4px 0; font-size: 11px;"><strong>Gender:</strong> ${patient?.gender || 'N/A'}</p>
+                    <p style="margin: 4px 0; font-size: 11px;"><strong>Phone:</strong> ${patient?.phone || 'N/A'}</p>
+                    <p style="margin: 4px 0; font-size: 11px;"><strong>City:</strong> ${patient?.city || 'N/A'}</p>
                   </td>
                 </tr>
               </tbody>
             </table>
 
             <div style="margin-bottom: 5px;">
-              <h3 style="font-size: 14px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Vitals</h3>
-              <table style="width: 100%; font-size: 12px;">
+              <h3 style="font-size: 12px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Vitals</h3>
+              <table style="width: 100%; font-size: 11px;">
                 <tr>
-                  <td style="padding: 4px 0;"><strong>BP:</strong> ${report.bp || 'N/A'}</td>
-                  <td style="padding: 4px 0;"><strong>HR:</strong> ${report.hr || 'N/A'}</td>
-                  <td style="padding: 4px 0;"><strong>SpO2:</strong> ${report.spo2 || 'N/A'}</td>
-                  <td style="padding: 4px 0;"><strong>Weight:</strong> ${patient?.weight ? `${patient.weight} kg` : 'N/A'}</td>
-                  <td style="padding: 4px 0;"><strong>Age:</strong> ${patient?.age ? `${patient.age} yrs` : 'N/A'}</td>
+                  <td style="padding: 3px 0;"><strong>BP:</strong> ${report.bp || 'N/A'}</td>
+                  <td style="padding: 3px 0;"><strong>HR:</strong> ${report.hr || 'N/A'}</td>
+                  <td style="padding: 3px 0;"><strong>SpO2:</strong> ${report.spo2 || 'N/A'}</td>
+                  <td style="padding: 3px 0;"><strong>Weight:</strong> ${patient?.weight ? `${patient.weight} kg` : 'N/A'}</td>
+                  <td style="padding: 3px 0;"><strong>Age:</strong> ${patient?.age ? `${patient.age} yrs` : 'N/A'}</td>
                 </tr>
               </table>
             </div>
             
             <div style="margin-bottom: 5px;">
-              <h3 style="font-size: 14px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Chief Complaint & General Examination</h3>
-              <div style="white-space: pre-wrap; font-size: 12px; line-height: 1.6;">${report.chiefComplaint || ''}</div>
+              <h3 style="font-size: 12px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Chief Complaint & General Examination</h3>
+              <div style="white-space: pre-wrap; font-size: 11px; line-height: 1.5;">${report.chiefComplaint || ''}</div>
             </div>
 
             ${report.complaintNextPastHistory ? `
             <div style="margin-bottom: 5px;">
-              <h3 style="font-size: 14px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Complaint Next & Past History</h3>
-              <div style="white-space: pre-wrap; font-size: 12px; line-height: 1.6;">${report.complaintNextPastHistory}</div>
+              <h3 style="font-size: 12px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Complaint Next & Past History</h3>
+              <div style="white-space: pre-wrap; font-size: 11px; line-height: 1.5;">${report.complaintNextPastHistory}</div>
             </div>
             ` : ''}
             
@@ -155,22 +155,22 @@ export default function ReceptionistReportsPage() {
 
             ${report.followUpDays ? `
             <div style="margin-bottom: 5px;">
-              <h3 style="font-size: 14px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Next Follow-up</h3>
-              <p style="font-size: 12px;">After ${report.followUpDays} days</p>
+              <h3 style="font-size: 12px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Next Follow-up</h3>
+              <p style="font-size: 11px;">After ${report.followUpDays} days</p>
             </div>
             ` : ''}
             
             ${report.referredTo ? `
             <div style="margin-bottom: 5px;">
-              <h3 style="font-size: 14px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Referred To</h3>
-              <p style="font-size: 12px;">${report.referredTo}</p>
+              <h3 style="font-size: 12px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Referred To</h3>
+              <p style="font-size: 11px;">${report.referredTo}</p>
             </div>
             ` : ''}
 
             ${report.investigation ? `
             <div style="margin-bottom: 5px;">
-              <h3 style="font-size: 14px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Investigation</h3>
-              <div style="white-space: pre-wrap; font-size: 12px; line-height: 1.6;">${report.investigation}</div>
+              <h3 style="font-size: 12px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Investigation</h3>
+              <div style="white-space: pre-wrap; font-size: 11px; line-height: 1.5;">${report.investigation}</div>
             </div>
             ` : ''}
         </div>
@@ -204,7 +204,7 @@ export default function ReceptionistReportsPage() {
       const content = getReportHtmlContent(report, patient, doctor);
       const printWindow = window.open('', '_blank');
       printWindow?.document.write('<html><head><title>Print Report</title>');
-      printWindow?.document.write('<style>@media print { body { -webkit-print-color-adjust: exact; } @page { size: A4; margin: 0; } }</style>');
+      printWindow?.document.write('<style>body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } @page { size: A4; margin: 0; }</style>');
       printWindow?.document.write('</head><body>');
       printWindow?.document.write(content);
       printWindow?.document.write('</body></html>');
