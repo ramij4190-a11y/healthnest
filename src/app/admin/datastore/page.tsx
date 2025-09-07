@@ -2,7 +2,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useForm, useFieldArray, useWatch } from 'react-hook-form';
+import { useForm, useFieldArray, FormProvider } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -35,6 +35,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
 
 const dataStoreSchema = z.object({
   name: z.string().min(1, 'Name is required.'),
@@ -304,6 +305,7 @@ export default function DataStorePage() {
                         <Skeleton className="h-12 w-full" />
                     </div>
                 ) : (
+                    <FormProvider {...followUpForm}>
                     <Accordion type="multiple" value={activeAccordion} onValueChange={setActiveAccordion} className="w-full">
                        {categories.map((category) => (
                          <AccordionItem value={category.id} key={category.id}>
@@ -394,6 +396,7 @@ export default function DataStorePage() {
                          </AccordionItem>
                        ))}
                     </Accordion>
+                    </FormProvider>
                 )}
             </CardContent>
         </Card>
