@@ -1,0 +1,329 @@
+
+'use client';
+
+import { useEffect, useState } from 'react';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+  } from "@/components/ui/collapsible"
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { collection, onSnapshot, query } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { Doctor, Appointment, DoctorPayment, DoctorPaymentSummary } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/hooks/use-toast';
+import { format, parseISO, startOfDay, endOfDay, isValid } from 'date-fns';
+import { ChevronsUpDown, History, Receipt, DollarSign, Wallet, LineChart } from 'lucide-react';
+import { PaymentUpdateDialog } from '@/app/admin/payments/_components/payment-update-dialog';
+
+export default function ReceptionistPaymentsPage() {
+  const [allDoctors, setAllDoctors] = useState<Doctor[]>([]);
+  const [allAppointments, setAllAppointments] = useState<Appointment[]>([]);
+  const [allPayments, setAllPayments] = useState<DoctorPayment[]>([]);
+  const [paymentSummaries, setPaymentSummaries] = useState<DoctorPaymentSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [selectedDoctorSummary, setSelectedDoctorSummary] = useState<DoctorPaymentSummary | null>(null);
+  const { toast } = useToast();
+  
+  const [dateRange, setDateRange] = useState<{ start: Date; end: Date } | null>(null);
+  const [paymentDateForDialog, setPaymentDateForDialog] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
+
+  useEffect(() => {
+    setLoading(true);
+
+    const qDoctors = query(collection(db, 'doctor'));
+    const qAppointments = query(collection(db, 'appointment'));
+    const qPayments = query(collection(db, 'doctor_payments'));
+
+    const unsubDoctors = onSnapshot(qDoctors, (snapshot) => setAllDoctors(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor))));
+    const unsubAppointments = onSnapshot(qAppointments, (snapshot) => setAllAppointments(snapshot.docs.map(doc => doc.data() as Appointment)));
+    const unsubPayments = onSnapshot(qPayments, (snapshot) => {
+        setAllPayments(snapshot.docs.map(doc => ({id: doc.id, ...doc.data() } as DoctorPayment)));
+        setLoading(false);
+    }, (error) => {
+        console.error("Error fetching payments:", error);
+        toast({ title: "Error", description: "Could not fetch payment data.", variant: "destructive" });
+        setLoading(false);
+    });
+
+    return () => {
+      unsubDoctors();
+      unsubAppointments();
+      unsubPayments();
+    };
+  }, [toast]);
+  
+  useEffect(() => {
+    const now = new Date();
+    setDateRange({ start: startOfDay(now), end: endOfDay(now) });
+    setPaymentDateForDialog(format(now, 'yyyy-MM-dd'));
+  }, []);
+
+
+  useEffect(() => {
+    if (loading || !dateRange) return;
+
+    const filteredAppointments = allAppointments.filter(a => {
+        const appointmentDate = parseISO(a.appointmentDate);
+        return a.status === 'Completed' && isValid(appointmentDate) &&
+               appointmentDate >= dateRange.start && appointmentDate <= dateRange.end;
+    });
+    
+    const filteredPayments = allPayments.filter(p => {
+        const paymentDate = parseISO(p.date);
+        return isValid(paymentDate) && paymentDate >= dateRange.start && paymentDate <= dateRange.end;
+    });
+
+    const summaries = allDoctors.map(doctor => {
+        const doctorAppointments = filteredAppointments.filter(a => a.doctorId === doctor.id);
+        const totalAppointments = doctorAppointments.length;
+        
+        const totalFees = totalAppointments * ((doctor.fees || 0) + (doctor.clinicShare || 0));
+        const totalClinicShare = totalAppointments * (doctor.clinicShare || 0);
+        const totalNetEarnings = totalFees - totalClinicShare;
+
+        const doctorPayments = filteredPayments.filter(p => p.doctorId === doctor.id);
+        const totalPaid = doctorPayments.reduce((acc, p) => acc + p.amountPaid, 0);
+        const totalDue = totalNetEarnings - totalPaid;
+        
+        const sortedPayments = allPayments
+            .filter(p => p.doctorId === doctor.id)
+            .sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+            
+        const lastPaymentDate = sortedPayments.length > 0 ? sortedPayments[0].date : null;
+
+        return {
+            doctor,
+            totalAppointments,
+            totalFees,
+            totalClinicShare,
+            totalNetEarnings,
+            totalPaid,
+            totalDue,
+            lastPaymentDate,
+            paymentHistory: sortedPayments,
+        };
+    });
+
+    setPaymentSummaries(summaries);
+
+  }, [allDoctors, allAppointments, allPayments, dateRange, loading]);
+  
+  const handleUpdateClick = (summary: DoctorPaymentSummary) => {
+    const allTimeAppointments = allAppointments.filter(a => a.status === 'Completed' && a.doctorId === summary.doctor.id);
+    const allTimeTotalFees = allTimeAppointments.length * ((summary.doctor.fees || 0) + (summary.doctor.clinicShare || 0));
+    const allTimeTotalNetEarnings = allTimeTotalFees - (allTimeAppointments.length * (summary.doctor.clinicShare || 0));
+    
+    const allTimePayments = allPayments.filter(p => p.doctorId === summary.doctor.id);
+    const allTimeTotalPaid = allTimePayments.reduce((acc, p) => acc + p.amountPaid, 0);
+
+    const allTimeSummary = {
+        ...summary,
+        totalNetEarnings: allTimeTotalNetEarnings,
+        totalPaid: allTimeTotalPaid,
+        totalDue: allTimeTotalNetEarnings - allTimeTotalPaid,
+    }
+
+    setSelectedDoctorSummary(allTimeSummary);
+    setIsFormOpen(true);
+  }
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+    }).format(amount || 0);
+  };
+    
+  const totalGrossRevenue = paymentSummaries.reduce((acc, s) => acc + s.totalFees, 0);
+  const totalClinicEarnings = paymentSummaries.reduce((acc, s) => acc + s.totalClinicShare, 0);
+  const totalDoctorEarnings = paymentSummaries.reduce((acc, s) => acc + s.totalNetEarnings, 0);
+  const totalDoctorDue = paymentSummaries.reduce((acc, s) => acc + s.totalDue, 0);
+
+  if (loading) {
+    return (
+        <Card>
+            <CardHeader><Skeleton className="h-8 w-1/4" /><Skeleton className="h-4 w-1/2" /></CardHeader>
+            <CardContent><div className="space-y-4"><Skeleton className="h-12 w-full" /><Skeleton className="h-20 w-full" /><Skeleton className="h-20 w-full" /></div></CardContent>
+        </Card>
+    );
+  }
+
+  return (
+    <>
+    <div className="flex flex-col gap-6">
+    <Card>
+        <CardHeader>
+            <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+                <div>
+                    <CardTitle>Today's Financial Overview</CardTitle>
+                    <CardDescription>Track clinic and doctor earnings for today.</CardDescription>
+                </div>
+            </div>
+        </CardHeader>
+        <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+           <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Gross Revenue</CardTitle>
+                <DollarSign className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{formatCurrency(totalGrossRevenue)}</div>
+                <p className="text-xs text-muted-foreground">Total fees for today</p>
+              </CardContent>
+            </Card>
+             <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Clinic Earnings</CardTitle>
+                <Wallet className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{formatCurrency(totalClinicEarnings)}</div>
+                <p className="text-xs text-muted-foreground">Clinic's share for today</p>
+              </CardContent>
+            </Card>
+             <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Doctor Earnings</CardTitle>
+                 <LineChart className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-green-600">{formatCurrency(totalDoctorEarnings)}</div>
+                <p className="text-xs text-muted-foreground">Net doctor earnings for today</p>
+              </CardContent>
+            </Card>
+             <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Due to Doctors</CardTitle>
+                 <Receipt className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-destructive">{formatCurrency(totalDoctorDue)}</div>
+                <p className="text-xs text-muted-foreground">Outstanding payments for today</p>
+              </CardContent>
+            </Card>
+        </CardContent>
+    </Card>
+
+    <Card>
+      <CardHeader>
+        <CardTitle>Doctor Payment Breakdown</CardTitle>
+        <CardDescription>
+            Earnings and payment status for each doctor for today.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Sr. No.</TableHead>
+              <TableHead>Doctor</TableHead>
+              <TableHead className="text-right">Net Earnings</TableHead>
+              <TableHead className="text-right">Paid Amount</TableHead>
+              <TableHead className="text-right">Due Amount</TableHead>
+              <TableHead>Last Payment Date</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {paymentSummaries.map((summary, index) => (
+              <Collapsible asChild key={summary.doctor.id} className='group'>
+                <>
+                  <TableRow>
+                    <TableCell>{index + 1}</TableCell>
+                    <TableCell className="font-medium">{summary.doctor.name}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(summary.totalNetEarnings)}</TableCell>
+                    <TableCell className="text-right text-green-600">{formatCurrency(summary.totalPaid)}</TableCell>
+                    <TableCell className="text-right font-semibold text-destructive">{formatCurrency(summary.totalDue)}</TableCell>
+                    <TableCell>
+                        {summary.lastPaymentDate ? format(parseISO(summary.lastPaymentDate), 'PP') : 'N/A'}
+                    </TableCell>
+                    <TableCell className="text-right flex items-center justify-end gap-2">
+                        <Button size="sm" onClick={() => handleUpdateClick(summary)}>
+                            <Receipt className="mr-2 h-4 w-4" />
+                            Record Payment
+                        </Button>
+                        {summary.paymentHistory.length > 0 && (
+                            <CollapsibleTrigger asChild>
+                                <Button variant="outline" size="icon" className="h-9 w-9">
+                                    <ChevronsUpDown className="h-4 w-4" />
+                                    <span className="sr-only">Toggle History</span>
+                                </Button>
+                            </CollapsibleTrigger>
+                        )}
+                    </TableCell>
+                  </TableRow>
+                  {summary.paymentHistory.length > 0 && (
+                    <CollapsibleContent asChild>
+                        <TableRow>
+                            <TableCell colSpan={7} className="p-0">
+                                <div className="p-4 bg-muted/50">
+                                    <div className="flex items-center gap-2 mb-2">
+                                      <History className="h-5 w-5" />
+                                      <h4 className="font-semibold">Full Payment History for {summary.doctor.name}</h4>
+                                    </div>
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>Sr. No.</TableHead>
+                                                <TableHead>Date</TableHead>
+                                                <TableHead className="text-right">Amount Paid</TableHead>
+                                                <TableHead className="text-right">Remaining Due After Txn</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {summary.paymentHistory.map((p, pIndex) => (
+                                                <TableRow key={p.id}>
+                                                    <TableCell>{pIndex + 1}</TableCell>
+                                                    <TableCell>{format(parseISO(p.date), 'Pp')}</TableCell>
+                                                    <TableCell className="text-right">{formatCurrency(p.amountPaid)}</TableCell>
+                                                    <TableCell className="text-right font-medium text-destructive">{formatCurrency(p.remainingDue)}</TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            </TableCell>
+                        </TableRow>
+                    </CollapsibleContent>
+                  )}
+                </>
+              </Collapsible>
+            ))}
+            {paymentSummaries.length === 0 && (
+                <TableRow>
+                    <TableCell colSpan={7} className="text-center h-24">No doctor data or payments for today.</TableCell>
+                </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+    </div>
+    <PaymentUpdateDialog
+        isOpen={isFormOpen}
+        onOpenChange={setIsFormOpen}
+        summary={selectedDoctorSummary}
+        paymentDate={paymentDateForDialog}
+        onFormSubmit={() => setIsFormOpen(false)}
+    />
+    </>
+  );
+}
