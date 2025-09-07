@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -136,6 +137,7 @@ export default function PatientsPage() {
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>Sr. No.</TableHead>
               <TableHead>Name</TableHead>
               <TableHead>Email</TableHead>
               <TableHead>Phone</TableHead>
@@ -146,12 +148,13 @@ export default function PatientsPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {patients.map((patient) => {
+            {patients.map((patient, index) => {
               const doctor = doctors.find(
                 (d) => d.id === patient.assignedDoctorId
               );
               return (
                 <TableRow key={patient.id}>
+                  <TableCell>{index + 1}</TableCell>
                   <TableCell className="font-medium">
                     <div className="flex items-center gap-3">
                       <Avatar>

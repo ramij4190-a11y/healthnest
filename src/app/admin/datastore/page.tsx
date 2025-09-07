@@ -257,6 +257,7 @@ export default function DataStorePage() {
                 <Table>
                     <TableHeader>
                         <TableRow>
+                            <TableHead>Sr. No.</TableHead>
                             <TableHead>Name</TableHead>
                             <TableHead>Phone</TableHead>
                             <TableHead>Pincode</TableHead>
@@ -266,8 +267,9 @@ export default function DataStorePage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {dataEntries.map((entry) => (
+                        {dataEntries.map((entry, index) => (
                             <TableRow key={entry.id}>
+                                <TableCell>{index + 1}</TableCell>
                                 <TableCell className="font-medium">{entry.name}</TableCell>
                                 <TableCell>{entry.phone}</TableCell>
                                 <TableCell>{entry.pincode}</TableCell>

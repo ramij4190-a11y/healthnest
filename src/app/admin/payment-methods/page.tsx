@@ -221,6 +221,7 @@ export default function PaymentMethodsPage() {
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>Sr. No.</TableHead>
               <TableHead>Patient</TableHead>
               <TableHead>Doctor</TableHead>
               <TableHead>Date</TableHead>
@@ -230,10 +231,11 @@ export default function PaymentMethodsPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredAppointments.map((appointment) => {
+            {filteredAppointments.map((appointment, index) => {
               const doctor = doctors.find(d => d.id === appointment.doctorId);
               return (
                 <TableRow key={appointment.id}>
+                    <TableCell>{index + 1}</TableCell>
                     <TableCell className="font-medium">{appointment.patientName}</TableCell>
                     <TableCell>{doctor?.name || 'N/A'}</TableCell>
                     <TableCell>{appointment.appointmentDate}</TableCell>
@@ -251,7 +253,7 @@ export default function PaymentMethodsPage() {
             })}
             {filteredAppointments.length === 0 && (
                 <TableRow>
-                    <TableCell colSpan={6} className="text-center h-24">No payments recorded for the selected period.</TableCell>
+                    <TableCell colSpan={7} className="text-center h-24">No payments recorded for the selected period.</TableCell>
                 </TableRow>
             )}
           </TableBody>

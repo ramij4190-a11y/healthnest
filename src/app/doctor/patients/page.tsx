@@ -104,6 +104,7 @@ export default function DoctorPatientsPage() {
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>Sr. No.</TableHead>
               <TableHead>Name</TableHead>
               <TableHead>Gender</TableHead>
               <TableHead>Age</TableHead>
@@ -115,8 +116,9 @@ export default function DoctorPatientsPage() {
           </TableHeader>
           <TableBody>
             {myPatients.length > 0 ? (
-              myPatients.map((patient) => (
+              myPatients.map((patient, index) => (
                   <TableRow key={patient.id}>
+                    <TableCell>{index + 1}</TableCell>
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-3">
                         <Avatar>
@@ -142,7 +144,7 @@ export default function DoctorPatientsPage() {
               ))
             ) : (
                 <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
+                    <TableCell colSpan={6} className="h-24 text-center">
                         You have no patients assigned to you yet.
                     </TableCell>
                 </TableRow>

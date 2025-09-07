@@ -335,13 +335,15 @@ export default function PatientDetailPage() {
                  <Table>
                     <TableHeader>
                         <TableRow>
+                            <TableHead>Sr. No.</TableHead>
                             <TableHead>Date</TableHead>
                             <TableHead>Status</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {patientAppointments.map(app => (
+                        {patientAppointments.map((app, index) => (
                             <TableRow key={app.id}>
+                                <TableCell>{index + 1}</TableCell>
                                 <TableCell>{app.appointmentDate}</TableCell>
                                 <TableCell>
                                     <Badge variant={app.status === 'Completed' ? 'default' : app.status === 'Pending' ? 'secondary' : 'destructive'} className={app.status === 'Completed' ? 'bg-green-500/80 text-white' : ''}>{app.status}</Badge>
@@ -372,6 +374,7 @@ export default function PatientDetailPage() {
                  <Table>
                     <TableHeader>
                         <TableRow>
+                            <TableHead>Sr. No.</TableHead>
                             <TableHead>Date</TableHead>
                             <TableHead>Title</TableHead>
                             <TableHead>Doctor</TableHead>
@@ -379,10 +382,11 @@ export default function PatientDetailPage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {patientReports.map(report => {
+                        {patientReports.map((report, index) => {
                           const doctor = doctors.find(d => d.id === report.doctorId);
                           return (
                             <TableRow key={report.id}>
+                                <TableCell>{index + 1}</TableCell>
                                 <TableCell>{report.submittedDate}</TableCell>
                                 <TableCell className="font-medium flex items-center gap-2"><FileText className="h-4 w-4 text-muted-foreground" />{report.title}</TableCell>
                                 <TableCell>{doctor?.name || 'N/A'}</TableCell>
@@ -405,7 +409,7 @@ export default function PatientDetailPage() {
                         })}
                         {patientReports.length === 0 && (
                             <TableRow>
-                                <TableCell colSpan={4} className="h-24 text-center">No reports have been submitted for this patient.</TableCell>
+                                <TableCell colSpan={5} className="h-24 text-center">No reports have been submitted for this patient.</TableCell>
                             </TableRow>
                         )}
                     </TableBody>

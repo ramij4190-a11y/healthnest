@@ -129,6 +129,7 @@ export default function DoctorsPage() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>Sr. No.</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Specialization</TableHead>
                 <TableHead>Email</TableHead>
@@ -139,8 +140,9 @@ export default function DoctorsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {doctors.map((doctor) => (
+              {doctors.map((doctor, index) => (
                 <TableRow key={doctor.id}>
+                  <TableCell>{index + 1}</TableCell>
                   <TableCell className="font-medium">
                     <div className="flex items-center gap-3">
                       <Avatar>
@@ -203,5 +205,3 @@ export default function DoctorsPage() {
     </>
   );
 }
-
-    

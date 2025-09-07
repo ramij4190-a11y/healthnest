@@ -208,6 +208,7 @@ export default function DoctorDashboard() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>Sr. No.</TableHead>
                 <TableHead>Patient</TableHead>
                 <TableHead>Date & Time</TableHead>
                 <TableHead>Reason</TableHead>
@@ -216,9 +217,10 @@ export default function DoctorDashboard() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {upcomingAppointments.length > 0 ? upcomingAppointments.map((appointment) => {
+              {upcomingAppointments.length > 0 ? upcomingAppointments.map((appointment, index) => {
                 return (
                   <TableRow key={appointment.id}>
+                    <TableCell>{index + 1}</TableCell>
                     <TableCell className="font-medium">{appointment.patientName}</TableCell>
                     <TableCell>
                       {appointment.appointmentDate}{appointment.appointmentTime ? ` @ ${appointment.appointmentTime}`: ''}
@@ -247,7 +249,7 @@ export default function DoctorDashboard() {
                 );
               }) : (
                 <TableRow>
-                    <TableCell colSpan={5} className="text-center">No upcoming appointments.</TableCell>
+                    <TableCell colSpan={6} className="text-center">No upcoming appointments.</TableCell>
                 </TableRow>
               )}
             </TableBody>

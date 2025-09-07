@@ -351,13 +351,14 @@ export default function AdminDashboard() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead>Sr. No.</TableHead>
                   <TableHead>Patient</TableHead>
                   <TableHead>Doctor</TableHead>
                   <TableHead>Status</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {recentAppointments.length > 0 ? recentAppointments.map((appointment) => {
+                {recentAppointments.length > 0 ? recentAppointments.map((appointment, index) => {
                   const patient = patients.find(
                     (p) => p.id === appointment.patientId
                   );
@@ -366,6 +367,7 @@ export default function AdminDashboard() {
                   );
                   return (
                     <TableRow key={appointment.id}>
+                      <TableCell>{index + 1}</TableCell>
                       <TableCell>
                         <div className="font-medium">{patient?.name}</div>
                         <div className="text-sm text-muted-foreground">
@@ -391,7 +393,7 @@ export default function AdminDashboard() {
                   );
                 }) : (
                   <TableRow>
-                    <TableCell colSpan={3} className="text-center">No recent appointments.</TableCell>
+                    <TableCell colSpan={4} className="text-center">No recent appointments.</TableCell>
                   </TableRow>
                 )}
               </TableBody>

@@ -37,7 +37,7 @@ import { db } from '@/lib/firebase';
 import type { Appointment, Patient, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from "@/hooks/use-toast"
-import { format, isWithinInterval, startOfMonth, endOfMonth, startOfWeek, endOfWeek, startOfDay } from 'date-fns';
+import { format, isWithinInterval, startOfMonth, endOfMonth, startOfWeek, endOfWeek, startOfDay, parseISO } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type ChartTimeRange = 'month' | 'week' | 'day';
@@ -114,7 +114,7 @@ export default function ReceptionistDashboard() {
     return doctors.map((doctor) => ({
       name: doctor.name.replace('Dr. ', ''),
       appointments: appointments.filter(
-        (a) => a.doctorId === doctor.id && a.status === 'Completed' && isWithinInterval(new Date(a.appointmentDate), interval)
+        (a) => a.doctorId === doctor.id && a.status === 'Completed' && isWithinInterval(parseISO(a.appointmentDate), interval)
       ).length,
     }));
   };
@@ -236,18 +236,20 @@ export default function ReceptionistDashboard() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead>Sr. No.</TableHead>
                   <TableHead>Patient</TableHead>
                   <TableHead>Doctor</TableHead>
                   <TableHead>Status</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {recentAppointments.length > 0 ? recentAppointments.map((appointment) => {
+                {recentAppointments.length > 0 ? recentAppointments.map((appointment, index) => {
                   const doctor = doctors.find(
                     (d) => d.id === appointment.doctorId
                   );
                   return (
                     <TableRow key={appointment.id}>
+                      <TableCell>{index + 1}</TableCell>
                       <TableCell>
                         <div className="font-medium">{appointment.patientName}</div>
                         <div className="text-sm text-muted-foreground">
@@ -273,7 +275,7 @@ export default function ReceptionistDashboard() {
                   );
                 }) : (
                   <TableRow>
-                    <TableCell colSpan={3} className="text-center">No recent appointments.</TableCell>
+                    <TableCell colSpan={4} className="text-center">No recent appointments.</TableCell>
                   </TableRow>
                 )}
               </TableBody>

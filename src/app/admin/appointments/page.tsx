@@ -302,6 +302,7 @@ export default function AppointmentsPage() {
          <Table>
             <TableHeader>
                 <TableRow>
+                <TableHead>Sr. No.</TableHead>
                 <TableHead>Patient</TableHead>
                 <TableHead>Doctor</TableHead>
                 <TableHead>Date & Time</TableHead>
@@ -314,6 +315,7 @@ export default function AppointmentsPage() {
                 {loading ? (
                     Array.from({ length: 5 }).map((_, i) => (
                         <TableRow key={i}>
+                            <TableCell><Skeleton className="h-5 w-8" /></TableCell>
                             <TableCell><Skeleton className="h-5 w-32" /></TableCell>
                             <TableCell><Skeleton className="h-5 w-32" /></TableCell>
                             <TableCell><Skeleton className="h-5 w-24" /></TableCell>
@@ -324,14 +326,15 @@ export default function AppointmentsPage() {
                     ))
                 ) : filteredAppointments.length === 0 ? (
                     <TableRow>
-                        <TableCell colSpan={6} className="text-center h-24">No appointments found for this filter.</TableCell>
+                        <TableCell colSpan={7} className="text-center h-24">No appointments found for this filter.</TableCell>
                     </TableRow>
                 ) : (
-                    filteredAppointments.map((appointment) => {
+                    filteredAppointments.map((appointment, index) => {
                     const doctor = doctors.find((d) => d.id === appointment.doctorId);
                     const patient = patients.find((p) => p.id === appointment.patientId);
                     return (
                         <TableRow key={appointment.id}>
+                        <TableCell>{index + 1}</TableCell>
                         <TableCell className="font-medium">
                             <div>{appointment.patientName}</div>
                             <div className="text-sm text-muted-foreground">{appointment.patientContact}</div>

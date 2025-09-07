@@ -269,6 +269,7 @@ export default function ReportsPage() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>Sr. No.</TableHead>
                 <TableHead>Date</TableHead>
                 <TableHead>Patient</TableHead>
                 <TableHead>Doctor</TableHead>
@@ -277,11 +278,12 @@ export default function ReportsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredReports.map((report) => {
+              {filteredReports.map((report, index) => {
                 const patient = patients.find((p) => p.id === report.patientId);
                 const doctor = doctors.find((d) => d.id === report.doctorId);
                 return (
                   <TableRow key={report.id}>
+                    <TableCell>{index + 1}</TableCell>
                     <TableCell>{report.submittedDate}</TableCell>
                     <TableCell className="font-medium">{patient?.name}</TableCell>
                     <TableCell>{doctor?.name}</TableCell>
@@ -301,7 +303,7 @@ export default function ReportsPage() {
               })}
               {filteredReports.length === 0 && (
                  <TableRow>
-                    <TableCell colSpan={5} className="text-center h-24">No reports found for this filter.</TableCell>
+                    <TableCell colSpan={6} className="text-center h-24">No reports found for this filter.</TableCell>
                 </TableRow>
               )}
             </TableBody>

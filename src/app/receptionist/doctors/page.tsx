@@ -79,6 +79,7 @@ export default function ReceptionistDoctorsPage() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>Sr. No.</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Specialization</TableHead>
                 <TableHead>Email</TableHead>
@@ -87,8 +88,9 @@ export default function ReceptionistDoctorsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {doctors.map((doctor) => (
+              {doctors.map((doctor, index) => (
                 <TableRow key={doctor.id}>
+                  <TableCell>{index + 1}</TableCell>
                   <TableCell className="font-medium">
                     <div className="flex items-center gap-3">
                       <Avatar>
@@ -117,5 +119,3 @@ export default function ReceptionistDoctorsPage() {
     </>
   );
 }
-
-    

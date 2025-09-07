@@ -173,6 +173,7 @@ export default function DoctorAppointmentsPage() {
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>Sr. No.</TableHead>
               <TableHead>Patient</TableHead>
               <TableHead>Contact</TableHead>
               <TableHead>Date & Time</TableHead>
@@ -182,8 +183,9 @@ export default function DoctorAppointmentsPage() {
           </TableHeader>
           <TableBody>
             {filteredAppointments.length > 0 ? (
-              filteredAppointments.map((appointment) => (
+              filteredAppointments.map((appointment, index) => (
                 <TableRow key={appointment.id}>
+                  <TableCell>{index + 1}</TableCell>
                   <TableCell className="font-medium">
                      <Link href={`/doctor/patients/${appointment.patientId}`} className="hover:underline">{appointment.patientName}</Link>
                   </TableCell>
@@ -221,7 +223,7 @@ export default function DoctorAppointmentsPage() {
               ))
             ) : (
                 <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
+                    <TableCell colSpan={6} className="h-24 text-center">
                       No paid appointments found for this filter.
                     </TableCell>
                 </TableRow>

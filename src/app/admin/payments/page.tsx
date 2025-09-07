@@ -325,6 +325,7 @@ export default function PaymentsPage() {
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>Sr. No.</TableHead>
               <TableHead>Doctor</TableHead>
               <TableHead className="text-right">Net Earnings</TableHead>
               <TableHead className="text-right">Paid Amount</TableHead>
@@ -334,10 +335,11 @@ export default function PaymentsPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {paymentSummaries.map((summary) => (
+            {paymentSummaries.map((summary, index) => (
               <Collapsible asChild key={summary.doctor.id} className='group'>
                 <>
                   <TableRow>
+                    <TableCell>{index + 1}</TableCell>
                     <TableCell className="font-medium">{summary.doctor.name}</TableCell>
                     <TableCell className="text-right">{formatCurrency(summary.totalNetEarnings)}</TableCell>
                     <TableCell className="text-right text-green-600">{formatCurrency(summary.totalPaid)}</TableCell>
@@ -363,7 +365,7 @@ export default function PaymentsPage() {
                   {summary.paymentHistory.length > 0 && (
                     <CollapsibleContent asChild>
                         <TableRow>
-                            <TableCell colSpan={6} className="p-0">
+                            <TableCell colSpan={7} className="p-0">
                                 <div className="p-4 bg-muted/50">
                                     <div className="flex items-center gap-2 mb-2">
                                       <History className="h-5 w-5" />
@@ -372,14 +374,16 @@ export default function PaymentsPage() {
                                     <Table>
                                         <TableHeader>
                                             <TableRow>
+                                                <TableHead>Sr. No.</TableHead>
                                                 <TableHead>Date</TableHead>
                                                 <TableHead className="text-right">Amount Paid</TableHead>
                                                 <TableHead className="text-right">Remaining Due After Txn</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {summary.paymentHistory.map(p => (
+                                            {summary.paymentHistory.map((p, pIndex) => (
                                                 <TableRow key={p.id}>
+                                                    <TableCell>{pIndex + 1}</TableCell>
                                                     <TableCell>{format(parseISO(p.date), 'Pp')}</TableCell>
                                                     <TableCell className="text-right">{formatCurrency(p.amountPaid)}</TableCell>
                                                     <TableCell className="text-right font-medium text-destructive">{formatCurrency(p.remainingDue)}</TableCell>

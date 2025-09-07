@@ -219,6 +219,7 @@ export default function DoctorEarningsPage() {
             <Table>
                 <TableHeader>
                     <TableRow>
+                        <TableHead>Sr. No.</TableHead>
                         <TableHead>Date & Time</TableHead>
                         <TableHead>Year</TableHead>
                         <TableHead className="text-right">Amount Paid</TableHead>
@@ -226,8 +227,9 @@ export default function DoctorEarningsPage() {
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {paymentHistory.length > 0 ? paymentHistory.map(p => (
+                    {paymentHistory.length > 0 ? paymentHistory.map((p, index) => (
                         <TableRow key={p.id}>
+                            <TableCell>{index + 1}</TableCell>
                             <TableCell>{format(parseISO(p.date), 'dd-MM-yyyy HH:mm')}</TableCell>
                             <TableCell>{p.year}</TableCell>
                             <TableCell className="text-right font-medium text-green-600">{formatCurrency(p.amountPaid)}</TableCell>
@@ -235,7 +237,7 @@ export default function DoctorEarningsPage() {
                         </TableRow>
                     )) : (
                         <TableRow>
-                            <TableCell colSpan={4} className="text-center">No payment history found.</TableCell>
+                            <TableCell colSpan={5} className="text-center">No payment history found.</TableCell>
                         </TableRow>
                     )}
                 </TableBody>
@@ -245,5 +247,3 @@ export default function DoctorEarningsPage() {
     </div>
   );
 }
-
-    
