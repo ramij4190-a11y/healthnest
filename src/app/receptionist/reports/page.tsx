@@ -133,6 +133,8 @@ export default function ReceptionistReportsPage() {
                   <td style="padding: 4px 0;"><strong>BP:</strong> ${report.bp || 'N/A'}</td>
                   <td style="padding: 4px 0;"><strong>HR:</strong> ${report.hr || 'N/A'}</td>
                   <td style="padding: 4px 0;"><strong>SpO2:</strong> ${report.spo2 || 'N/A'}</td>
+                  <td style="padding: 4px 0;"><strong>Weight:</strong> ${patient?.weight ? `${patient.weight} kg` : 'N/A'}</td>
+                  <td style="padding: 4px 0;"><strong>Age:</strong> ${patient?.age ? `${patient.age} yrs` : 'N/A'}</td>
                 </tr>
               </table>
             </div>
