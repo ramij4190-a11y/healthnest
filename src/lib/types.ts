@@ -121,6 +121,9 @@ export type DataStoreEntry = {
     categoryId: string;
     categoryName: string;
     createdAt: any;
+    response: 'Positive' | 'Negative' | 'Pending';
+    summary: string;
+    lastFollowUpDate: string;
 }
 
 export type DataStoreCategory = {
