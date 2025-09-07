@@ -21,6 +21,7 @@ import {
   Database,
   CreditCard,
   PhoneForwarded,
+  CalendarCheck,
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import Link from 'next/link';
@@ -35,6 +36,7 @@ const menuItems = [
   { href: '/admin/payment-methods', label: 'Payment Methods', icon: CreditCard },
   { href: '/admin/datastore', label: 'Data Store', icon: Database },
   { href: '/admin/follow-ups', label: 'Follow-ups', icon: PhoneForwarded },
+  { href: '/admin/follow-up-tracking', label: 'Follow-up Tracking', icon: CalendarCheck },
 ];
 
 export function AdminSidebar() {
