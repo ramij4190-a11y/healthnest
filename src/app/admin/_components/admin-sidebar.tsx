@@ -22,6 +22,7 @@ import {
   CreditCard,
   PhoneForwarded,
   CalendarCheck,
+  ClipboardList,
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import Link from 'next/link';
@@ -37,6 +38,7 @@ const menuItems = [
   { href: '/admin/datastore', label: 'Data Store', icon: Database },
   { href: '/admin/follow-ups', label: 'Phone Calls', icon: PhoneForwarded },
   { href: '/admin/follow-up-tracking', label: 'Follow-up Tracking', icon: CalendarCheck },
+  { href: '/admin/receptionist-activity', label: 'Receptionist Activity', icon: ClipboardList },
 ];
 
 export function AdminSidebar() {
