@@ -40,6 +40,7 @@ export default function AdminLoginPage() {
           variant: 'destructive',
         });
       } else {
+        localStorage.setItem('adminLoggedIn', 'true');
         toast({
           title: 'Success',
           description: 'Login successful!',

@@ -40,8 +40,7 @@ export default function ReceptionistLoginPage() {
           variant: 'destructive',
         });
       } else {
-        // In a real app, you'd set up a session or token here.
-        // For this scaffold, we'll just redirect.
+        localStorage.setItem('receptionistLoggedIn', 'true');
         toast({
           title: 'Success',
           description: 'Login successful!',

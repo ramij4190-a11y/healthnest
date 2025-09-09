@@ -35,15 +35,18 @@ export default function DoctorPatientsPage() {
   const { toast } = useToast();
 
   useEffect(() => {
-    const doctorId = localStorage.getItem('loggedInDoctorId');
-    setLoggedInDoctorId(doctorId);
+    if(typeof window !== 'undefined') {
+        const storedDoctorId = localStorage.getItem('loggedInDoctorId');
+        if (storedDoctorId) {
+            setLoggedInDoctorId(storedDoctorId);
+        } else {
+            setLoading(false);
+        }
+    }
   }, []);
 
   useEffect(() => {
     if (!loggedInDoctorId) {
-      if(typeof window !== 'undefined') {
-          setLoading(false);
-      }
       return;
     }
 
@@ -85,11 +88,7 @@ export default function DoctorPatientsPage() {
   }
 
   if (!loggedInDoctorId) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <p>Please <Link href="/login/doctor" className="underline text-primary">log in</Link> to view your patients.</p>
-      </div>
-    );
+    return null;
   }
 
   return (

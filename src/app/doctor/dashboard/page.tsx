@@ -37,15 +37,20 @@ export default function DoctorDashboard() {
   const { toast } = useToast();
 
   useEffect(() => {
-    const doctorId = localStorage.getItem('loggedInDoctorId');
-    setLoggedInDoctorId(doctorId);
+    // This effect runs only once on mount to get the doctor ID from localStorage
+    if (typeof window !== 'undefined') {
+        const storedDoctorId = localStorage.getItem('loggedInDoctorId');
+        if (storedDoctorId) {
+            setLoggedInDoctorId(storedDoctorId);
+        } else {
+            // If no ID is found, no need to fetch data, the layout will handle redirection
+            setLoading(false);
+        }
+    }
   }, []);
 
   useEffect(() => {
     if (!loggedInDoctorId) {
-        if(typeof window !== 'undefined') {
-            setLoading(false);
-        }
         return;
     };
 
@@ -158,12 +163,9 @@ export default function DoctorDashboard() {
     )
   }
 
+  // This check is now redundant because the layout handles redirection, but it's good for clarity.
   if (!loggedInDoctorId) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <p>Please <Link href="/login/doctor" className="underline text-primary">log in</Link> to view your dashboard.</p>
-      </div>
-    );
+    return null;
   }
 
   return (

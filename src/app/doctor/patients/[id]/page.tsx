@@ -48,8 +48,9 @@ export default function PatientDetailPage() {
   const { toast } = useToast();
 
    useEffect(() => {
-    const doctorId = localStorage.getItem('loggedInDoctorId');
-    setLoggedInDoctorId(doctorId);
+    if(typeof window !== 'undefined') {
+        setLoggedInDoctorId(localStorage.getItem('loggedInDoctorId'));
+    }
   }, []);
 
   const fetchPatientData = async () => {
@@ -296,11 +297,7 @@ export default function PatientDetailPage() {
   }
 
   if (!loggedInDoctorId) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <p>Please <Link href="/login/doctor" className="underline text-primary">log in</Link> to view patient details.</p>
-      </div>
-    );
+    return null;
   }
 
   if (!patient) {

@@ -1,4 +1,6 @@
 
+'use client';
+
 import {
   SidebarProvider,
   Sidebar,
@@ -10,12 +12,34 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Bell, LogOut } from 'lucide-react';
 import Link from 'next/link';
+import { useReceptionistAuth } from '@/hooks/use-auth';
 
 export default function ReceptionistLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const { loading, userLoggedIn } = useReceptionistAuth();
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <div className="text-lg">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!userLoggedIn) {
+    return null; // The hook will handle the redirect
+  }
+  
+  const handleLogout = () => {
+    if(typeof window !== 'undefined') {
+        localStorage.removeItem('receptionistLoggedIn');
+    }
+  }
+
+
   return (
     <SidebarProvider>
       <Sidebar>
@@ -34,7 +58,7 @@ export default function ReceptionistLayout({
               <span className="sr-only">Toggle notifications</span>
           </Button>
           <Button variant="ghost" size="icon" className="rounded-full" asChild>
-              <Link href="/">
+              <Link href="/" onClick={handleLogout}>
                   <LogOut className="h-5 w-5" />
                   <span className="sr-only">Logout</span>
               </Link>

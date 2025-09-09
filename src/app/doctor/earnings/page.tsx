@@ -36,15 +36,18 @@ export default function DoctorEarningsPage() {
   const [paymentHistory, setPaymentHistory] = useState<DoctorPayment[]>([]);
 
   useEffect(() => {
-    const doctorId = localStorage.getItem('loggedInDoctorId');
-    setLoggedInDoctorId(doctorId);
+    if (typeof window !== 'undefined') {
+        const storedDoctorId = localStorage.getItem('loggedInDoctorId');
+        if (storedDoctorId) {
+            setLoggedInDoctorId(storedDoctorId);
+        } else {
+            setLoading(false);
+        }
+    }
   }, []);
 
   useEffect(() => {
     if (!loggedInDoctorId) {
-       if(typeof window !== 'undefined') {
-          setLoading(false);
-      }
       return;
     }
 
@@ -148,14 +151,11 @@ export default function DoctorEarningsPage() {
         </div>
     );
   }
-
+  
   if (!loggedInDoctorId) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <p>Please <Link href="/login/doctor" className="underline text-primary">log in</Link> to view your earnings.</p>
-      </div>
-    );
+    return null;
   }
+
 
   return (
     <div className="flex flex-col gap-6">
