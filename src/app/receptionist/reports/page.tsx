@@ -71,23 +71,23 @@ export default function ReceptionistReportsPage() {
               <table style="width: 100%; border-collapse: collapse; font-size: 9px;">
                   <thead>
                       <tr style="background-color: #f2f2f2;">
-                          <th style="padding: 3px; border: 1px solid #ddd; text-align: left; min-width: 100px;">Medicine</th>
-                          <th style="padding: 3px; border: 1px solid #ddd; text-align: left;">Dose</th>
-                          <th style="padding: 3px; border: 1px solid #ddd; text-align: left;">When</th>
-                          <th style="padding: 3px; border: 1px solid #ddd; text-align: left;">Frequency</th>
-                          <th style="padding: 3px; border: 1px solid #ddd; text-align: left;">Duration</th>
-                          <th style="padding: 3px; border: 1px solid #ddd; text-align: left; min-width: 100px;">Note</th>
+                          <th style="padding: 3px; border: 1px solid #999; text-align: left; min-width: 100px;">Medicine</th>
+                          <th style="padding: 3px; border: 1px solid #999; text-align: left;">Dose</th>
+                          <th style="padding: 3px; border: 1px solid #999; text-align: left;">When</th>
+                          <th style="padding: 3px; border: 1px solid #999; text-align: left;">Frequency</th>
+                          <th style="padding: 3px; border: 1px solid #999; text-align: left;">Duration</th>
+                          <th style="padding: 3px; border: 1px solid #999; text-align: left; min-width: 100px;">Note</th>
                       </tr>
                   </thead>
                   <tbody>
                       ${report.prescriptions.map(p => `
                           <tr>
-                              <td style="padding: 3px; border: 1px solid #ddd;">${p.medicine || ''}</td>
-                              <td style="padding: 3px; border: 1px solid #ddd;">${p.dose || ''}</td>
-                              <td style="padding: 3px; border: 1px solid #ddd;">${p.when || ''}</td>
-                              <td style="padding: 3px; border: 1px solid #ddd;">${p.frequently || ''}</td>
-                              <td style="padding: 3px; border: 1px solid #ddd;">${p.duration || ''}</td>
-                              <td style="padding: 3px; border: 1px solid #ddd;">${p.note || ''}</td>
+                              <td style="padding: 3px; border: 1px solid #999;">${p.medicine || ''}</td>
+                              <td style="padding: 3px; border: 1px solid #999;">${p.dose || ''}</td>
+                              <td style="padding: 3px; border: 1px solid #999;">${p.when || ''}</td>
+                              <td style="padding: 3px; border: 1px solid #999;">${p.frequently || ''}</td>
+                              <td style="padding: 3px; border: 1px solid #999;">${p.duration || ''}</td>
+                              <td style="padding: 3px; border: 1px solid #999;">${p.note || ''}</td>
                           </tr>
                       `).join('')}
                   </tbody>

@@ -82,12 +82,12 @@ export function ManualVitalsDialog({
     
     const emptyRows = Array.from({ length: 8 }).map(() => `
       <tr>
-        <td style="padding: 12px 5px; border: 1px solid #ddd;"></td>
-        <td style="padding: 12px 5px; border: 1px solid #ddd;"></td>
-        <td style="padding: 12px 5px; border: 1px solid #ddd;"></td>
-        <td style="padding: 12px 5px; border: 1px solid #ddd;"></td>
-        <td style="padding: 12px 5px; border: 1px solid #ddd;"></td>
-        <td style="padding: 12px 5px; border: 1px solid #ddd;"></td>
+        <td style="padding: 12px 5px; border: 1px solid #999;"></td>
+        <td style="padding: 12px 5px; border: 1px solid #999;"></td>
+        <td style="padding: 12px 5px; border: 1px solid #999;"></td>
+        <td style="padding: 12px 5px; border: 1px solid #999;"></td>
+        <td style="padding: 12px 5px; border: 1px solid #999;"></td>
+        <td style="padding: 12px 5px; border: 1px solid #999;"></td>
       </tr>
     `).join('');
 
@@ -97,12 +97,12 @@ export function ManualVitalsDialog({
         <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
             <thead>
                 <tr style="background-color: #f2f2f2;">
-                    <th style="padding: 5px; border: 1px solid #ddd; text-align: left;">Medicine</th>
-                    <th style="padding: 5px; border: 1px solid #ddd; text-align: left;">Dose</th>
-                    <th style="padding: 5px; border: 1px solid #ddd; text-align: left;">When</th>
-                    <th style="padding: 5px; border: 1px solid #ddd; text-align: left;">Frequency</th>
-                    <th style="padding: 5px; border: 1px solid #ddd; text-align: left;">Duration</th>
-                    <th style="padding: 5px; border: 1px solid #ddd; text-align: left;">Note</th>
+                    <th style="padding: 5px; border: 1px solid #999; text-align: left;">Medicine</th>
+                    <th style="padding: 5px; border: 1px solid #999; text-align: left;">Dose</th>
+                    <th style="padding: 5px; border: 1px solid #999; text-align: left;">When</th>
+                    <th style="padding: 5px; border: 1px solid #999; text-align: left;">Frequency</th>
+                    <th style="padding: 5px; border: 1px solid #999; text-align: left;">Duration</th>
+                    <th style="padding: 5px; border: 1px solid #999; text-align: left;">Note</th>
                 </tr>
             </thead>
             <tbody>
@@ -170,7 +170,7 @@ export function ManualVitalsDialog({
     }
     
     printWindow.document.write('<html><head><title>Print Vitals</title>');
-    printWindow.document.write('<style>@media print { body { -webkit-print-color-adjust: exact; } @page { size: A4; margin: 0; } }</style>');
+    printWindow.document.write('<style>@media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } @page { size: A4; margin: 0; } }</style>');
     printWindow.document.write('</head><body>');
     printWindow.document.write(content);
     printWindow.document.write('</body></html>');
@@ -272,5 +272,3 @@ export function ManualVitalsDialog({
     </Dialog>
   );
 }
-
-    
