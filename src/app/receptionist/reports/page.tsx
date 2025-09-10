@@ -61,7 +61,7 @@ export default function ReceptionistReportsPage() {
   }, [toast]);
   
   const getReportHtmlContent = (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
-    const reportDate = report.submittedDate ? format(parse(report.submittedDate, 'yyyy-MM-dd', new Date()), 'dd-MM-yyyy') : 'N/A';
+    const reportDate = report.submittedDate ? format(parse(report.submittedDate, 'yyyy-MM-dd', new Date()), 'dd-MM-yyyy') : '';
     
     let prescriptionsHtml = '';
     if (report.prescriptions && report.prescriptions.length > 0) {
@@ -110,17 +110,17 @@ export default function ReceptionistReportsPage() {
                   <td style="vertical-align: top; padding-right: 10px; width: 50%;">
                     <h3 style="color: #333; font-size: 12px; margin: 0 0 5px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Doctor Details</h3>
                     <p style="margin: 4px 0; font-size: 14px; font-weight: bold; color: hsl(var(--primary));">
-                      ${doctor?.name || 'N/A'}
+                      ${doctor?.name || ''}
                     </p>
-                    <p style="margin: 4px 0; font-size: 11px; white-space: pre-wrap;">${doctor?.specialization || 'N/A'}</p>
+                    <p style="margin: 4px 0; font-size: 11px; white-space: pre-wrap;">${doctor?.specialization || ''}</p>
                   </td>
                   <td style="vertical-align: top; padding-left: 10px; width: 50%;">
                     <h3 style="color: #333; font-size: 12px; margin: 0 0 5px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Patient Details</h3>
-                    <p style="margin: 4px 0; font-size: 11px;"><strong>Name:</strong> ${patient?.name || 'N/A'}</p>
-                    <p style="margin: 4px 0; font-size: 11px;"><strong>Age:</strong> ${patient?.age || 'N/A'}</p>
-                    <p style="margin: 4px 0; font-size: 11px;"><strong>Gender:</strong> ${patient?.gender || 'N/A'}</p>
-                    <p style="margin: 4px 0; font-size: 11px;"><strong>Phone:</strong> ${patient?.phone || 'N/A'}</p>
-                    <p style="margin: 4px 0; font-size: 11px;"><strong>City:</strong> ${patient?.city || 'N/A'}</p>
+                    <p style="margin: 4px 0; font-size: 11px;"><strong>Name:</strong> ${patient?.name || ''}</p>
+                    <p style="margin: 4px 0; font-size: 11px;"><strong>Age:</strong> ${patient?.age || ''}</p>
+                    <p style="margin: 4px 0; font-size: 11px;"><strong>Gender:</strong> ${patient?.gender || ''}</p>
+                    <p style="margin: 4px 0; font-size: 11px;"><strong>Phone:</strong> ${patient?.phone || ''}</p>
+                    <p style="margin: 4px 0; font-size: 11px;"><strong>City:</strong> ${patient?.city || ''}</p>
                   </td>
                 </tr>
               </tbody>
@@ -130,11 +130,11 @@ export default function ReceptionistReportsPage() {
               <h3 style="font-size: 12px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Vitals</h3>
               <table style="width: 100%; font-size: 11px;">
                 <tr>
-                  <td style="padding: 3px 0;"><strong>BP:</strong> ${report.bp || 'N/A'}</td>
-                  <td style="padding: 3px 0;"><strong>HR:</strong> ${report.hr || 'N/A'}</td>
-                  <td style="padding: 3px 0;"><strong>SpO2:</strong> ${report.spo2 || 'N/A'}</td>
-                  <td style="padding: 3px 0;"><strong>Weight:</strong> ${patient?.weight ? `${patient.weight} kg` : 'N/A'}</td>
-                  <td style="padding: 3px 0;"><strong>Age:</strong> ${patient?.age ? `${patient.age} yrs` : 'N/A'}</td>
+                  <td style="padding: 3px 0;"><strong>BP:</strong> ${report.bp || ''}</td>
+                  <td style="padding: 3px 0;"><strong>HR:</strong> ${report.hr || ''}</td>
+                  <td style="padding: 3px 0;"><strong>SpO2:</strong> ${report.spo2 || ''}</td>
+                  <td style="padding: 3px 0;"><strong>Weight:</strong> ${patient?.weight ? `${patient.weight} kg` : ''}</td>
+                  <td style="padding: 3px 0;"><strong>Age:</strong> ${patient?.age ? `${patient.age} yrs` : ''}</td>
                 </tr>
               </table>
             </div>
@@ -186,8 +186,7 @@ export default function ReceptionistReportsPage() {
     reportElement.innerHTML = content;
     document.body.appendChild(reportElement);
 
-    // Use the inner div for canvas rendering
-    const canvas = await html2canvas(reportElement.firstChild as HTMLElement, { scale: 2, width: 794, height: 1123 }); // A4 dimensions in px at 96 DPI
+    const canvas = await html2canvas(reportElement.firstChild as HTMLElement, { scale: 2, width: 794, height: 1123 });
     const imgData = canvas.toDataURL('image/png');
     
     const pdf = new jsPDF('p', 'mm', 'a4');
@@ -203,17 +202,19 @@ export default function ReceptionistReportsPage() {
   const handlePrint = (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
       const content = getReportHtmlContent(report, patient, doctor);
       const printWindow = window.open('', '_blank');
-      printWindow?.document.write('<html><head><title>Print Report</title>');
-      printWindow?.document.write('<style>body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } @page { size: A4; margin: 0; }</style>');
-      printWindow?.document.write('</head><body>');
-      printWindow?.document.write(content);
-      printWindow?.document.write('</body></html>');
-      printWindow?.document.close();
-      printWindow?.focus();
-      setTimeout(() => {
-          printWindow?.print();
-          printWindow?.close();
-      }, 250);
+      if (printWindow) {
+        printWindow.document.write('<html><head><title>Print Report</title>');
+        printWindow.document.write('<style>@media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } @page { size: A4; margin: 0; } }</style>');
+        printWindow.document.write('</head><body>');
+        printWindow.document.write(content);
+        printWindow.document.write('</body></html>');
+        printWindow.document.close();
+        printWindow.focus();
+        setTimeout(() => {
+            printWindow.print();
+            printWindow.close();
+        }, 250);
+      }
   }
   
   const filteredReports = allPatientReports.filter(report => {
