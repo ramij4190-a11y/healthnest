@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -114,7 +115,12 @@ export default function DataStorePage() {
         title: 'Success!',
         description: 'New entry has been saved.',
       });
-      form.reset();
+      form.reset({
+        name: '',
+        phone: '',
+        pincode: '',
+        categoryId: data.categoryId, // Keep the category selected
+      });
     } catch (error) {
       console.error('Error saving data:', error);
       toast({
@@ -305,3 +311,4 @@ export default function DataStorePage() {
     </>
   );
 }
+
