@@ -228,6 +228,7 @@ export default function ReceptionistActivityPage() {
               <TableHead>Sr. No.</TableHead>
               <TableHead>Contact Name</TableHead>
               <TableHead>Phone</TableHead>
+              <TableHead>Category</TableHead>
               <TableHead>Call Date</TableHead>
               <TableHead>Response</TableHead>
               <TableHead>Summary</TableHead>
@@ -239,6 +240,7 @@ export default function ReceptionistActivityPage() {
                     <TableCell>{index + 1}</TableCell>
                     <TableCell className="font-medium">{entry.name}</TableCell>
                     <TableCell>{entry.phone}</TableCell>
+                    <TableCell>{entry.categoryName}</TableCell>
                     <TableCell>{format(parseISO(entry.lastFollowUpDate), 'PP')}</TableCell>
                     <TableCell>
                         <Badge variant={entry.response === 'Positive' ? 'default' : 'destructive'} className={entry.response === 'Positive' ? 'bg-green-600' : ''}>
@@ -251,7 +253,7 @@ export default function ReceptionistActivityPage() {
             )}
             {filteredEntries.length === 0 && (
                 <TableRow>
-                    <TableCell colSpan={6} className="text-center h-24">No activity logged for the selected period.</TableCell>
+                    <TableCell colSpan={7} className="text-center h-24">No activity logged for the selected period.</TableCell>
                 </TableRow>
             )}
           </TableBody>
