@@ -23,6 +23,8 @@ import {
   PhoneForwarded,
   CalendarCheck,
   ClipboardList,
+  LineChart,
+  TestTube,
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import Link from 'next/link';
@@ -33,8 +35,10 @@ const menuItems = [
   { href: '/admin/patients', label: 'Patients', icon: Users },
   { href: '/admin/appointments', label: 'Appointments', icon: Calendar },
   { href: '/admin/reports', label: 'Patient Reports', icon: FileText },
+  { href: '/admin/test-reports', label: 'Test Reports', icon: TestTube },
   { href: '/admin/payments', label: 'Payments', icon: DollarSign },
   { href: '/admin/payment-methods', label: 'Payment Methods', icon: CreditCard },
+  { href: '/admin/clinic-performance', label: 'Clinic Performance', icon: LineChart },
   { href: '/admin/datastore', label: 'Data Store', icon: Database },
   { href: '/admin/follow-ups', label: 'Phone Calls', icon: PhoneForwarded },
   { href: '/admin/follow-up-tracking', label: 'Follow-up Tracking', icon: CalendarCheck },
