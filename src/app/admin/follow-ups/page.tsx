@@ -45,7 +45,7 @@ export default function FollowUpsPage() {
     defaultValues: { entries: [] }
   });
 
-  const { fields, replace } = useFieldArray({
+  const { fields, replace, update } = useFieldArray({
       control: followUpForm.control,
       name: "entries",
   });
@@ -68,6 +68,7 @@ export default function FollowUpsPage() {
         response: doc.data().response || 'Pending',
         summary: doc.data().summary || '',
         lastFollowUpDate: doc.data().lastFollowUpDate || '',
+        followUpCount: doc.data().followUpCount || 0,
        } as DataStoreEntry));
       replace(allEntries);
       setLoading(false);
@@ -85,13 +86,28 @@ export default function FollowUpsPage() {
   
   const handleFollowUpUpdate = async (index: number) => {
     const entryData = followUpForm.getValues(`entries.${index}`);
+    
+    // Ensure response is selected
+    if (entryData.response === 'Pending') {
+      toast({ title: 'Action Required', description: 'Please select a patient response (Positive/Negative).', variant: 'destructive'});
+      return;
+    }
+
     try {
       const docRef = doc(db, 'data_store', entryData.id);
-      await updateDoc(docRef, {
+      
+      const updatedData = {
         response: entryData.response,
         summary: entryData.summary,
-        lastFollowUpDate: entryData.lastFollowUpDate,
-      });
+        lastFollowUpDate: entryData.lastFollowUpDate || format(new Date(), 'yyyy-MM-dd'),
+        followUpCount: (entryData.followUpCount || 0) + 1,
+      };
+
+      await updateDoc(docRef, updatedData);
+      
+      // Update the state in the form
+      update(index, { ...entryData, ...updatedData });
+
       toast({ title: 'Success', description: `Entry for ${entryData.name} updated.` });
     } catch (error) {
         console.error('Error updating entry:', error);
@@ -118,10 +134,86 @@ export default function FollowUpsPage() {
     }
   }
 
-  const entriesByCategory = (categoryId: string) => {
+  const entriesByCategory = (categoryId: string, isFollowUp: boolean) => {
     return fields.map((field, index) => ({ field, index }))
-                 .filter(({ field }) => field.categoryId === categoryId);
+                 .filter(({ field }) => {
+                    const isInCategory = field.categoryId === categoryId;
+                    const hasBeenFollowedUp = (field.followUpCount || 0) > 0;
+                    return isInCategory && (isFollowUp ? hasBeenFollowedUp : !hasBeenFollowedUp);
+                 });
   }
+  
+  const renderEntry = (field: DataStoreEntry, index: number) => (
+    <div key={field.id} className="p-4 border rounded-lg space-y-4 bg-background">
+        <div className="flex justify-between items-start">
+            <div>
+                <p className="font-semibold">{field.name}</p>
+                <p className="text-sm text-muted-foreground">{field.phone} | Pincode: {field.pincode}</p>
+                <p className="text-xs text-muted-foreground">
+                    Added: {field.createdAt ? format(field.createdAt.toDate(), 'PP') : 'N/A'}
+                    {field.lastFollowUpDate && ` | Last Call: ${format(new Date(field.lastFollowUpDate), 'PP')}`}
+                </p>
+            </div>
+            <Button variant="ghost" size="icon" onClick={() => handleDeleteClick(field.id)}>
+                <Trash2 className="h-4 w-4 text-destructive" />
+            </Button>
+        </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <FormField
+                control={followUpForm.control}
+                name={`entries.${index}.response`}
+                render={({ field: formField }) => (
+                    <FormItem className="space-y-3">
+                    <FormLabel>Patient Response</FormLabel>
+                    <FormControl>
+                        <RadioGroup
+                        onValueChange={formField.onChange}
+                        defaultValue={formField.value}
+                        className="flex space-x-4"
+                        >
+                        <FormItem className="flex items-center space-x-2 space-y-0">
+                            <FormControl><RadioGroupItem value="Positive" /></FormControl>
+                            <FormLabel className="font-normal">Positive</FormLabel>
+                        </FormItem>
+                        <FormItem className="flex items-center space-x-2 space-y-0">
+                            <FormControl><RadioGroupItem value="Negative" /></FormControl>
+                            <FormLabel className="font-normal">Negative</FormLabel>
+                        </FormItem>
+                        </RadioGroup>
+                    </FormControl>
+                    </FormItem>
+                )}
+                />
+            <FormField
+                control={followUpForm.control}
+                name={`entries.${index}.lastFollowUpDate`}
+                render={({ field: formField }) => (
+                    <FormItem>
+                    <FormLabel>Follow-up Date (Optional)</FormLabel>
+                    <FormControl>
+                        <Input type="date" {...formField} defaultValue={formField.value || ''} />
+                    </FormControl>
+                    </FormItem>
+                )}
+            />
+        </div>
+
+        <FormField
+            control={followUpForm.control}
+            name={`entries.${index}.summary`}
+            render={({ field: formField }) => (
+                <FormItem>
+                <FormLabel>Summary</FormLabel>
+                <FormControl>
+                    <Textarea placeholder="e.g., Called for follow-up, patient is feeling better..." {...formField}/>
+                </FormControl>
+                </FormItem>
+            )}
+            />
+        <Button type="button" size="sm" onClick={() => handleFollowUpUpdate(index)}><Save className="mr-2 h-4 w-4"/>Save Update</Button>
+    </div>
+  );
 
   return (
     <>
@@ -146,85 +238,29 @@ export default function FollowUpsPage() {
                             <AccordionTrigger>
                                 <div className="flex items-center gap-2">
                                     <span>{category.name}</span>
-                                    <Badge variant="secondary">{entriesByCategory(category.id).length}</Badge>
+                                    <Badge variant="secondary">{entriesByCategory(category.id, false).length + entriesByCategory(category.id, true).length}</Badge>
                                 </div>
                             </AccordionTrigger>
-                            <AccordionContent>
-                                 <div className="space-y-4">
-                                   {entriesByCategory(category.id).length > 0 ? (
-                                    entriesByCategory(category.id).map(({ field, index }) => (
-                                        <div key={field.id} className="p-4 border rounded-lg space-y-4">
-                                            <div className="flex justify-between items-start">
-                                                <div>
-                                                    <p className="font-semibold">{field.name}</p>
-                                                    <p className="text-sm text-muted-foreground">{field.phone} | Pincode: {field.pincode}</p>
-                                                    <p className="text-xs text-muted-foreground">
-                                                        Added on: {field.createdAt ? format(field.createdAt.toDate(), 'PP') : 'N/A'}
-                                                    </p>
-                                                </div>
-                                                <Button variant="destructive" size="icon" onClick={() => handleDeleteClick(field.id)}>
-                                                    <Trash2 className="h-4 w-4" />
-                                                </Button>
-                                            </div>
-                                            
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                <FormField
-                                                    control={followUpForm.control}
-                                                    name={`entries.${index}.response`}
-                                                    render={({ field: formField }) => (
-                                                        <FormItem className="space-y-3">
-                                                        <FormLabel>Patient Response</FormLabel>
-                                                        <FormControl>
-                                                            <RadioGroup
-                                                            onValueChange={formField.onChange}
-                                                            defaultValue={formField.value}
-                                                            className="flex space-x-4"
-                                                            >
-                                                            <FormItem className="flex items-center space-x-2 space-y-0">
-                                                                <FormControl><RadioGroupItem value="Positive" /></FormControl>
-                                                                <FormLabel className="font-normal">Positive</FormLabel>
-                                                            </FormItem>
-                                                            <FormItem className="flex items-center space-x-2 space-y-0">
-                                                                <FormControl><RadioGroupItem value="Negative" /></FormControl>
-                                                                <FormLabel className="font-normal">Negative</FormLabel>
-                                                            </FormItem>
-                                                            </RadioGroup>
-                                                        </FormControl>
-                                                        </FormItem>
-                                                    )}
-                                                    />
-                                                <FormField
-                                                    control={followUpForm.control}
-                                                    name={`entries.${index}.lastFollowUpDate`}
-                                                    render={({ field: formField }) => (
-                                                        <FormItem>
-                                                        <FormLabel>Follow-up Date</FormLabel>
-                                                        <FormControl>
-                                                            <Input type="date" {...formField}/>
-                                                        </FormControl>
-                                                        </FormItem>
-                                                    )}
-                                                />
-                                            </div>
-
-                                            <FormField
-                                                control={followUpForm.control}
-                                                name={`entries.${index}.summary`}
-                                                render={({ field: formField }) => (
-                                                    <FormItem>
-                                                    <FormLabel>Summary</FormLabel>
-                                                    <FormControl>
-                                                        <Textarea placeholder="e.g., Called for follow-up, patient is feeling better..." {...formField}/>
-                                                    </FormControl>
-                                                    </FormItem>
-                                                )}
-                                                />
-                                            <Button type="button" size="sm" onClick={() => handleFollowUpUpdate(index)}><Save className="mr-2 h-4 w-4"/>Save Update</Button>
-                                        </div>
-                                     ))
-                                   ) : (
-                                     <p className="text-center text-muted-foreground py-4">No entries in this category.</p>
-                                   )}
+                            <AccordionContent className="space-y-6">
+                                <div>
+                                    <h4 className="font-semibold text-md mb-2">Pending First Call ({entriesByCategory(category.id, false).length})</h4>
+                                    <div className="space-y-4 p-4 border rounded-lg bg-muted/20">
+                                       {entriesByCategory(category.id, false).length > 0 ? (
+                                        entriesByCategory(category.id, false).map(({ field, index }) => renderEntry(field, index))
+                                       ) : (
+                                         <p className="text-center text-muted-foreground py-4">No new entries to call in this category.</p>
+                                       )}
+                                    </div>
+                                </div>
+                                <div>
+                                    <h4 className="font-semibold text-md mb-2">Further Follow-ups ({entriesByCategory(category.id, true).length})</h4>
+                                     <div className="space-y-4 p-4 border rounded-lg bg-muted/20">
+                                       {entriesByCategory(category.id, true).length > 0 ? (
+                                        entriesByCategory(category.id, true).map(({ field, index }) => renderEntry(field, index))
+                                       ) : (
+                                         <p className="text-center text-muted-foreground py-4">No entries requiring further follow-up.</p>
+                                       )}
+                                    </div>
                                 </div>
                             </AccordionContent>
                          </AccordionItem>

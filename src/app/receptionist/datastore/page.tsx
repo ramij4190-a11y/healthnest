@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -109,6 +110,7 @@ export default function DataStorePage() {
         response: 'Pending',
         summary: '',
         lastFollowUpDate: '',
+        followUpCount: 0,
       });
       toast({
         title: 'Success!',

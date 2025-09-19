@@ -53,8 +53,8 @@ export type Patient = {
 };
 
 export type AppointmentStatus = 'Pending' | 'Confirmed' | 'Completed' | 'Cancelled' | 'Rejected';
-export type PaymentStatus = 'Paid' | 'Unpaid';
-export type PaymentMethod = 'Cash' | 'UPI' | 'Card';
+export type PaymentStatus = 'Paid' | 'Unpaid' | 'Free';
+export type PaymentMethod = 'Cash' | 'UPI' | 'Card' | 'Free';
 
 export type Appointment = {
   id: string;
@@ -92,6 +92,23 @@ export type PatientReport = {
   attachmentUrl?: string;
 };
 
+export type TestReport = {
+    id: string;
+    patientId?: string;
+    patientName: string;
+    patientPhone: string;
+    patientAge: number;
+    patientGender: 'Male' | 'Female' | 'Other';
+    reportDate: string;
+    feno_lt_25: string;
+    feno_25_50: string;
+    feno_gt_50: string;
+    doctorRecommendation?: string;
+    createdAt: any;
+    billNumber?: string;
+    testFee?: number;
+};
+
 export type DoctorPayment = {
     id: string;
     doctorId: string;
@@ -124,6 +141,7 @@ export type DataStoreEntry = {
     response: 'Positive' | 'Negative' | 'Pending';
     summary: string;
     lastFollowUpDate: string;
+    followUpCount: number;
 }
 
 export type DataStoreCategory = {
