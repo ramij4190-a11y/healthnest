@@ -82,7 +82,7 @@ export default function ReceptionistPaymentsPage() {
 
     const filteredAppointments = allAppointments.filter(a => {
         const appointmentDate = parseISO(a.appointmentDate);
-        return a.status === 'Completed' && isValid(appointmentDate) &&
+        return a.status === 'Completed' && a.paymentMethod !== 'Free' && isValid(appointmentDate) &&
                appointmentDate >= dateRange.start && appointmentDate <= dateRange.end;
     });
     
@@ -127,7 +127,7 @@ export default function ReceptionistPaymentsPage() {
   }, [allDoctors, allAppointments, allPayments, dateRange, loading]);
   
   const handleUpdateClick = (summary: DoctorPaymentSummary) => {
-    const allTimeAppointments = allAppointments.filter(a => a.status === 'Completed' && a.doctorId === summary.doctor.id);
+    const allTimeAppointments = allAppointments.filter(a => a.status === 'Completed' && a.doctorId === summary.doctor.id && a.paymentMethod !== 'Free');
     const allTimeTotalFees = allTimeAppointments.length * ((summary.doctor.fees || 0) + (summary.doctor.clinicShare || 0));
     const allTimeTotalNetEarnings = allTimeTotalFees - (allTimeAppointments.length * (summary.doctor.clinicShare || 0));
     

@@ -19,10 +19,10 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Check, X, PlusCircle, Edit, Trash2, Printer, IndianRupee, FileSignature } from 'lucide-react';
+import { Check, X, PlusCircle, Edit, Trash2, Printer, IndianRupee, FileSignature, Star } from 'lucide-react';
 import { collection, doc, onSnapshot, query, updateDoc, deleteDoc, orderBy, writeBatch, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Appointment, Doctor, Patient, AppointmentStatus } from '@/lib/types';
+import type { Appointment, Doctor, Patient, AppointmentStatus, PaymentMethod } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { AppointmentFormDialog } from './_components/appointment-form-dialog';
@@ -101,6 +101,40 @@ export default function AppointmentsPage() {
     setSelectedAppointment(appointment);
     setIsPaymentMethodOpen(true);
   };
+  
+  const handleMarkAsFree = async (appointment: Appointment) => {
+     if (!appointment) return;
+     try {
+        const batch = writeBatch(db);
+        const appointmentRef = doc(db, 'appointment', appointment.id);
+
+        const allDocs = await getDocs(collection(db, 'appointment'));
+        const billNumber = `HNB-${new Date().getFullYear()}-${(allDocs.size + 1).toString().padStart(3, '0')}`;
+
+        batch.update(appointmentRef, {
+            paymentStatus: 'Paid',
+            paymentMethod: 'Free' as PaymentMethod,
+            amountPaid: 0,
+            billNumber,
+        });
+
+        await batch.commit();
+
+        toast({
+            title: 'Success',
+            description: 'Appointment marked as free.',
+        });
+
+     } catch(error) {
+        console.error('Error marking as free:', error);
+        toast({
+            title: 'Error',
+            description: 'Failed to mark appointment as free.',
+            variant: 'destructive',
+        });
+     }
+  }
+
 
   const handleStatusUpdate = async (appointmentId: string, status: AppointmentStatus) => {
     const appointment = appointments.find(a => a.id === appointmentId);
@@ -372,7 +406,7 @@ export default function AppointmentsPage() {
                         </TableCell>
                         <TableCell>
                              <Badge variant={appointment.paymentStatus === 'Paid' ? 'default' : 'destructive'} className={appointment.paymentStatus === 'Paid' ? 'bg-green-500/80' : ''}>
-                                {appointment.paymentStatus}
+                                {appointment.paymentMethod === 'Free' ? 'Free' : appointment.paymentStatus}
                              </Badge>
                         </TableCell>
                         <TableCell className="text-right">
@@ -402,9 +436,14 @@ export default function AppointmentsPage() {
                                         </DropdownMenuItem>
                                     )}
                                      {appointment.status === 'Confirmed' && appointment.paymentStatus === 'Unpaid' && (
+                                        <>
                                         <DropdownMenuItem onClick={() => handleMarkAsPaidClick(appointment)}>
                                             <IndianRupee className="mr-2 h-4 w-4" /> Mark as Paid
                                         </DropdownMenuItem>
+                                         <DropdownMenuItem onClick={() => handleMarkAsFree(appointment)}>
+                                            <Star className="mr-2 h-4 w-4" /> Mark as Free
+                                        </DropdownMenuItem>
+                                        </>
                                     )}
                                      {appointment.paymentStatus === 'Paid' && (
                                          <DropdownMenuItem onClick={() => handlePrintBill(appointment, patient, doctor)}>

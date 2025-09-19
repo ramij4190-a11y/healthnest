@@ -32,7 +32,7 @@ import type { Appointment, Doctor, PaymentMethod } from '@/lib/types';
 import { IndianRupee } from 'lucide-react';
 
 const paymentSchema = z.object({
-  paymentMethod: z.enum(['Cash', 'UPI', 'Card'], {
+  paymentMethod: z.enum(['Cash', 'UPI', 'Card', 'Free'], {
     required_error: 'You need to select a payment method.',
   }),
   paymentDetails: z.string().optional(),
@@ -84,7 +84,9 @@ export function PaymentMethodDialog({
 
       const allDocs = await getDocs(collection(db, 'appointment'));
       const billNumber = `HNB-${new Date().getFullYear()}-${(allDocs.size + 1).toString().padStart(3, '0')}`;
-      const totalFee = (doctor.fees || 0) + (doctor.clinicShare || 0);
+      
+      const isFree = data.paymentMethod === 'Free';
+      const totalFee = isFree ? 0 : (doctor.fees || 0) + (doctor.clinicShare || 0);
 
       batch.update(appointmentRef, {
         paymentStatus: 'Paid',
@@ -136,7 +138,7 @@ export function PaymentMethodDialog({
                     <RadioGroup
                       onValueChange={field.onChange}
                       defaultValue={field.value}
-                      className="flex flex-col space-y-1"
+                      className="grid grid-cols-2 gap-4"
                     >
                       <FormItem className="flex items-center space-x-3 space-y-0">
                         <FormControl>
@@ -155,6 +157,12 @@ export function PaymentMethodDialog({
                           <RadioGroupItem value="Card" />
                         </FormControl>
                         <FormLabel className="font-normal">Card</FormLabel>
+                      </FormItem>
+                      <FormItem className="flex items-center space-x-3 space-y-0">
+                        <FormControl>
+                          <RadioGroupItem value="Free" />
+                        </FormControl>
+                        <FormLabel className="font-normal">Free</FormLabel>
                       </FormItem>
                     </RadioGroup>
                   </FormControl>

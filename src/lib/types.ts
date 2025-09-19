@@ -53,7 +53,7 @@ export type Patient = {
 };
 
 export type AppointmentStatus = 'Pending' | 'Confirmed' | 'Completed' | 'Cancelled' | 'Rejected';
-export type PaymentStatus = 'Paid' | 'Unpaid' | 'Free';
+export type PaymentStatus = 'Paid' | 'Unpaid';
 export type PaymentMethod = 'Cash' | 'UPI' | 'Card' | 'Free';
 
 export type Appointment = {
