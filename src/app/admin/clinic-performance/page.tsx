@@ -26,6 +26,8 @@ import { useToast } from '@/hooks/use-toast';
 import { format, parseISO, startOfMonth, endOfMonth, isValid, subDays } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Printer } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+
 
 interface PerformanceData {
   paidAppointments: number;
@@ -33,6 +35,14 @@ interface PerformanceData {
   totalRevenue: number;
   totalDoctorEarnings: number;
   totalClinicEarnings: number;
+}
+
+interface DoctorPerformance {
+    doctor: Doctor;
+    appointments: number;
+    totalRevenue: number;
+    clinicEarnings: number;
+    doctorEarnings: number;
 }
 
 export default function ClinicPerformancePage() {
@@ -46,6 +56,8 @@ export default function ClinicPerformancePage() {
     totalDoctorEarnings: 0,
     totalClinicEarnings: 0,
   });
+  const [doctorPerformance, setDoctorPerformance] = useState<DoctorPerformance[]>([]);
+
 
   const { toast } = useToast();
   const [startDate, setStartDate] = useState(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
@@ -83,12 +95,13 @@ export default function ClinicPerformancePage() {
                 totalDoctorEarnings: 0,
                 totalClinicEarnings: 0,
             });
+            setDoctorPerformance([]);
         }
         return;
     }
 
-    const start = startOfMonth(parseISO(startDate));
-    const end = endOfMonth(parseISO(endDate));
+    const start = parseISO(startDate);
+    const end = parseISO(endDate);
 
     const filteredAppointments = allAppointments.filter(a => {
       const appointmentDate = parseISO(a.appointmentDate);
@@ -98,8 +111,34 @@ export default function ClinicPerformancePage() {
     let paidCount = 0;
     let unpaidCount = 0;
     let revenue = 0;
-    let doctorEarnings = 0;
-    let clinicEarnings = 0;
+    let doctorEarningsTotal = 0;
+    let clinicEarningsTotal = 0;
+    
+    const docPerformance: DoctorPerformance[] = allDoctors.map(doctor => {
+        const doctorPaidAppointments = filteredAppointments.filter(app => app.doctorId === doctor.id && app.paymentStatus === 'Paid');
+        const count = doctorPaidAppointments.length;
+
+        let docRevenue = 0;
+        let docClinicShare = 0;
+        
+        doctorPaidAppointments.forEach(app => {
+            const appointmentRevenue = app.amountPaid || ((doctor.fees || 0) + (doctor.clinicShare || 0));
+            docRevenue += appointmentRevenue;
+            docClinicShare += doctor.clinicShare || 0;
+        });
+
+        const docEarnings = docRevenue - docClinicShare;
+
+        return {
+            doctor,
+            appointments: count,
+            totalRevenue: docRevenue,
+            clinicEarnings: docClinicShare,
+            doctorEarnings: docEarnings,
+        };
+    });
+
+    setDoctorPerformance(docPerformance);
 
     filteredAppointments.forEach(app => {
       if (app.paymentStatus === 'Paid') {
@@ -111,8 +150,8 @@ export default function ClinicPerformancePage() {
             const doctorShare = appointmentRevenue - clinicShare;
 
             revenue += appointmentRevenue;
-            doctorEarnings += doctorShare;
-            clinicEarnings += clinicShare;
+            doctorEarningsTotal += doctorShare;
+            clinicEarningsTotal += clinicShare;
         }
       } else {
         unpaidCount++;
@@ -123,8 +162,8 @@ export default function ClinicPerformancePage() {
       paidAppointments: paidCount,
       unpaidAppointments: unpaidCount,
       totalRevenue: revenue,
-      totalDoctorEarnings: doctorEarnings,
-      totalClinicEarnings: clinicEarnings,
+      totalDoctorEarnings: doctorEarningsTotal,
+      totalClinicEarnings: clinicEarningsTotal,
     });
 
   }, [allAppointments, allDoctors, startDate, endDate, loading]);
@@ -138,6 +177,17 @@ export default function ClinicPerformancePage() {
   
   const getPrintableContent = () => {
     const reportDate = format(new Date(), 'PP');
+    
+    const doctorRows = doctorPerformance.filter(d => d.appointments > 0).map(d => `
+        <tr>
+            <td style="padding: 6px; border: 1px solid #999;">${d.doctor.name}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: center;">${d.appointments}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(d.totalRevenue)}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(d.clinicEarnings)}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(d.doctorEarnings)}</td>
+        </tr>
+    `).join('');
+
     return `
       <div style="font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto; padding: 20px; background: white; font-size: 10px;">
         <div style="text-align: center; margin-bottom: 20px;">
@@ -147,7 +197,8 @@ export default function ClinicPerformancePage() {
           <p style="font-size: 11px; margin: 0;">Generated on: ${reportDate}</p>
         </div>
 
-        <table style="width: 100%; border-collapse: collapse;">
+        <h2 style="font-size: 13px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Overall Summary</h2>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
           <thead>
             <tr style="background-color: #f2f2f2;">
               <th style="padding: 6px; border: 1px solid #999; text-align: left;">Metric</th>
@@ -161,6 +212,22 @@ export default function ClinicPerformancePage() {
             <tr><td style="padding: 6px; border: 1px solid #999;">Total Doctor Earnings</td><td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(performanceData.totalDoctorEarnings)}</td></tr>
             <tr><td style="padding: 6px; border: 1px solid #999; font-weight: bold;">Total Clinic Earnings</td><td style="padding: 6px; border: 1px solid #999; text-align: right; font-weight: bold;">${formatCurrency(performanceData.totalClinicEarnings)}</td></tr>
           </tbody>
+        </table>
+
+        <h2 style="font-size: 13px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Doctor-wise Breakdown</h2>
+        <table style="width: 100%; border-collapse: collapse;">
+             <thead>
+                <tr style="background-color: #f2f2f2;">
+                    <th style="padding: 6px; border: 1px solid #999; text-align: left;">Doctor</th>
+                    <th style="padding: 6px; border: 1px solid #999; text-align: center;">Appointments</th>
+                    <th style="padding: 6px; border: 1px solid #999; text-align: right;">Total Revenue</th>
+                    <th style="padding: 6px; border: 1px solid #999; text-align: right;">Clinic Earnings</th>
+                    <th style="padding: 6px; border: 1px solid #999; text-align: right;">Doctor Earnings</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${doctorRows}
+            </tbody>
         </table>
         
         <div style="position: absolute; bottom: 20px; width: calc(100% - 40px); text-align: center; font-size: 9px; color: #777;">
@@ -190,6 +257,7 @@ export default function ClinicPerformancePage() {
 
 
   return (
+    <div className="space-y-6">
     <Card>
       <CardHeader>
         <div className="flex justify-between items-center">
@@ -224,7 +292,6 @@ export default function ClinicPerformancePage() {
          <Table>
             <TableHeader>
                 <TableRow>
-                    <TableHead>Sr. No.</TableHead>
                     <TableHead>Paid Appointments</TableHead>
                     <TableHead>Unpaid Appointments</TableHead>
                     <TableHead className="text-right">Total Revenue</TableHead>
@@ -235,13 +302,12 @@ export default function ClinicPerformancePage() {
             <TableBody>
                 {loading ? (
                     <TableRow>
-                        <TableCell colSpan={6} className="h-24 text-center">
+                        <TableCell colSpan={5} className="h-24 text-center">
                             <Skeleton className="h-6 w-full" />
                         </TableCell>
                     </TableRow>
                 ) : (
                     <TableRow>
-                        <TableCell>1</TableCell>
                         <TableCell className="font-medium">{performanceData.paidAppointments}</TableCell>
                         <TableCell className="font-medium">{performanceData.unpaidAppointments}</TableCell>
                         <TableCell className="text-right font-semibold">{formatCurrency(performanceData.totalRevenue)}</TableCell>
@@ -253,5 +319,64 @@ export default function ClinicPerformancePage() {
             </Table>
       </CardContent>
     </Card>
+
+    <Card>
+        <CardHeader>
+            <CardTitle>Doctor-wise Performance</CardTitle>
+            <CardDescription>
+                A breakdown of appointments and earnings for each doctor in the selected date range.
+            </CardDescription>
+        </CardHeader>
+        <CardContent>
+             <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Doctor</TableHead>
+                        <TableHead className="text-center">Paid Appointments</TableHead>
+                        <TableHead className="text-right">Total Revenue</TableHead>
+                        <TableHead className="text-right">Clinic Earnings</TableHead>
+                        <TableHead className="text-right">Doctor Earnings</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {loading ? (
+                         Array.from({length: 3}).map((_, i) => (
+                            <TableRow key={i}>
+                                <TableCell colSpan={5}><Skeleton className="h-8 w-full"/></TableCell>
+                            </TableRow>
+                         ))
+                    ) : doctorPerformance.length > 0 ? (
+                        doctorPerformance.filter(d => d.appointments > 0).map(d => (
+                            <TableRow key={d.doctor.id}>
+                                <TableCell className="font-medium">
+                                    <div className="flex items-center gap-3">
+                                      <Avatar>
+                                        <AvatarImage src={d.doctor.profile_image_url} alt={d.doctor.name} />
+                                        <AvatarFallback>
+                                          {d.doctor.name.charAt(0)}
+                                        </AvatarFallback>
+                                      </Avatar>
+                                      <span>{d.doctor.name}</span>
+                                    </div>
+                                </TableCell>
+                                <TableCell className="text-center font-medium">{d.appointments}</TableCell>
+                                <TableCell className="text-right">{formatCurrency(d.totalRevenue)}</TableCell>
+                                <TableCell className="text-right">{formatCurrency(d.clinicEarnings)}</TableCell>
+                                <TableCell className="text-right font-semibold text-green-600">{formatCurrency(d.doctorEarnings)}</TableCell>
+                            </TableRow>
+                        ))
+                    ) : (
+                        <TableRow>
+                            <TableCell colSpan={5} className="text-center h-24">
+                                No doctor performance data for this period.
+                            </TableCell>
+                        </TableRow>
+                    )}
+                </TableBody>
+            </Table>
+        </CardContent>
+    </Card>
+    </div>
   );
 }
+
