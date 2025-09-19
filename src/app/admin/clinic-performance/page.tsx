@@ -39,7 +39,8 @@ interface PerformanceData {
 
 interface DoctorPerformance {
     doctor: Doctor;
-    appointments: number;
+    paidAppointments: number;
+    unpaidAppointments: number;
     totalRevenue: number;
     clinicEarnings: number;
     doctorEarnings: number;
@@ -115,8 +116,12 @@ export default function ClinicPerformancePage() {
     let clinicEarningsTotal = 0;
     
     const docPerformance: DoctorPerformance[] = allDoctors.map(doctor => {
-        const doctorPaidAppointments = filteredAppointments.filter(app => app.doctorId === doctor.id && app.paymentStatus === 'Paid');
-        const count = doctorPaidAppointments.length;
+        const doctorAppointments = filteredAppointments.filter(app => app.doctorId === doctor.id);
+        const doctorPaidAppointments = doctorAppointments.filter(app => app.paymentStatus === 'Paid');
+        const doctorUnpaidAppointments = doctorAppointments.filter(app => app.paymentStatus !== 'Paid');
+        
+        const paidCount = doctorPaidAppointments.length;
+        const unpaidCount = doctorUnpaidAppointments.length;
 
         let docRevenue = 0;
         let docClinicShare = 0;
@@ -131,12 +136,14 @@ export default function ClinicPerformancePage() {
 
         return {
             doctor,
-            appointments: count,
+            paidAppointments: paidCount,
+            unpaidAppointments: unpaidCount,
             totalRevenue: docRevenue,
             clinicEarnings: docClinicShare,
             doctorEarnings: docEarnings,
         };
     });
+
 
     setDoctorPerformance(docPerformance);
 
@@ -178,10 +185,11 @@ export default function ClinicPerformancePage() {
   const getPrintableContent = () => {
     const reportDate = format(new Date(), 'PP');
     
-    const doctorRows = doctorPerformance.filter(d => d.appointments > 0).map(d => `
+    const doctorRows = doctorPerformance.filter(d => d.paidAppointments > 0 || d.unpaidAppointments > 0).map(d => `
         <tr>
             <td style="padding: 6px; border: 1px solid #999;">${d.doctor.name}</td>
-            <td style="padding: 6px; border: 1px solid #999; text-align: center;">${d.appointments}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: center;">${d.paidAppointments}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: center;">${d.unpaidAppointments}</td>
             <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(d.totalRevenue)}</td>
             <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(d.clinicEarnings)}</td>
             <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(d.doctorEarnings)}</td>
@@ -219,7 +227,8 @@ export default function ClinicPerformancePage() {
              <thead>
                 <tr style="background-color: #f2f2f2;">
                     <th style="padding: 6px; border: 1px solid #999; text-align: left;">Doctor</th>
-                    <th style="padding: 6px; border: 1px solid #999; text-align: center;">Appointments</th>
+                    <th style="padding: 6px; border: 1px solid #999; text-align: center;">Paid Appts</th>
+                    <th style="padding: 6px; border: 1px solid #999; text-align: center;">Unpaid Appts</th>
                     <th style="padding: 6px; border: 1px solid #999; text-align: right;">Total Revenue</th>
                     <th style="padding: 6px; border: 1px solid #999; text-align: right;">Clinic Earnings</th>
                     <th style="padding: 6px; border: 1px solid #999; text-align: right;">Doctor Earnings</th>
@@ -236,6 +245,7 @@ export default function ClinicPerformancePage() {
       </div>
     `;
   };
+
 
   const handlePrint = () => {
     const content = getPrintableContent();
@@ -333,6 +343,7 @@ export default function ClinicPerformancePage() {
                     <TableRow>
                         <TableHead>Doctor</TableHead>
                         <TableHead className="text-center">Paid Appointments</TableHead>
+                        <TableHead className="text-center">Unpaid Appointments</TableHead>
                         <TableHead className="text-right">Total Revenue</TableHead>
                         <TableHead className="text-right">Clinic Earnings</TableHead>
                         <TableHead className="text-right">Doctor Earnings</TableHead>
@@ -342,11 +353,11 @@ export default function ClinicPerformancePage() {
                     {loading ? (
                          Array.from({length: 3}).map((_, i) => (
                             <TableRow key={i}>
-                                <TableCell colSpan={5}><Skeleton className="h-8 w-full"/></TableCell>
+                                <TableCell colSpan={6}><Skeleton className="h-8 w-full"/></TableCell>
                             </TableRow>
                          ))
                     ) : doctorPerformance.length > 0 ? (
-                        doctorPerformance.filter(d => d.appointments > 0).map(d => (
+                        doctorPerformance.filter(d => d.paidAppointments > 0 || d.unpaidAppointments > 0).map(d => (
                             <TableRow key={d.doctor.id}>
                                 <TableCell className="font-medium">
                                     <div className="flex items-center gap-3">
@@ -359,7 +370,8 @@ export default function ClinicPerformancePage() {
                                       <span>{d.doctor.name}</span>
                                     </div>
                                 </TableCell>
-                                <TableCell className="text-center font-medium">{d.appointments}</TableCell>
+                                <TableCell className="text-center font-medium">{d.paidAppointments}</TableCell>
+                                <TableCell className="text-center font-medium">{d.unpaidAppointments}</TableCell>
                                 <TableCell className="text-right">{formatCurrency(d.totalRevenue)}</TableCell>
                                 <TableCell className="text-right">{formatCurrency(d.clinicEarnings)}</TableCell>
                                 <TableCell className="text-right font-semibold text-green-600">{formatCurrency(d.doctorEarnings)}</TableCell>
@@ -367,7 +379,7 @@ export default function ClinicPerformancePage() {
                         ))
                     ) : (
                         <TableRow>
-                            <TableCell colSpan={5} className="text-center h-24">
+                            <TableCell colSpan={6} className="text-center h-24">
                                 No doctor performance data for this period.
                             </TableCell>
                         </TableRow>
@@ -380,3 +392,4 @@ export default function ClinicPerformancePage() {
   );
 }
 
+    
