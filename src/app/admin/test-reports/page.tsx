@@ -28,9 +28,12 @@ import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format, parseISO } from 'date-fns';
-import { Printer, Receipt, Save } from 'lucide-react';
+import { Printer, Receipt, Save, ChevronsUpDown, Check } from 'lucide-react';
 import type { TestReport, Patient } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
 
 const testReportSchema = z.discriminatedUnion('isExistingPatient', [
     z.object({
@@ -68,6 +71,7 @@ export default function TestReportsPage() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
   const [isExistingPatient, setIsExistingPatient] = useState(true);
+  const [popoverOpen, setPopoverOpen] = useState(false);
 
   const { toast } = useToast();
 
@@ -293,40 +297,71 @@ export default function TestReportsPage() {
                             <Button type="button" variant={!isExistingPatient ? "default" : "outline"} onClick={() => setIsExistingPatient(false)}>New Patient</Button>
                         </div>
                         {isExistingPatient ? (
-                             <FormField
+                            <FormField
                                 control={form.control}
                                 name="patientId"
                                 render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                     <FormLabel>Patient <span className="text-destructive">*</span></FormLabel>
-                                    <Select 
-                                        onValueChange={(value) => {
-                                            field.onChange(value);
-                                            const selectedPatient = patients.find(p => p.id === value);
-                                            if(selectedPatient) {
-                                                form.setValue('patientName', selectedPatient.name);
-                                                form.setValue('patientPhone', selectedPatient.phone);
-                                                form.setValue('patientAge', selectedPatient.age);
-                                                form.setValue('patientGender', selectedPatient.gender);
-                                            }
-                                        }} 
-                                        defaultValue={field.value}
-                                    >
+                                    <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+                                        <PopoverTrigger asChild>
                                         <FormControl>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select an existing patient" />
-                                        </SelectTrigger>
+                                            <Button
+                                            variant="outline"
+                                            role="combobox"
+                                            className={cn(
+                                                "w-full justify-between",
+                                                !field.value && "text-muted-foreground"
+                                            )}
+                                            >
+                                            {field.value
+                                                ? patients.find(
+                                                    (p) => p.id === field.value
+                                                )?.name
+                                                : "Select patient"}
+                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
                                         </FormControl>
-                                        <SelectContent>
-                                        {patients.map(p => (
-                                            <SelectItem key={p.id} value={p.id}>{p.name} ({p.phone})</SelectItem>
-                                        ))}
-                                        </SelectContent>
-                                    </Select>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <Command>
+                                            <CommandInput placeholder="Search patient..." />
+                                            <CommandList>
+                                                <CommandEmpty>No patient found.</CommandEmpty>
+                                                <CommandGroup>
+                                                {patients.map((p) => (
+                                                    <CommandItem
+                                                    value={`${p.name} ${p.phone}`}
+                                                    key={p.id}
+                                                    onSelect={() => {
+                                                        form.setValue("patientId", p.id);
+                                                        form.setValue('patientName', p.name);
+                                                        form.setValue('patientPhone', p.phone);
+                                                        form.setValue('patientAge', p.age);
+                                                        form.setValue('patientGender', p.gender);
+                                                        setPopoverOpen(false);
+                                                    }}
+                                                    >
+                                                    <Check
+                                                        className={cn(
+                                                        "mr-2 h-4 w-4",
+                                                        p.id === field.value
+                                                            ? "opacity-100"
+                                                            : "opacity-0"
+                                                        )}
+                                                    />
+                                                    {p.name} ({p.phone})
+                                                    </CommandItem>
+                                                ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                        </PopoverContent>
+                                    </Popover>
                                     <FormMessage />
                                     </FormItem>
                                 )}
-                                />
+                            />
                         ) : (
                             <>
                                 <div className="grid grid-cols-2 gap-4">
@@ -339,7 +374,7 @@ export default function TestReportsPage() {
                                 </div>
                                 <div className="grid grid-cols-2 gap-4">
                                     <FormField control={form.control} name="patientAge" render={({ field }) => (
-                                        <FormItem><FormLabel>Age</FormLabel><FormControl><Input type="number" placeholder="e.g., 35" {...field} /></FormControl><FormMessage /></FormItem>
+                                        <FormItem><FormLabel>Age</FormLabel><FormControl><Input type="number" placeholder="e.g., 35" {...field} value={field.value ?? ''} onChange={e => field.onChange(e.target.valueAsNumber)} /></FormControl><FormMessage /></FormItem>
                                     )}/>
                                     <FormField control={form.control} name="patientGender" render={({ field }) => (
                                         <FormItem><FormLabel>Gender</FormLabel>
@@ -371,7 +406,7 @@ export default function TestReportsPage() {
                         </div>
 
                         <FormField control={form.control} name="testFee" render={({ field }) => (
-                            <FormItem><FormLabel>Test Fee</FormLabel><FormControl><Input type="number" placeholder="Enter fee amount" {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem><FormLabel>Test Fee</FormLabel><FormControl><Input type="number" placeholder="Enter fee amount" {...field} onChange={e => field.onChange(e.target.valueAsNumber)} /></FormControl><FormMessage /></FormItem>
                         )}/>
 
                         <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
