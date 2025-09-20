@@ -27,7 +27,7 @@ import { collection, addDoc, serverTimestamp, query, orderBy, onSnapshot } from 
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { Plus, Save, Printer, Receipt } from 'lucide-react';
 import type { TestReport } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -115,7 +115,7 @@ export default function TestReportsPage() {
       <div style="margin-bottom: 70px;">
         <div style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 10px;">
           <span style="flex-basis: 48%;"><strong>Name:</strong> ${report.patientName}</span>
-          <span style="flex-basis: 48%;"><strong>Date:</strong> ${format(new Date(report.reportDate), 'dd-MM-yyyy')}</span>
+          <span style="flex-basis: 48%;"><strong>Date:</strong> ${format(parseISO(report.reportDate), 'dd-MM-yyyy')}</span>
         </div>
         <div style="display: flex; justify-content: space-between; font-size: 14px;">
           <span style="flex-basis: 48%;"><strong>Age:</strong> ${report.patientAge} Years</span>
@@ -265,7 +265,7 @@ export default function TestReportsPage() {
                                     <div>{report.patientName}</div>
                                     <div className="text-sm text-muted-foreground">{report.patientPhone}</div>
                                 </TableCell>
-                                <TableCell>{format(new Date(report.reportDate), 'dd-MM-yyyy')}</TableCell>
+                                <TableCell>{format(parseISO(report.reportDate), 'dd-MM-yyyy')}</TableCell>
                                 <TableCell className="text-right space-x-2">
                                      <Button variant="outline" size="sm" onClick={() => handlePrintBill(report)}>
                                         <Receipt className="mr-2 h-4 w-4" /> Bill
