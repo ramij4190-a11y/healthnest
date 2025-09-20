@@ -23,85 +23,199 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { collection, addDoc, serverTimestamp, query, orderBy, onSnapshot } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, query, orderBy, onSnapshot, getDocs, writeBatch, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format, parseISO } from 'date-fns';
-import { Plus, Save, Printer, Receipt } from 'lucide-react';
-import type { TestReport } from '@/lib/types';
+import { Printer, Receipt, Save } from 'lucide-react';
+import type { TestReport, Patient } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
-import { TestBillDialog } from './_components/test-bill-dialog';
 
-const testReportSchema = z.object({
-  patientName: z.string().min(1, 'Name is required.'),
-  patientPhone: z.string().min(10, 'A valid phone number is required.'),
-  patientAge: z.coerce.number().min(1, 'Age is required.'),
-  patientGender: z.enum(['Male', 'Female', 'Other']),
-  reportDate: z.string().min(1, "Date is required"),
-  feno_lt_25: z.string().min(1, 'This field is required.'),
-  feno_25_50: z.string().min(1, 'This field is required.'),
-  feno_gt_50: z.string().min(1, 'This field is required.'),
-  doctorRecommendation: z.string().optional(),
-});
+const testReportSchema = z.discriminatedUnion('isExistingPatient', [
+    z.object({
+        isExistingPatient: z.literal(true),
+        patientId: z.string().min(1, 'Please select a patient.'),
+        reportDate: z.string().min(1, "Date is required"),
+        feno_lt_25: z.string().min(1, 'This field is required.'),
+        feno_25_50: z.string().min(1, 'This field is required.'),
+        feno_gt_50: z.string().min(1, 'This field is required.'),
+        testFee: z.coerce.number().min(0, 'Fee must be zero or a positive number.'),
+        patientName: z.string().optional(),
+        patientPhone: z.string().optional(),
+        patientAge: z.coerce.number().optional(),
+        patientGender: z.enum(['Male', 'Female', 'Other']).optional(),
+    }),
+    z.object({
+        isExistingPatient: z.literal(false),
+        patientName: z.string().min(1, 'Name is required.'),
+        patientPhone: z.string().min(10, 'A valid phone number is required.'),
+        patientAge: z.coerce.number().min(1, 'Age is required.'),
+        patientGender: z.enum(['Male', 'Female', 'Other']),
+        reportDate: z.string().min(1, "Date is required"),
+        feno_lt_25: z.string().min(1, 'This field is required.'),
+        feno_25_50: z.string().min(1, 'This field is required.'),
+        feno_gt_50: z.string().min(1, 'This field is required.'),
+        testFee: z.coerce.number().min(0, 'Fee must be zero or a positive number.'),
+        patientId: z.string().optional(),
+    })
+]);
 
 type TestReportFormValues = z.infer<typeof testReportSchema>;
 
 export default function TestReportsPage() {
   const [testReports, setTestReports] = useState<TestReport[]>([]);
+  const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
-  const [selectedReport, setSelectedReport] = useState<TestReport | null>(null);
+  const [isExistingPatient, setIsExistingPatient] = useState(true);
 
   const { toast } = useToast();
 
   const form = useForm<TestReportFormValues>({
     resolver: zodResolver(testReportSchema),
     defaultValues: {
-      patientName: '',
-      patientPhone: '',
-      patientAge: undefined,
-      patientGender: 'Male',
+      isExistingPatient: true,
+      patientId: '',
       reportDate: format(new Date(), 'yyyy-MM-dd'),
       feno_lt_25: '',
       feno_25_50: '',
       feno_gt_50: '',
-      doctorRecommendation: '',
+      testFee: 0,
     },
   });
 
   useEffect(() => {
-    const q = query(collection(db, 'test_reports'), orderBy('createdAt', 'desc'));
-    const unsub = onSnapshot(q, (snapshot) => {
+    form.setValue('isExistingPatient', isExistingPatient);
+  }, [isExistingPatient, form]);
+
+  useEffect(() => {
+    const qReports = query(collection(db, 'test_reports'), orderBy('createdAt', 'desc'));
+    const unsubReports = onSnapshot(qReports, (snapshot) => {
       setTestReports(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as TestReport)));
-      setLoading(false);
     }, (error) => {
-      console.error("Error fetching data:", error);
       toast({ title: 'Error', description: 'Could not fetch test reports.', variant: 'destructive' });
-      setLoading(false);
     });
-    return () => unsub();
+
+    const qPatients = query(collection(db, 'patient'));
+    const unsubPatients = onSnapshot(qPatients, (snapshot) => {
+      setPatients(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient)));
+    }, (error) => {
+      toast({ title: 'Error', description: 'Could not fetch patients.', variant: 'destructive' });
+    });
+
+    setLoading(false);
+
+    return () => {
+        unsubReports();
+        unsubPatients();
+    }
   }, [toast]);
 
-  const onSubmit = async (data: TestReportFormValues) => {
+  const getBillHtmlContent = (reportData: TestReport, fee: number, billNumber: string) => {
+    const billDate = format(new Date(), 'dd-MM-yyyy HH:mm');
+    const formattedFee = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(fee);
+    
+    return `
+      <div style="padding: 20px; font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto; background: white;">
+        <h1 style="text-align: center; color: #1e3a8a; font-size: 24px; margin-bottom: 20px;">Health Nest Bardhaman - Bill</h1>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+            <tr>
+                <td><strong>Bill Number:</strong> ${billNumber}</td>
+                <td style="text-align: right;"><strong>Date:</strong> ${billDate}</td>
+            </tr>
+        </table>
+        <hr style="margin-bottom: 20px;"/>
+        <h3 style="color: #333; font-size: 16px; margin: 0 0 10px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Patient Details</h3>
+        <p style="margin: 4px 0; font-size: 14px;"><strong>Name:</strong> ${reportData.patientName}</p>
+        <p style="margin: 4px 0; font-size: 14px;"><strong>Age:</strong> ${reportData.patientAge}</p>
+        <p style="margin: 4px 0; font-size: 14px;"><strong>Gender:</strong> ${reportData.patientGender}</p>
+        <p style="margin: 4px 0; font-size: 14px;"><strong>Phone:</strong> ${reportData.patientPhone}</p>
+        
+        <h3 style="font-size: 18px; font-weight: bold; margin-top: 30px; margin-bottom: 15px;">Payment Details</h3>
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="background-color: #f2f2f2;">
+                    <th style="padding: 8px; border: 1px solid #ddd; text-align: left;">Description</th>
+                    <th style="padding: 8px; border: 1px solid #ddd; text-align: right;">Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td style="padding: 8px; border: 1px solid #ddd;">FeNO Test Fee</td>
+                    <td style="padding: 8px; border: 1px solid #ddd; text-align: right;">${formattedFee}</td>
+                </tr>
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td style="padding: 8px; border: 1px solid #ddd; text-align: right; font-weight: bold;">Total Paid</td>
+                    <td style="padding: 8px; border: 1px solid #ddd; text-align: right; font-weight: bold;">${formattedFee}</td>
+                </tr>
+            </tfoot>
+        </table>
+        <div style="margin-top: 50px; text-align: center; font-size: 12px; color: #777;">
+            Thank you for choosing Health Nest Bardhaman.
+        </div>
+      </div>
+    `;
+  };
+
+  const onSubmitAndPrint = async (data: TestReportFormValues) => {
     try {
-      await addDoc(collection(db, 'test_reports'), {
-        ...data,
-        createdAt: serverTimestamp(),
-      });
-      toast({
-        title: 'Success!',
-        description: 'New test report has been saved.',
-      });
-      form.reset();
+        const batch = writeBatch(db);
+        const reportRef = doc(collection(db, 'test_reports'));
+
+        const allDocs = await getDocs(collection(db, 'test_reports'));
+        const billNumber = `HNB-TEST-${new Date().getFullYear()}-${(allDocs.size + 1).toString().padStart(3, '0')}`;
+        
+        let reportDataForPdf: TestReport;
+
+        if (data.isExistingPatient) {
+            const patient = patients.find(p => p.id === data.patientId);
+            if (!patient) {
+                toast({ title: 'Error', description: 'Selected patient not found.', variant: 'destructive' });
+                return;
+            }
+            reportDataForPdf = {
+                id: reportRef.id,
+                ...data,
+                patientId: patient.id,
+                patientName: patient.name,
+                patientPhone: patient.phone,
+                patientAge: patient.age,
+                patientGender: patient.gender,
+                createdAt: serverTimestamp(),
+                billNumber,
+            };
+        } else {
+             reportDataForPdf = {
+                id: reportRef.id,
+                ...data,
+                patientAge: data.patientAge || 0,
+                patientGender: data.patientGender || 'Male',
+                createdAt: serverTimestamp(),
+                billNumber,
+            };
+        }
+        
+        batch.set(reportRef, reportDataForPdf);
+        await batch.commit();
+
+        handlePrint(getBillHtmlContent(reportDataForPdf, data.testFee, billNumber), 'Bill');
+
+        toast({ title: 'Success!', description: 'New test report has been saved.' });
+        form.reset({
+             isExistingPatient,
+             patientId: '',
+             reportDate: format(new Date(), 'yyyy-MM-dd'),
+             feno_lt_25: '',
+             feno_25_50: '',
+             feno_gt_50: '',
+             testFee: 0,
+        });
+
     } catch (error) {
       console.error('Error saving data:', error);
-      toast({
-        title: 'Error',
-        description: 'Failed to save the new report.',
-        variant: 'destructive',
-      });
+      toast({ title: 'Error', description: 'Failed to save the new report.', variant: 'destructive' });
     }
   };
 
@@ -140,38 +254,28 @@ export default function TestReportsPage() {
               <p style="margin: 10px 0 0 0; font-size: 16px; font-weight: bold;">${report.feno_gt_50}</p>
           </div>
       </div>
-      
-      ${report.doctorRecommendation ? `
-        <div style="margin-bottom: 30px;">
-          <h3 style="font-size: 16px; font-weight: bold; border-bottom: 1px solid #ccc; padding-bottom: 5px; margin-bottom: 10px;">Doctor's Recommendation</h3>
-          <p style="font-size: 14px; white-space: pre-wrap;">${report.doctorRecommendation}</p>
-        </div>
-      `: ''}
     </div>
     `;
   };
-
-  const handlePrintReport = (report: TestReport) => {
-    const content = getPdfContent(report);
+  
+  const handlePrint = (content: string, type: 'Report' | 'Bill') => {
     const printWindow = window.open('', '_blank');
-    printWindow?.document.write('<html><head><title>FeNO Report</title>');
-    printWindow?.document.write('<style>@media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } @page { size: A4; margin: 0; } }</style>');
-    printWindow?.document.write('</head><body>');
-    printWindow?.document.write(content);
-    printWindow?.document.write('</body></html>');
-    printWindow?.document.close();
-    printWindow?.focus();
+    if (!printWindow) {
+        toast({ title: 'Error', description: 'Please allow pop-ups to print.', variant: 'destructive' });
+        return;
+    }
+    printWindow.document.write(`<html><head><title>Print ${type}</title>`);
+    printWindow.document.write('<style>@media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } @page { size: A4; margin: 0; } }</style>');
+    printWindow.document.write('</head><body>');
+    printWindow.document.write(content);
+    printWindow.document.write('</body></html>');
+    printWindow.document.close();
+    printWindow.focus();
     setTimeout(() => {
-        printWindow?.print();
-        printWindow?.close();
+        printWindow.print();
+        printWindow.close();
     }, 250);
   }
-  
-  const handlePrintBill = (report: TestReport) => {
-    setSelectedReport(report);
-    setIsBillDialogOpen(true);
-  };
-
 
   return (
     <>
@@ -183,27 +287,70 @@ export default function TestReportsPage() {
             </CardHeader>
             <CardContent>
                  <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                        <div className="grid grid-cols-2 gap-4">
-                            <FormField control={form.control} name="patientName" render={({ field }) => (
-                                <FormItem><FormLabel>Name</FormLabel><FormControl><Input placeholder="e.g., John Doe" {...field} /></FormControl><FormMessage /></FormItem>
-                            )}/>
-                            <FormField control={form.control} name="patientPhone" render={({ field }) => (
-                                <FormItem><FormLabel>Phone Number</FormLabel><FormControl><Input placeholder="e.g., 9876543210" {...field} /></FormControl><FormMessage /></FormItem>
-                            )}/>
+                    <form onSubmit={form.handleSubmit(onSubmitAndPrint)} className="space-y-4">
+                        <div className="flex items-center space-x-2">
+                            <Button type="button" variant={isExistingPatient ? "default" : "outline"} onClick={() => setIsExistingPatient(true)}>Existing Patient</Button>
+                            <Button type="button" variant={!isExistingPatient ? "default" : "outline"} onClick={() => setIsExistingPatient(false)}>New Patient</Button>
                         </div>
-                        <div className="grid grid-cols-2 gap-4">
-                             <FormField control={form.control} name="patientAge" render={({ field }) => (
-                                <FormItem><FormLabel>Age</FormLabel><FormControl><Input type="number" placeholder="e.g., 35" {...field} /></FormControl><FormMessage /></FormItem>
-                            )}/>
-                            <FormField control={form.control} name="patientGender" render={({ field }) => (
-                                <FormItem><FormLabel>Gender</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <FormControl><SelectTrigger><SelectValue placeholder="Select gender" /></SelectTrigger></FormControl>
-                                    <SelectContent><SelectItem value="Male">Male</SelectItem><SelectItem value="Female">Female</SelectItem><SelectItem value="Other">Other</SelectItem></SelectContent>
-                                </Select><FormMessage /></FormItem>
-                            )}/>
-                        </div>
+                        {isExistingPatient ? (
+                             <FormField
+                                control={form.control}
+                                name="patientId"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>Patient <span className="text-destructive">*</span></FormLabel>
+                                    <Select 
+                                        onValueChange={(value) => {
+                                            field.onChange(value);
+                                            const selectedPatient = patients.find(p => p.id === value);
+                                            if(selectedPatient) {
+                                                form.setValue('patientName', selectedPatient.name);
+                                                form.setValue('patientPhone', selectedPatient.phone);
+                                                form.setValue('patientAge', selectedPatient.age);
+                                                form.setValue('patientGender', selectedPatient.gender);
+                                            }
+                                        }} 
+                                        defaultValue={field.value}
+                                    >
+                                        <FormControl>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select an existing patient" />
+                                        </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                        {patients.map(p => (
+                                            <SelectItem key={p.id} value={p.id}>{p.name} ({p.phone})</SelectItem>
+                                        ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                                />
+                        ) : (
+                            <>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <FormField control={form.control} name="patientName" render={({ field }) => (
+                                        <FormItem><FormLabel>Name</FormLabel><FormControl><Input placeholder="e.g., John Doe" {...field} /></FormControl><FormMessage /></FormItem>
+                                    )}/>
+                                    <FormField control={form.control} name="patientPhone" render={({ field }) => (
+                                        <FormItem><FormLabel>Phone Number</FormLabel><FormControl><Input placeholder="e.g., 9876543210" {...field} /></FormControl><FormMessage /></FormItem>
+                                    )}/>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <FormField control={form.control} name="patientAge" render={({ field }) => (
+                                        <FormItem><FormLabel>Age</FormLabel><FormControl><Input type="number" placeholder="e.g., 35" {...field} /></FormControl><FormMessage /></FormItem>
+                                    )}/>
+                                    <FormField control={form.control} name="patientGender" render={({ field }) => (
+                                        <FormItem><FormLabel>Gender</FormLabel>
+                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                            <FormControl><SelectTrigger><SelectValue placeholder="Select gender" /></SelectTrigger></FormControl>
+                                            <SelectContent><SelectItem value="Male">Male</SelectItem><SelectItem value="Female">Female</SelectItem><SelectItem value="Other">Other</SelectItem></SelectContent>
+                                        </Select><FormMessage /></FormItem>
+                                    )}/>
+                                </div>
+                            </>
+                        )}
                         <FormField control={form.control} name="reportDate" render={({ field }) => (
                             <FormItem><FormLabel>Report Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
                         )}/>
@@ -223,13 +370,13 @@ export default function TestReportsPage() {
                             </div>
                         </div>
 
-                         <FormField control={form.control} name="doctorRecommendation" render={({ field }) => (
-                            <FormItem><FormLabel>Doctor Recommendation (Optional)</FormLabel><FormControl><Textarea placeholder="e.g., Continue current medication..." {...field} /></FormControl><FormMessage /></FormItem>
+                        <FormField control={form.control} name="testFee" render={({ field }) => (
+                            <FormItem><FormLabel>Test Fee</FormLabel><FormControl><Input type="number" placeholder="Enter fee amount" {...field} /></FormControl><FormMessage /></FormItem>
                         )}/>
 
                         <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
-                            <Save className="mr-2 h-4 w-4" />
-                            {form.formState.isSubmitting ? 'Saving...' : 'Save Report'}
+                            <Receipt className="mr-2 h-4 w-4" />
+                            {form.formState.isSubmitting ? 'Saving...' : 'Save & Print Bill'}
                         </Button>
                     </form>
                  </Form>
@@ -267,29 +414,28 @@ export default function TestReportsPage() {
                                 </TableCell>
                                 <TableCell>{report.reportDate ? format(parseISO(report.reportDate), 'dd-MM-yyyy') : 'N/A'}</TableCell>
                                 <TableCell className="text-right space-x-2">
-                                     <Button variant="outline" size="sm" onClick={() => handlePrintBill(report)}>
+                                     <Button variant="outline" size="sm" onClick={() => handlePrint(getBillHtmlContent(report, report.testFee || 0, report.billNumber || 'N/A'), 'Bill')}>
                                         <Receipt className="mr-2 h-4 w-4" /> Bill
                                     </Button>
-                                    <Button variant="outline" size="sm" onClick={() => handlePrintReport(report)}>
+                                    <Button variant="outline" size="sm" onClick={() => handlePrint(getPdfContent(report), 'Report')}>
                                         <Printer className="mr-2 h-4 w-4" /> Print
                                     </Button>
                                 </TableCell>
                             </TableRow>
                         ))}
+                         {testReports.length === 0 && (
+                            <TableRow>
+                                <TableCell colSpan={4} className="text-center h-24">No test reports found.</TableCell>
+                            </TableRow>
+                        )}
                     </TableBody>
                 </Table>
                 )}
             </CardContent>
         </Card>
     </div>
-    <TestBillDialog 
-        isOpen={isBillDialogOpen}
-        onOpenChange={setIsBillDialogOpen}
-        report={selectedReport}
-        onBillPrinted={() => {
-            toast({title: "Success", description: "Bill has been updated and printed."})
-        }}
-    />
     </>
   );
 }
+
+    
