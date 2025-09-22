@@ -142,7 +142,9 @@ export default function PaymentsPage() {
         const totalAppointments = doctorAppointments.length;
         
         const totalFees = doctorAppointments.reduce((acc, app) => acc + (app.amountPaid || 0), 0);
-        const totalClinicShare = totalAppointments * (doctor.clinicShare || 0);
+        const totalClinicShare = doctorAppointments.reduce((acc, app) => {
+            return acc + (app.paymentMethod === 'Free' ? 0 : (doctor.clinicShare || 0));
+        }, 0);
         const totalNetEarnings = totalFees - totalClinicShare;
 
         const doctorPayments = filteredPayments.filter(p => p.doctorId === doctor.id);
@@ -173,10 +175,13 @@ export default function PaymentsPage() {
   }, [allDoctors, allAppointments, allPayments, dateRange, loading]);
   
   const handleUpdateClick = (summary: DoctorPaymentSummary) => {
-    const allTimeAppointments = allAppointments.filter(a => a.status === 'Completed' && a.doctorId === summary.doctor.id && a.paymentStatus === 'Paid' && a.paymentMethod !== 'Free');
+    const allTimeAppointments = allAppointments.filter(a => a.status === 'Completed' && a.doctorId === summary.doctor.id && a.paymentStatus === 'Paid');
     
     const allTimeTotalFees = allTimeAppointments.reduce((acc, app) => acc + (app.amountPaid || 0), 0);
-    const allTimeTotalNetEarnings = allTimeTotalFees - (allTimeAppointments.length * (summary.doctor.clinicShare || 0));
+    const allTimeClinicShare = allTimeAppointments.reduce((acc, app) => {
+        return acc + (app.paymentMethod === 'Free' ? 0 : (summary.doctor.clinicShare || 0));
+    }, 0);
+    const allTimeTotalNetEarnings = allTimeTotalFees - allTimeClinicShare;
     
     const allTimePayments = allPayments.filter(p => p.doctorId === summary.doctor.id);
     const allTimeTotalPaid = allTimePayments.reduce((acc, p) => acc + p.amountPaid, 0);
