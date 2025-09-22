@@ -71,6 +71,7 @@ export type Appointment = {
   billNumber?: string;
   reason?: string;
   createdAt: any; // serverTimestamp
+  manualFee?: number;
 };
 
 export type PatientReport = {

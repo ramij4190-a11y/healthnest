@@ -86,7 +86,12 @@ export function PaymentMethodDialog({
       const billNumber = `HNB-${new Date().getFullYear()}-${(allDocs.size + 1).toString().padStart(3, '0')}`;
       
       const isFree = data.paymentMethod === 'Free';
-      const totalFee = isFree ? 0 : (doctor.fees || 0) + (doctor.clinicShare || 0);
+      const totalFee = isFree 
+        ? 0 
+        : appointment.manualFee !== null && appointment.manualFee !== undefined
+          ? appointment.manualFee
+          : (doctor.fees || 0) + (doctor.clinicShare || 0);
+
 
       batch.update(appointmentRef, {
         paymentStatus: 'Paid',
@@ -114,7 +119,10 @@ export function PaymentMethodDialog({
     }
   };
   
-  const totalFee = doctor ? (doctor.fees || 0) + (doctor.clinicShare || 0) : 0;
+  const totalFee = appointment?.manualFee !== null && appointment?.manualFee !== undefined
+    ? appointment.manualFee
+    : doctor ? (doctor.fees || 0) + (doctor.clinicShare || 0) : 0;
+
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>

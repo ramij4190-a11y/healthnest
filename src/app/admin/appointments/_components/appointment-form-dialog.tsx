@@ -46,6 +46,7 @@ const appointmentFormSchema = z.object({
   appointmentTime: z.string().optional(),
   reason: z.string().optional(),
   status: z.enum(['Pending', 'Confirmed', 'Completed', 'Cancelled', 'Rejected']),
+  manualFee: z.coerce.number().optional(),
 });
 
 type AppointmentFormValues = z.infer<typeof appointmentFormSchema>;
@@ -88,6 +89,7 @@ export function AppointmentFormDialog({
           gender: z.enum(['Male', 'Female', 'Other']).optional(),
           weight: z.coerce.number().optional(),
           bp: z.string().optional(),
+          manualFee: z.coerce.number().optional(),
         }),
         z.object({
           isExistingPatient: z.literal(false),
@@ -104,6 +106,7 @@ export function AppointmentFormDialog({
           bp: z.string().optional(),
           reason: z.string().optional(),
           patientId: z.string().optional(),
+          manualFee: z.coerce.number().optional(),
         }),
       ])
     ),
@@ -122,6 +125,7 @@ export function AppointmentFormDialog({
       reason: '',
       status: 'Pending',
       isExistingPatient: true,
+      manualFee: undefined,
     },
   });
 
@@ -139,6 +143,7 @@ export function AppointmentFormDialog({
             appointmentTime: appointment.appointmentTime || '',
             isExistingPatient: !!appointment.patientId,
             bp: patients.find(p => p.id === appointment.patientId)?.bp || '',
+            manualFee: appointment.manualFee || undefined,
         });
       } else {
         setIsExistingPatient(true);
@@ -157,6 +162,7 @@ export function AppointmentFormDialog({
           reason: '',
           status: 'Pending',
           isExistingPatient: true,
+          manualFee: undefined,
         });
       }
     }
@@ -212,6 +218,7 @@ export function AppointmentFormDialog({
           patientId,
           patientName,
           patientContact,
+          manualFee: data.manualFee || null, // Ensure it's null if empty
       }
 
       if (appointment) {
@@ -455,6 +462,19 @@ export function AppointmentFormDialog({
                     )}
                     />
                 </div>
+                 <FormField
+                  control={form.control}
+                  name="manualFee"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Total Fee (Override)</FormLabel>
+                      <FormControl>
+                        <Input type="number" placeholder="Leave blank for default fee" {...field} value={field.value ?? ''} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
                 <FormField
                 control={form.control}
                 name="reason"
