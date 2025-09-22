@@ -82,7 +82,7 @@ export default function ReceptionistPaymentsPage() {
 
     const filteredAppointments = allAppointments.filter(a => {
         const appointmentDate = parseISO(a.appointmentDate);
-        return a.status === 'Completed' && a.paymentMethod !== 'Free' && isValid(appointmentDate) &&
+        return a.status === 'Completed' && a.paymentStatus === 'Paid' && a.paymentMethod !== 'Free' && isValid(appointmentDate) &&
                appointmentDate >= dateRange.start && appointmentDate <= dateRange.end;
     });
     
@@ -95,8 +95,10 @@ export default function ReceptionistPaymentsPage() {
         const doctorAppointments = filteredAppointments.filter(a => a.doctorId === doctor.id);
         const totalAppointments = doctorAppointments.length;
         
-        const totalFees = totalAppointments * ((doctor.fees || 0) + (doctor.clinicShare || 0));
-        const totalClinicShare = totalAppointments * (doctor.clinicShare || 0);
+        const totalFees = doctorAppointments.reduce((acc, app) => acc + (app.amountPaid || 0), 0);
+        const totalClinicShare = doctorAppointments.reduce((acc, app) => {
+            return acc + (app.paymentMethod === 'Free' ? 0 : (doctor.clinicShare || 0));
+        }, 0);
         const totalNetEarnings = totalFees - totalClinicShare;
 
         const doctorPayments = filteredPayments.filter(p => p.doctorId === doctor.id);
@@ -127,21 +129,15 @@ export default function ReceptionistPaymentsPage() {
   }, [allDoctors, allAppointments, allPayments, dateRange, loading]);
   
   const handleUpdateClick = (summary: DoctorPaymentSummary) => {
-    const allTimeAppointments = allAppointments.filter(a => a.status === 'Completed' && a.doctorId === summary.doctor.id && a.paymentMethod !== 'Free');
-    const allTimeTotalFees = allTimeAppointments.length * ((summary.doctor.fees || 0) + (summary.doctor.clinicShare || 0));
-    const allTimeTotalNetEarnings = allTimeTotalFees - (allTimeAppointments.length * (summary.doctor.clinicShare || 0));
-    
-    const allTimePayments = allPayments.filter(p => p.doctorId === summary.doctor.id);
-    const allTimeTotalPaid = allTimePayments.reduce((acc, p) => acc + p.amountPaid, 0);
-
-    const allTimeSummary = {
+    // For receptionist, the summary passed is already for "today".
+    // We just need to make sure the total due is calculated correctly for the dialog.
+    const todaySummary = {
         ...summary,
-        totalNetEarnings: allTimeTotalNetEarnings,
-        totalPaid: allTimeTotalPaid,
-        totalDue: allTimeTotalNetEarnings - allTimeTotalPaid,
+        totalNetEarnings: summary.totalNetEarnings,
+        totalPaid: summary.totalPaid,
+        totalDue: summary.totalDue,
     }
-
-    setSelectedDoctorSummary(allTimeSummary);
+    setSelectedDoctorSummary(todaySummary);
     setIsFormOpen(true);
   }
 
@@ -256,7 +252,7 @@ export default function ReceptionistPaymentsPage() {
                         {summary.lastPaymentDate ? format(parseISO(summary.lastPaymentDate), 'PP') : 'N/A'}
                     </TableCell>
                     <TableCell className="text-right flex items-center justify-end gap-2">
-                        <Button size="sm" onClick={() => handleUpdateClick(summary)}>
+                        <Button size="sm" onClick={() => handleUpdateClick(summary)} disabled={summary.totalDue <= 0}>
                             <Receipt className="mr-2 h-4 w-4" />
                             Record Payment
                         </Button>
@@ -327,3 +323,5 @@ export default function ReceptionistPaymentsPage() {
     </>
   );
 }
+
+    
