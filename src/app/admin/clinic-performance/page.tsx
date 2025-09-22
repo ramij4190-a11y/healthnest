@@ -23,7 +23,7 @@ import { db } from '@/lib/firebase';
 import type { Appointment, Doctor, PaymentMethod } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { format, parseISO, startOfMonth, endOfMonth, isValid, subDays } from 'date-fns';
+import { format, parseISO, startOfMonth, endOfMonth, isValid, subDays, eachDayOfInterval } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Printer, IndianRupee } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -51,6 +51,19 @@ interface PaymentMethodSummary {
     UPI: number;
     Card: number;
     Free: number;
+}
+
+interface DailySummary {
+    date: string;
+    totalPatients: number;
+    paidPatients: number;
+    unpaidPatients: number;
+    doctorPayment: number;
+    clinicEarning: number;
+    cash: number;
+    upi: number;
+    card: number;
+    total: number;
 }
 
 export default function ClinicPerformancePage() {
@@ -141,7 +154,7 @@ export default function ClinicPerformancePage() {
     const docPerformance: DoctorPerformance[] = allDoctors.map(doctor => {
         const doctorAppointments = filteredAppointments.filter(app => app.doctorId === doctor.id);
         const doctorPaidAppointments = doctorAppointments.filter(app => app.paymentStatus === 'Paid');
-        const doctorUnpaidAppointments = doctorAppointments.filter(app => app.paymentStatus !== 'Paid');
+        const doctorUnpaidAppointments = doctorAppointments.filter(app => app.paymentStatus !== 'Paid' && app.paymentMethod !== 'Free');
         
         const paidAppointmentsCount = doctorPaidAppointments.length;
         const unpaidAppointmentsCount = doctorUnpaidAppointments.length;
@@ -152,7 +165,9 @@ export default function ClinicPerformancePage() {
         doctorPaidAppointments.forEach(app => {
             const appointmentRevenue = app.amountPaid || ((doctor.fees || 0) + (doctor.clinicShare || 0));
             docRevenue += appointmentRevenue;
-            docClinicShare += doctor.clinicShare || 0;
+            if (app.paymentMethod !== 'Free') {
+                docClinicShare += doctor.clinicShare || 0;
+            }
         });
 
         const docEarnings = docRevenue - docClinicShare;
@@ -182,7 +197,10 @@ export default function ClinicPerformancePage() {
 
         if (doctor) {
             const appointmentRevenue = app.amountPaid || ((doctor.fees || 0) + (doctor.clinicShare || 0));
-            const clinicShare = doctor.clinicShare || 0;
+            let clinicShare = 0;
+            if (app.paymentMethod !== 'Free') {
+               clinicShare = doctor.clinicShare || 0;
+            }
             const doctorShare = appointmentRevenue - clinicShare;
 
             revenue += appointmentRevenue;
@@ -190,7 +208,9 @@ export default function ClinicPerformancePage() {
             clinicEarningsTotal += clinicShare;
         }
       } else {
-        unpaidCount++;
+        if(app.paymentMethod !== 'Free') {
+            unpaidCount++;
+        }
       }
     });
 
@@ -214,113 +234,123 @@ export default function ClinicPerformancePage() {
   
   const getPrintableContent = () => {
     const reportDate = format(new Date(), 'PP');
+    const start = parseISO(startDate);
+    const end = parseISO(endDate);
     
-    const doctorRows = doctorPerformance.filter(d => d.paidAppointments > 0 || d.unpaidAppointments > 0).map(d => `
+    const dailyData: { [key: string]: DailySummary } = {};
+    if (isValid(start) && isValid(end)) {
+        const interval = eachDayOfInterval({ start, end });
+        interval.forEach(day => {
+            const formattedDate = format(day, 'yyyy-MM-dd');
+            dailyData[formattedDate] = {
+                date: formattedDate,
+                totalPatients: 0,
+                paidPatients: 0,
+                unpaidPatients: 0,
+                doctorPayment: 0,
+                clinicEarning: 0,
+                cash: 0,
+                upi: 0,
+                card: 0,
+                total: 0,
+            };
+        });
+    }
+
+
+    allAppointments.forEach(app => {
+        if (dailyData[app.appointmentDate]) {
+            const doctor = allDoctors.find(d => d.id === app.doctorId);
+            dailyData[app.appointmentDate].totalPatients++;
+            
+            if (app.paymentStatus === 'Paid') {
+                dailyData[app.appointmentDate].paidPatients++;
+                const amount = app.amountPaid || 0;
+                
+                if (doctor) {
+                    const clinicShare = app.paymentMethod === 'Free' ? 0 : (doctor.clinicShare || 0);
+                    dailyData[app.appointmentDate].clinicEarning += clinicShare;
+                    dailyData[app.appointmentDate].doctorPayment += (amount - clinicShare);
+                }
+                
+                if(app.paymentMethod === 'Cash') dailyData[app.appointmentDate].cash += amount;
+                if(app.paymentMethod === 'UPI') dailyData[app.appointmentDate].upi += amount;
+                if(app.paymentMethod === 'Card') dailyData[app.appointmentDate].card += amount;
+                dailyData[app.appointmentDate].total += amount;
+            } else {
+                 if (app.paymentMethod !== 'Free') {
+                    dailyData[app.appointmentDate].unpaidPatients++;
+                 }
+            }
+        }
+    });
+
+    const dailyRows = Object.values(dailyData).map(day => `
         <tr>
-            <td style="padding: 6px; border: 1px solid #999;">${d.doctor.name}</td>
-            <td style="padding: 6px; border: 1px solid #999; text-align: center;">${d.paidAppointments}</td>
-            <td style="padding: 6px; border: 1px solid #999; text-align: center;">${d.unpaidAppointments}</td>
-            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(d.totalRevenue)}</td>
-            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(d.clinicEarnings)}</td>
-            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(d.doctorEarnings)}</td>
+            <td style="padding: 6px; border: 1px solid #999;">${format(parseISO(day.date), 'dd-MM-yyyy')}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: center;">${day.totalPatients}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: center;">${day.paidPatients}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: center;">${day.unpaidPatients}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(day.doctorPayment)}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(day.clinicEarning)}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(day.cash)}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(day.upi)}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(day.total)}</td>
         </tr>
     `).join('');
     
-    const paymentMethodRows = Object.entries(paymentMethodSummary).map(([method, amount]) => `
-      <tr>
-        <td style="padding: 6px; border: 1px solid #999;">${method}</td>
-        <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(amount)}</td>
-      </tr>
-    `).join('');
-
-    const transactionRows = filteredPaidAppointments.map(app => {
-        const doctor = allDoctors.find(d => d.id === app.doctorId);
-        return `
-            <tr>
-                <td style="padding: 6px; border: 1px solid #999;">${format(parseISO(app.appointmentDate), 'dd-MM-yyyy')}</td>
-                <td style="padding: 6px; border: 1px solid #999;">${app.patientName}</td>
-                <td style="padding: 6px; border: 1px solid #999;">${doctor?.name || 'N/A'}</td>
-                <td style="padding: 6px; border: 1px solid #999;">${app.paymentMethod || 'N/A'}</td>
-                <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(app.amountPaid || 0)}</td>
-            </tr>
-        `;
-    }).join('');
+    const totals = Object.values(dailyData).reduce((acc, day) => {
+        acc.totalPatients += day.totalPatients;
+        acc.paidPatients += day.paidPatients;
+        acc.unpaidPatients += day.unpaidPatients;
+        acc.doctorPayment += day.doctorPayment;
+        acc.clinicEarning += day.clinicEarning;
+        acc.cash += day.cash;
+        acc.upi += day.upi;
+        acc.total += day.total;
+        return acc;
+    }, { totalPatients: 0, paidPatients: 0, unpaidPatients: 0, doctorPayment: 0, clinicEarning: 0, cash: 0, upi: 0, total: 0 });
 
     return `
-      <div style="font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto; padding: 20px; background: white; font-size: 10px;">
+      <div style="font-family: Arial, sans-serif; color: black; width: 297mm; min-height: 210mm; margin: auto; padding: 20px; background: white; font-size: 10px;">
         <div style="text-align: center; margin-bottom: 20px;">
           <h1 style="font-size: 16px; font-weight: bold; margin: 0;">Clinic Performance Report</h1>
           <p style="font-size: 11px; margin: 0;">Health Nest Bardhaman</p>
-          <p style="font-size: 11px; margin: 0;">Report for period: ${format(parseISO(startDate), 'PP')} to ${format(parseISO(endDate), 'PP')}</p>
+          <p style="font-size: 11px; margin: 0;">Report for period: ${format(start, 'PP')} to ${format(end, 'PP')}</p>
           <p style="font-size: 11px; margin: 0;">Generated on: ${reportDate}</p>
         </div>
 
-        <h2 style="font-size: 13px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Overall Summary</h2>
-        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
-          <thead>
-            <tr style="background-color: #f2f2f2;">
-              <th style="padding: 6px; border: 1px solid #999; text-align: left;">Metric</th>
-              <th style="padding: 6px; border: 1px solid #999; text-align: right;">Value</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td style="padding: 6px; border: 1px solid #999;">Paid Appointments</td><td style="padding: 6px; border: 1px solid #999; text-align: right;">${performanceData.paidAppointments}</td></tr>
-            <tr><td style="padding: 6px; border: 1px solid #999;">Unpaid Appointments</td><td style="padding: 6px; border: 1px solid #999; text-align: right;">${performanceData.unpaidAppointments}</td></tr>
-            <tr><td style="padding: 6px; border: 1px solid #999; font-weight: bold;">Total Revenue</td><td style="padding: 6px; border: 1px solid #999; text-align: right; font-weight: bold;">${formatCurrency(performanceData.totalRevenue)}</td></tr>
-            <tr><td style="padding: 6px; border: 1px solid #999;">Total Doctor Earnings</td><td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(performanceData.totalDoctorEarnings)}</td></tr>
-            <tr><td style="padding: 6px; border: 1px solid #999; font-weight: bold;">Total Clinic Earnings</td><td style="padding: 6px; border: 1px solid #999; text-align: right; font-weight: bold;">${formatCurrency(performanceData.totalClinicEarnings)}</td></tr>
-          </tbody>
-        </table>
-
-        <h2 style="font-size: 13px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Payment Method Breakdown</h2>
-        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
-          <thead>
-            <tr style="background-color: #f2f2f2;">
-              <th style="padding: 6px; border: 1px solid #999; text-align: left;">Payment Method</th>
-              <th style="padding: 6px; border: 1px solid #999; text-align: right;">Total Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${paymentMethodRows}
-            <tr style="font-weight: bold;">
-              <td style="padding: 6px; border: 1px solid #999;">Grand Total</td>
-              <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(performanceData.totalRevenue)}</td>
-            </tr>
-          </tbody>
-        </table>
-        
-        ${transactionRows.length > 0 ? `
-        <h2 style="font-size: 13px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px; page-break-before: always;">Transaction Log</h2>
+        <h2 style="font-size: 13px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Daily Performance Summary</h2>
         <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
           <thead>
             <tr style="background-color: #f2f2f2;">
               <th style="padding: 6px; border: 1px solid #999; text-align: left;">Date</th>
-              <th style="padding: 6px; border: 1px solid #999; text-align: left;">Patient</th>
-              <th style="padding: 6px; border: 1px solid #999; text-align: left;">Doctor</th>
-              <th style="padding: 6px; border: 1px solid #999; text-align: left;">Method</th>
-              <th style="padding: 6px; border: 1px solid #999; text-align: right;">Amount</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: center;">Total Patients</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: center;">Paid Patients</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: center;">Unpaid Patients</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: right;">Doctor Earnings</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: right;">Clinic Earnings</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: right;">Cash</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: right;">UPI</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: right;">Total</th>
             </tr>
           </thead>
           <tbody>
-            ${transactionRows}
+            ${dailyRows}
           </tbody>
-        </table>` : ''}
-
-        <h2 style="font-size: 13px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px; page-break-before: always;">Doctor-wise Breakdown</h2>
-        <table style="width: 100%; border-collapse: collapse;">
-             <thead>
-                <tr style="background-color: #f2f2f2;">
-                    <th style="padding: 6px; border: 1px solid #999; text-align: left;">Doctor</th>
-                    <th style="padding: 6px; border: 1px solid #999; text-align: center;">Paid Appts</th>
-                    <th style="padding: 6px; border: 1px solid #999; text-align: center;">Unpaid Appts</th>
-                    <th style="padding: 6px; border: 1px solid #999; text-align: right;">Total Revenue</th>
-                    <th style="padding: 6px; border: 1px solid #999; text-align: right;">Clinic Earnings</th>
-                    <th style="padding: 6px; border: 1px solid #999; text-align: right;">Doctor Earnings</th>
-                </tr>
-            </thead>
-            <tbody>
-                ${doctorRows}
-            </tbody>
+          <tfoot style="font-weight: bold;">
+             <tr>
+                <td style="padding: 6px; border: 1px solid #999;">Gross Total</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: center;">${totals.totalPatients}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: center;">${totals.paidPatients}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: center;">${totals.unpaidPatients}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(totals.doctorPayment)}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(totals.clinicEarning)}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(totals.cash)}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(totals.upi)}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(totals.total)}</td>
+            </tr>
+          </tfoot>
         </table>
         
         <div style="position: absolute; bottom: 20px; width: calc(100% - 40px); text-align: center; font-size: 9px; color: #777;">
@@ -336,7 +366,7 @@ export default function ClinicPerformancePage() {
     const printWindow = window.open('', '_blank');
     if (printWindow) {
       printWindow.document.write('<html><head><title>Clinic Performance Report</title>');
-      printWindow.document.write('<style>@media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } @page { size: A4; margin: 0; } }</style>');
+      printWindow.document.write('<style>@media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } @page { size: A3 landscape; margin: 0; } }</style>');
       printWindow.document.write('</head><body>');
       printWindow.document.write(content);
       printWindow.document.write('</body></html>');
@@ -421,45 +451,43 @@ export default function ClinicPerformancePage() {
                 A breakdown of revenue by payment method in the selected date range.
             </CardDescription>
         </CardHeader>
-        <CardContent>
-             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Cash</CardTitle>
+                <IndianRupee className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                <div className="text-2xl font-bold">{formatCurrency(paymentMethodSummary.Cash)}</div>
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">UPI</CardTitle>
+                <IndianRupee className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                <div className="text-2xl font-bold">{formatCurrency(paymentMethodSummary.UPI)}</div>
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Card</CardTitle>
+                <IndianRupee className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                <div className="text-2xl font-bold">{formatCurrency(paymentMethodSummary.Card)}</div>
+                </CardContent>
+            </Card>
                 <Card>
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Cash</CardTitle>
-                    <IndianRupee className="h-4 w-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{formatCurrency(paymentMethodSummary.Cash)}</div>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">UPI</CardTitle>
-                    <IndianRupee className="h-4 w-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{formatCurrency(paymentMethodSummary.UPI)}</div>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Card</CardTitle>
-                    <IndianRupee className="h-4 w-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{formatCurrency(paymentMethodSummary.Card)}</div>
-                  </CardContent>
-                </Card>
-                 <Card>
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Free</CardTitle>
-                    <IndianRupee className="h-4 w-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{formatCurrency(paymentMethodSummary.Free)}</div>
-                  </CardContent>
-                </Card>
-            </div>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Free</CardTitle>
+                <IndianRupee className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                <div className="text-2xl font-bold">{formatCurrency(paymentMethodSummary.Free)}</div>
+                </CardContent>
+            </Card>
         </CardContent>
     </Card>
 
@@ -524,3 +552,5 @@ export default function ClinicPerformancePage() {
     </div>
   );
 }
+
+    
