@@ -20,12 +20,12 @@ import {
 } from '@/components/ui/card';
 import { collection, onSnapshot, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Appointment, Doctor } from '@/lib/types';
+import type { Appointment, Doctor, PaymentMethod } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { format, parseISO, startOfMonth, endOfMonth, isValid, subDays } from 'date-fns';
 import { Input } from '@/components/ui/input';
-import { Printer } from 'lucide-react';
+import { Printer, IndianRupee } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 
@@ -46,6 +46,13 @@ interface DoctorPerformance {
     doctorEarnings: number;
 }
 
+interface PaymentMethodSummary {
+    Cash: number;
+    UPI: number;
+    Card: number;
+    Free: number;
+}
+
 export default function ClinicPerformancePage() {
   const [allAppointments, setAllAppointments] = useState<Appointment[]>([]);
   const [allDoctors, setAllDoctors] = useState<Doctor[]>([]);
@@ -58,6 +65,12 @@ export default function ClinicPerformancePage() {
     totalClinicEarnings: 0,
   });
   const [doctorPerformance, setDoctorPerformance] = useState<DoctorPerformance[]>([]);
+  const [paymentMethodSummary, setPaymentMethodSummary] = useState<PaymentMethodSummary>({
+    Cash: 0,
+    UPI: 0,
+    Card: 0,
+    Free: 0,
+  });
 
 
   const { toast } = useToast();
@@ -97,6 +110,7 @@ export default function ClinicPerformancePage() {
                 totalClinicEarnings: 0,
             });
             setDoctorPerformance([]);
+            setPaymentMethodSummary({ Cash: 0, UPI: 0, Card: 0, Free: 0 });
         }
         return;
     }
@@ -115,13 +129,15 @@ export default function ClinicPerformancePage() {
     let doctorEarningsTotal = 0;
     let clinicEarningsTotal = 0;
     
+    const paymentSummary: PaymentMethodSummary = { Cash: 0, UPI: 0, Card: 0, Free: 0 };
+    
     const docPerformance: DoctorPerformance[] = allDoctors.map(doctor => {
         const doctorAppointments = filteredAppointments.filter(app => app.doctorId === doctor.id);
         const doctorPaidAppointments = doctorAppointments.filter(app => app.paymentStatus === 'Paid');
         const doctorUnpaidAppointments = doctorAppointments.filter(app => app.paymentStatus !== 'Paid');
         
-        const paidCount = doctorPaidAppointments.length;
-        const unpaidCount = doctorUnpaidAppointments.length;
+        const paidAppointmentsCount = doctorPaidAppointments.length;
+        const unpaidAppointmentsCount = doctorUnpaidAppointments.length;
 
         let docRevenue = 0;
         let docClinicShare = 0;
@@ -136,8 +152,8 @@ export default function ClinicPerformancePage() {
 
         return {
             doctor,
-            paidAppointments: paidCount,
-            unpaidAppointments: unpaidCount,
+            paidAppointments: paidAppointmentsCount,
+            unpaidAppointments: unpaidAppointmentsCount,
             totalRevenue: docRevenue,
             clinicEarnings: docClinicShare,
             doctorEarnings: docEarnings,
@@ -151,6 +167,12 @@ export default function ClinicPerformancePage() {
       if (app.paymentStatus === 'Paid') {
         paidCount++;
         const doctor = allDoctors.find(d => d.id === app.doctorId);
+        const amount = app.amountPaid || 0;
+
+        if (app.paymentMethod && paymentSummary.hasOwnProperty(app.paymentMethod)) {
+            paymentSummary[app.paymentMethod] += amount;
+        }
+
         if (doctor) {
             const appointmentRevenue = app.amountPaid || ((doctor.fees || 0) + (doctor.clinicShare || 0));
             const clinicShare = doctor.clinicShare || 0;
@@ -172,6 +194,7 @@ export default function ClinicPerformancePage() {
       totalDoctorEarnings: doctorEarningsTotal,
       totalClinicEarnings: clinicEarningsTotal,
     });
+    setPaymentMethodSummary(paymentSummary);
 
   }, [allAppointments, allDoctors, startDate, endDate, loading]);
 
@@ -194,6 +217,13 @@ export default function ClinicPerformancePage() {
             <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(d.clinicEarnings)}</td>
             <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(d.doctorEarnings)}</td>
         </tr>
+    `).join('');
+    
+    const paymentMethodRows = Object.entries(paymentMethodSummary).map(([method, amount]) => `
+      <tr>
+        <td style="padding: 6px; border: 1px solid #999;">${method}</td>
+        <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(amount)}</td>
+      </tr>
     `).join('');
 
     return `
@@ -219,6 +249,23 @@ export default function ClinicPerformancePage() {
             <tr><td style="padding: 6px; border: 1px solid #999; font-weight: bold;">Total Revenue</td><td style="padding: 6px; border: 1px solid #999; text-align: right; font-weight: bold;">${formatCurrency(performanceData.totalRevenue)}</td></tr>
             <tr><td style="padding: 6px; border: 1px solid #999;">Total Doctor Earnings</td><td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(performanceData.totalDoctorEarnings)}</td></tr>
             <tr><td style="padding: 6px; border: 1px solid #999; font-weight: bold;">Total Clinic Earnings</td><td style="padding: 6px; border: 1px solid #999; text-align: right; font-weight: bold;">${formatCurrency(performanceData.totalClinicEarnings)}</td></tr>
+          </tbody>
+        </table>
+
+        <h2 style="font-size: 13px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Payment Method Breakdown</h2>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+          <thead>
+            <tr style="background-color: #f2f2f2;">
+              <th style="padding: 6px; border: 1px solid #999; text-align: left;">Payment Method</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: right;">Total Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${paymentMethodRows}
+            <tr style="font-weight: bold;">
+              <td style="padding: 6px; border: 1px solid #999;">Grand Total</td>
+              <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(performanceData.totalRevenue)}</td>
+            </tr>
           </tbody>
         </table>
 
@@ -328,6 +375,55 @@ export default function ClinicPerformancePage() {
             </TableBody>
             </Table>
       </CardContent>
+    </Card>
+    
+    <Card>
+        <CardHeader>
+            <CardTitle>Payment Method Performance</CardTitle>
+            <CardDescription>
+                A breakdown of revenue by payment method in the selected date range.
+            </CardDescription>
+        </CardHeader>
+        <CardContent>
+             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Cash</CardTitle>
+                    <IndianRupee className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{formatCurrency(paymentMethodSummary.Cash)}</div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">UPI</CardTitle>
+                    <IndianRupee className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{formatCurrency(paymentMethodSummary.UPI)}</div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Card</CardTitle>
+                    <IndianRupee className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{formatCurrency(paymentMethodSummary.Card)}</div>
+                  </CardContent>
+                </Card>
+                 <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Free</CardTitle>
+                    <IndianRupee className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{formatCurrency(paymentMethodSummary.Free)}</div>
+                  </CardContent>
+                </Card>
+            </div>
+        </CardContent>
     </Card>
 
     <Card>
