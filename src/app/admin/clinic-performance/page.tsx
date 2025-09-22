@@ -71,6 +71,7 @@ export default function ClinicPerformancePage() {
     Card: 0,
     Free: 0,
   });
+  const [filteredPaidAppointments, setFilteredPaidAppointments] = useState<Appointment[]>([]);
 
 
   const { toast } = useToast();
@@ -111,6 +112,7 @@ export default function ClinicPerformancePage() {
             });
             setDoctorPerformance([]);
             setPaymentMethodSummary({ Cash: 0, UPI: 0, Card: 0, Free: 0 });
+            setFilteredPaidAppointments([]);
         }
         return;
     }
@@ -122,6 +124,11 @@ export default function ClinicPerformancePage() {
       const appointmentDate = parseISO(a.appointmentDate);
       return isValid(appointmentDate) && appointmentDate >= start && appointmentDate <= end;
     });
+
+    const paidAppointmentsInRange = filteredAppointments
+        .filter(a => a.paymentStatus === 'Paid')
+        .sort((a,b) => parseISO(a.appointmentDate).getTime() - parseISO(b.appointmentDate).getTime());
+    setFilteredPaidAppointments(paidAppointmentsInRange);
     
     let paidCount = 0;
     let unpaidCount = 0;
@@ -226,6 +233,19 @@ export default function ClinicPerformancePage() {
       </tr>
     `).join('');
 
+    const transactionRows = filteredPaidAppointments.map(app => {
+        const doctor = allDoctors.find(d => d.id === app.doctorId);
+        return `
+            <tr>
+                <td style="padding: 6px; border: 1px solid #999;">${format(parseISO(app.appointmentDate), 'dd-MM-yyyy')}</td>
+                <td style="padding: 6px; border: 1px solid #999;">${app.patientName}</td>
+                <td style="padding: 6px; border: 1px solid #999;">${doctor?.name || 'N/A'}</td>
+                <td style="padding: 6px; border: 1px solid #999;">${app.paymentMethod || 'N/A'}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(app.amountPaid || 0)}</td>
+            </tr>
+        `;
+    }).join('');
+
     return `
       <div style="font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto; padding: 20px; background: white; font-size: 10px;">
         <div style="text-align: center; margin-bottom: 20px;">
@@ -268,8 +288,25 @@ export default function ClinicPerformancePage() {
             </tr>
           </tbody>
         </table>
+        
+        ${transactionRows.length > 0 ? `
+        <h2 style="font-size: 13px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px; page-break-before: always;">Transaction Log</h2>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+          <thead>
+            <tr style="background-color: #f2f2f2;">
+              <th style="padding: 6px; border: 1px solid #999; text-align: left;">Date</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: left;">Patient</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: left;">Doctor</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: left;">Method</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: right;">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${transactionRows}
+          </tbody>
+        </table>` : ''}
 
-        <h2 style="font-size: 13px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Doctor-wise Breakdown</h2>
+        <h2 style="font-size: 13px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px; page-break-before: always;">Doctor-wise Breakdown</h2>
         <table style="width: 100%; border-collapse: collapse;">
              <thead>
                 <tr style="background-color: #f2f2f2;">
@@ -487,5 +524,3 @@ export default function ClinicPerformancePage() {
     </div>
   );
 }
-
-    
