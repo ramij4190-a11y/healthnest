@@ -64,17 +64,26 @@ export default function DoctorEarningsPage() {
                 if (doctorSnapshot.exists()) {
                     const currentDoctor = { id: doctorSnapshot.id, ...doctorSnapshot.data() } as Doctor;
                     setDoctor(currentDoctor);
-                    const feePerAppointment = currentDoctor.fees || 0;
+                    
+                    const clinicShare = currentDoctor.clinicShare || 0;
 
                     const appointmentsQuery = query(
                         collection(db, 'appointment'),
                         where('doctorId', '==', loggedInDoctorId),
-                        where('status', '==', 'Completed')
+                        where('status', '==', 'Completed'),
+                        where('paymentStatus', '==', 'Paid')
                     );
 
                     unsubAppointments = onSnapshot(appointmentsQuery, (snapshot) => {
-                        const completedCount = snapshot.size;
-                        const calculatedTotalEarnings = completedCount * feePerAppointment;
+                        const completedAppointments = snapshot.docs.map(doc => doc.data() as Appointment);
+                        const completedCount = completedAppointments.length;
+                        
+                        const calculatedTotalEarnings = completedAppointments.reduce((acc, app) => {
+                            const totalFee = app.manualFee ?? ((currentDoctor.fees || 0) + clinicShare);
+                            const doctorEarning = app.paymentMethod === 'Free' ? 0 : totalFee - clinicShare;
+                            return acc + doctorEarning;
+                        }, 0);
+
                         setTotalCompleted(completedCount);
                         setTotalEarnings(calculatedTotalEarnings);
                         
