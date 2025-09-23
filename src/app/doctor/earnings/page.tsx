@@ -22,7 +22,7 @@ import { collection, onSnapshot, query, where, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, Doctor, DoctorPayment } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { format, parseISO, startOfMonth, endOfMonth, isValid, startOfWeek, startOfDay, endOfDay, endOfWeek } from 'date-fns';
+import { format, parseISO, startOfMonth, endOfMonth, isValid, startOfWeek, startOfDay, endOfDay, endOfWeek, isWithinInterval } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 
