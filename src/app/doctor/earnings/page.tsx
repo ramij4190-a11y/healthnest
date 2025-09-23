@@ -18,18 +18,19 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { DollarSign, CheckCircle2, TrendingDown, TrendingUp } from 'lucide-react';
+import { DollarSign, CheckCircle2, TrendingDown, TrendingUp, CalendarDays } from 'lucide-react';
 import { collection, onSnapshot, query, where, getDoc, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, Doctor, DoctorPayment } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, isWithinInterval, startOfMonth, endOfMonth, isValid } from 'date-fns';
 
 export default function DoctorEarningsPage() {
   const [loggedInDoctorId, setLoggedInDoctorId] = useState<string | null>(null);
   const [doctor, setDoctor] = useState<Doctor | null>(null);
   const [loading, setLoading] = useState(true);
   const [totalCompleted, setTotalCompleted] = useState(0);
+  const [thisMonthEarnings, setThisMonthEarnings] = useState(0);
   const [totalEarnings, setTotalEarnings] = useState(0);
   const [totalPaid, setTotalPaid] = useState(0);
   const [totalDue, setTotalDue] = useState(0);
@@ -83,7 +84,23 @@ export default function DoctorEarningsPage() {
                             const doctorEarning = app.paymentMethod === 'Free' ? 0 : totalFee - clinicShare;
                             return acc + doctorEarning;
                         }, 0);
+                        
+                        const now = new Date();
+                        const startOfCurrentMonth = startOfMonth(now);
+                        const endOfCurrentMonth = endOfMonth(now);
 
+                        const completedThisMonth = completedAppointments.filter(app => {
+                            const appDate = parseISO(app.appointmentDate);
+                            return isValid(appDate) && isWithinInterval(appDate, { start: startOfCurrentMonth, end: endOfCurrentMonth });
+                        });
+
+                        const calculatedThisMonthEarnings = completedThisMonth.reduce((acc, app) => {
+                            const totalFee = app.manualFee ?? ((currentDoctor.fees || 0) + clinicShare);
+                            const doctorEarning = app.paymentMethod === 'Free' ? 0 : totalFee - clinicShare;
+                            return acc + doctorEarning;
+                        }, 0);
+                        
+                        setThisMonthEarnings(calculatedThisMonthEarnings);
                         setTotalCompleted(completedCount);
                         setTotalEarnings(calculatedTotalEarnings);
                         
@@ -142,7 +159,8 @@ export default function DoctorEarningsPage() {
                     <Skeleton className="h-8 w-1/4" />
                     <Skeleton className="h-4 w-1/2" />
                 </CardHeader>
-                <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+                    <Skeleton className="h-28 w-full" />
                     <Skeleton className="h-28 w-full" />
                     <Skeleton className="h-28 w-full" />
                     <Skeleton className="h-28 w-full" />
@@ -175,7 +193,7 @@ export default function DoctorEarningsPage() {
             A real-time summary of your earnings and payments from the clinic.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
             <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">Patients Treated</CardTitle>
@@ -186,9 +204,19 @@ export default function DoctorEarningsPage() {
                     <p className="text-xs text-muted-foreground">Total completed appointments</p>
                 </CardContent>
             </Card>
+             <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">This Month's Earnings</CardTitle>
+                    <CalendarDays className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                    <div className="text-2xl font-bold">{formatCurrency(thisMonthEarnings)}</div>
+                     <p className="text-xs text-muted-foreground">Net earnings for {format(new Date(), 'MMMM')}</p>
+                </CardContent>
+            </Card>
             <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Net Earnings Earned</CardTitle>
+                    <CardTitle className="text-sm font-medium">Net Earnings (All-Time)</CardTitle>
                     <DollarSign className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
@@ -255,4 +283,5 @@ export default function DoctorEarningsPage() {
       </Card>
     </div>
   );
-}
+
+    
