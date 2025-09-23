@@ -153,7 +153,7 @@ export default function ClinicPerformancePage() {
     
     const docPerformance: DoctorPerformance[] = allDoctors.map(doctor => {
         const doctorAppointments = filteredAppointments.filter(app => app.doctorId === doctor.id);
-        const doctorPaidAppointments = doctorAppointments.filter(app => app.paymentStatus === 'Paid');
+        const doctorPaidAppointments = doctorAppointments.filter(app => app.paymentStatus === 'Paid' && app.paymentMethod !== 'Free');
         const doctorUnpaidAppointments = doctorAppointments.filter(app => app.paymentStatus !== 'Paid' && app.paymentMethod !== 'Free');
         
         const paidAppointmentsCount = doctorPaidAppointments.length;
@@ -232,7 +232,7 @@ export default function ClinicPerformancePage() {
     }).format(amount || 0);
   };
   
-  const getPrintableContent = () => {
+  const getDailyPrintableContent = () => {
     const reportDate = format(new Date(), 'PP');
     const start = parseISO(startDate);
     const end = parseISO(endDate);
@@ -314,7 +314,7 @@ export default function ClinicPerformancePage() {
     return `
       <div style="font-family: Arial, sans-serif; color: black; width: 297mm; min-height: 210mm; margin: auto; padding: 20px; background: white; font-size: 10px;">
         <div style="text-align: center; margin-bottom: 20px;">
-          <h1 style="font-size: 16px; font-weight: bold; margin: 0;">Clinic Performance Report</h1>
+          <h1 style="font-size: 16px; font-weight: bold; margin: 0;">Daily Performance Report</h1>
           <p style="font-size: 11px; margin: 0;">Health Nest Bardhaman</p>
           <p style="font-size: 11px; margin: 0;">Report for period: ${format(start, 'PP')} to ${format(end, 'PP')}</p>
           <p style="font-size: 11px; margin: 0;">Generated on: ${reportDate}</p>
@@ -359,10 +359,83 @@ export default function ClinicPerformancePage() {
       </div>
     `;
   };
+  
+  const getDoctorPrintableContent = () => {
+    const reportDate = format(new Date(), 'PP');
+    const start = parseISO(startDate);
+    const end = parseISO(endDate);
 
+    const doctorRows = doctorPerformance.map(d => {
+        const totalAppointments = d.paidAppointments + d.unpaidAppointments;
+        return `
+        <tr>
+            <td style="padding: 6px; border: 1px solid #999;">${d.doctor.name}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: center;">${totalAppointments}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: center;">${d.unpaidAppointments}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: center;">${d.paidAppointments}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(d.totalRevenue)}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(d.clinicEarnings)}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(d.doctorEarnings)}</td>
+        </tr>
+    `}).join('');
 
-  const handlePrint = () => {
-    const content = getPrintableContent();
+    const totals = doctorPerformance.reduce((acc, d) => {
+        acc.totalAppointments += (d.paidAppointments + d.unpaidAppointments);
+        acc.unpaidAppointments += d.unpaidAppointments;
+        acc.paidAppointments += d.paidAppointments;
+        acc.totalRevenue += d.totalRevenue;
+        acc.clinicEarnings += d.clinicEarnings;
+        acc.doctorEarnings += d.doctorEarnings;
+        return acc;
+    }, { totalAppointments: 0, unpaidAppointments: 0, paidAppointments: 0, totalRevenue: 0, clinicEarnings: 0, doctorEarnings: 0 });
+
+    return `
+      <div style="font-family: Arial, sans-serif; color: black; width: 297mm; min-height: 210mm; margin: auto; padding: 20px; background: white; font-size: 10px;">
+        <div style="text-align: center; margin-bottom: 20px;">
+          <h1 style="font-size: 16px; font-weight: bold; margin: 0;">Doctor-wise Performance Report</h1>
+          <p style="font-size: 11px; margin: 0;">Health Nest Bardhaman</p>
+          <p style="font-size: 11px; margin: 0;">Report for period: ${format(start, 'PP')} to ${format(end, 'PP')}</p>
+          <p style="font-size: 11px; margin: 0;">Generated on: ${reportDate}</p>
+        </div>
+
+        <h2 style="font-size: 13px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Doctor Performance Summary</h2>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+          <thead>
+            <tr style="background-color: #f2f2f2;">
+              <th style="padding: 6px; border: 1px solid #999; text-align: left;">Doctor</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: center;">Total Appt.</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: center;">Unpaid Appt.</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: center;">Paid Appt.</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: right;">Total Revenue</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: right;">Clinic Earnings</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: right;">Doctor Earnings</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${doctorRows}
+          </tbody>
+          <tfoot style="font-weight: bold;">
+             <tr>
+                <td style="padding: 6px; border: 1px solid #999;">Gross Total</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: center;">${totals.totalAppointments}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: center;">${totals.unpaidAppointments}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: center;">${totals.paidAppointments}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(totals.totalRevenue)}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(totals.clinicEarnings)}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(totals.doctorEarnings)}</td>
+            </tr>
+          </tfoot>
+        </table>
+        
+        <div style="position: absolute; bottom: 20px; width: calc(100% - 40px); text-align: center; font-size: 9px; color: #777;">
+            This is an auto-generated report.
+        </div>
+      </div>
+    `;
+  }
+
+  const handlePrint = (type: 'daily' | 'doctor') => {
+    const content = type === 'daily' ? getDailyPrintableContent() : getDoctorPrintableContent();
     const printWindow = window.open('', '_blank');
     if (printWindow) {
       printWindow.document.write('<html><head><title>Clinic Performance Report</title>');
@@ -405,9 +478,13 @@ export default function ClinicPerformancePage() {
                     onChange={(e) => setEndDate(e.target.value)}
                     className="w-[180px]"
                 />
-                 <Button onClick={handlePrint} disabled={loading}>
+                 <Button onClick={() => handlePrint('daily')} disabled={loading}>
                     <Printer className="mr-2 h-4 w-4" />
-                    Print Report
+                    Print Daily Report
+                </Button>
+                 <Button onClick={() => handlePrint('doctor')} disabled={loading}>
+                    <Printer className="mr-2 h-4 w-4" />
+                    Print Doctor Report
                 </Button>
             </div>
         </div>
