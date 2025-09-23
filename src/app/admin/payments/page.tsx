@@ -23,16 +23,18 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { collection, onSnapshot, query } from 'firebase/firestore';
+import { collection, onSnapshot, query, writeBatch, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Doctor, Appointment, DoctorPayment, DoctorPaymentSummary } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { format, parseISO, startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, isValid } from 'date-fns';
-import { ChevronsUpDown, History, Receipt, DollarSign, Wallet, LineChart } from 'lucide-react';
+import { ChevronsUpDown, History, Receipt, DollarSign, Wallet, LineChart, ShieldCheck } from 'lucide-react';
 import { PaymentUpdateDialog } from './_components/payment-update-dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+
 
 type TimeRangePreset = 'today' | 'week' | 'month' | 'year' | 'custom';
 
@@ -43,6 +45,7 @@ export default function PaymentsPage() {
   const [allPayments, setAllPayments] = useState<DoctorPayment[]>([]);
   const [paymentSummaries, setPaymentSummaries] = useState<DoctorPaymentSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isSettleLoading, setIsSettleLoading] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedDoctorSummary, setSelectedDoctorSummary] = useState<DoctorPaymentSummary | null>(null);
   const { toast } = useToast();
@@ -175,7 +178,7 @@ export default function PaymentsPage() {
   }, [allDoctors, allAppointments, allPayments, dateRange, loading]);
   
   const handleUpdateClick = (summary: DoctorPaymentSummary) => {
-    const allTimeAppointments = allAppointments.filter(a => a.status === 'Completed' && a.doctorId === summary.doctor.id && a.paymentStatus === 'Paid');
+    const allTimeAppointments = allAppointments.filter(a => a.status === 'Completed' && a.doctorId === summary.doctor.id && a.paymentStatus === 'Paid' && a.paymentMethod !== 'Free');
     
     const allTimeTotalFees = allTimeAppointments.reduce((acc, app) => acc + (app.amountPaid || 0), 0);
     const allTimeClinicShare = allTimeAppointments.reduce((acc, app) => {
@@ -196,6 +199,66 @@ export default function PaymentsPage() {
     setSelectedDoctorSummary(allTimeSummary);
     setIsFormOpen(true);
   }
+
+  const handleSettleAllDues = async () => {
+    setIsSettleLoading(true);
+    const batch = writeBatch(db);
+    const paymentTimestamp = new Date();
+    let paymentsMade = 0;
+
+    for (const doctor of allDoctors) {
+        const allTimeAppointments = allAppointments.filter(a => a.status === 'Completed' && a.doctorId === doctor.id && a.paymentStatus === 'Paid' && a.paymentMethod !== 'Free');
+        
+        const allTimeTotalFees = allTimeAppointments.reduce((acc, app) => acc + (app.amountPaid || 0), 0);
+        const allTimeClinicShare = allTimeAppointments.reduce((acc, app) => {
+            return acc + (app.paymentMethod === 'Free' ? 0 : (doctor.clinicShare || 0));
+        }, 0);
+        const allTimeTotalNetEarnings = allTimeTotalFees - allTimeClinicShare;
+        
+        const allTimePayments = allPayments.filter(p => p.doctorId === doctor.id);
+        const allTimeTotalPaid = allTimePayments.reduce((acc, p) => acc + p.amountPaid, 0);
+
+        const totalDue = allTimeTotalNetEarnings - allTimeTotalPaid;
+
+        if (totalDue > 0) {
+            const paymentRecord = {
+                doctorId: doctor.id,
+                amountPaid: totalDue,
+                date: paymentTimestamp.toISOString(),
+                year: format(paymentTimestamp, 'yyyy'),
+                remainingDue: 0,
+            };
+            const paymentRef = collection(db, 'doctor_payments');
+            batch.set(addDoc(paymentRef, paymentRecord).withConverter(null), paymentRecord);
+            paymentsMade++;
+        }
+    }
+
+    try {
+        await batch.commit();
+        if (paymentsMade > 0) {
+            toast({
+                title: 'Success!',
+                description: `Settled all outstanding dues for ${paymentsMade} doctor(s).`,
+            });
+        } else {
+             toast({
+                title: 'No Dues Found',
+                description: 'All doctor accounts are already settled.',
+            });
+        }
+    } catch(e) {
+        console.error("Error settling dues:", e);
+        toast({
+            title: 'Error',
+            description: 'Could not settle all dues. Please try again.',
+            variant: 'destructive',
+        });
+    } finally {
+        setIsSettleLoading(false);
+    }
+};
+
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-IN', {
@@ -273,6 +336,26 @@ export default function PaymentsPage() {
                         />
                         </>
                     )}
+                    <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                            <Button variant="outline" disabled={isSettleLoading}>
+                                <ShieldCheck className="mr-2 h-4 w-4" />
+                                {isSettleLoading ? 'Processing...' : 'Settle All Dues'}
+                            </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>Are you sure you want to settle all dues?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    This will calculate the total outstanding balance for every doctor and create a payment record to clear it. This action cannot be undone.
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction onClick={handleSettleAllDues}>Yes, Settle All</AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
                 </div>
             </div>
         </CardHeader>
