@@ -2,7 +2,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import {
   Card,
   CardContent,
@@ -18,23 +17,39 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { DollarSign, CheckCircle2, TrendingDown, TrendingUp, CalendarDays } from 'lucide-react';
-import { collection, onSnapshot, query, where, getDoc, doc } from 'firebase/firestore';
+import { DollarSign, CheckCircle2, TrendingDown, TrendingUp, CalendarDays, Hourglass } from 'lucide-react';
+import { collection, onSnapshot, query, where, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, Doctor, DoctorPayment } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { format, parseISO, isWithinInterval, startOfMonth, endOfMonth, isValid } from 'date-fns';
+import { format, parseISO, startOfMonth, endOfMonth, isValid, startOfWeek, startOfDay, endOfDay, endOfWeek } from 'date-fns';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+
+type TimeRangePreset = 'today' | 'week' | 'month' | 'custom';
 
 export default function DoctorEarningsPage() {
   const [loggedInDoctorId, setLoggedInDoctorId] = useState<string | null>(null);
   const [doctor, setDoctor] = useState<Doctor | null>(null);
+  const [allAppointments, setAllAppointments] = useState<Appointment[]>([]);
+  const [allPayments, setAllPayments] = useState<DoctorPayment[]>([]);
+  
   const [loading, setLoading] = useState(true);
+  
+  // State for filtered data
   const [totalCompleted, setTotalCompleted] = useState(0);
-  const [thisMonthEarnings, setThisMonthEarnings] = useState(0);
+  const [unpaidCount, setUnpaidCount] = useState(0);
   const [totalEarnings, setTotalEarnings] = useState(0);
   const [totalPaid, setTotalPaid] = useState(0);
   const [totalDue, setTotalDue] = useState(0);
   const [paymentHistory, setPaymentHistory] = useState<DoctorPayment[]>([]);
+  
+  // State for filters
+  const [timeRangePreset, setTimeRangePreset] = useState<TimeRangePreset>('month');
+  const [customStartDate, setCustomStartDate] = useState<string>('');
+  const [customEndDate, setCustomEndDate] = useState<string>('');
+  const [dateRange, setDateRange] = useState<{ start: Date; end: Date } | null>(null);
+
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -46,102 +61,119 @@ export default function DoctorEarningsPage() {
         }
     }
   }, []);
+  
+  useEffect(() => {
+    const now = new Date();
+    let start, end;
+
+    switch (timeRangePreset) {
+      case 'today':
+        start = startOfDay(now);
+        end = endOfDay(now);
+        break;
+      case 'week':
+        start = startOfWeek(now);
+        end = endOfWeek(now);
+        break;
+      case 'custom':
+        const parsedStart = customStartDate ? startOfDay(parseISO(customStartDate)) : null;
+        const parsedEnd = customEndDate ? endOfDay(parseISO(customEndDate)) : null;
+        if (parsedStart && parsedEnd && isValid(parsedStart) && isValid(parsedEnd)) {
+            start = parsedStart;
+            end = parsedEnd;
+        } else {
+            setDateRange(null);
+            return;
+        }
+        break;
+      case 'month':
+      default:
+        start = startOfMonth(now);
+        end = endOfMonth(now);
+        break;
+    }
+    setDateRange({ start, end });
+  }, [timeRangePreset, customStartDate, customEndDate]);
+
 
   useEffect(() => {
     if (!loggedInDoctorId) {
       return;
     }
 
-    let unsubAppointments: () => void;
-    let unsubPayments: () => void;
-    let unsubDoctor: (() => void) | null = null;
+    setLoading(true);
 
-    const initialize = async () => {
-        setLoading(true);
-        try {
-            const doctorRef = doc(db, "doctor", loggedInDoctorId);
-            
-            unsubDoctor = onSnapshot(doctorRef, (doctorSnapshot) => {
-                if (doctorSnapshot.exists()) {
-                    const currentDoctor = { id: doctorSnapshot.id, ...doctorSnapshot.data() } as Doctor;
-                    setDoctor(currentDoctor);
-                    
-                    const clinicShare = currentDoctor.clinicShare || 0;
-
-                    const appointmentsQuery = query(
-                        collection(db, 'appointment'),
-                        where('doctorId', '==', loggedInDoctorId),
-                        where('status', '==', 'Completed'),
-                        where('paymentStatus', '==', 'Paid')
-                    );
-
-                    unsubAppointments = onSnapshot(appointmentsQuery, (snapshot) => {
-                        const completedAppointments = snapshot.docs.map(doc => doc.data() as Appointment);
-                        const completedCount = completedAppointments.length;
-                        
-                        const calculatedTotalEarnings = completedAppointments.reduce((acc, app) => {
-                            const totalFee = app.manualFee ?? ((currentDoctor.fees || 0) + clinicShare);
-                            const doctorEarning = app.paymentMethod === 'Free' ? 0 : totalFee - clinicShare;
-                            return acc + doctorEarning;
-                        }, 0);
-                        
-                        const now = new Date();
-                        const startOfCurrentMonth = startOfMonth(now);
-                        const endOfCurrentMonth = endOfMonth(now);
-
-                        const completedThisMonth = completedAppointments.filter(app => {
-                            const appDate = parseISO(app.appointmentDate);
-                            return isValid(appDate) && isWithinInterval(appDate, { start: startOfCurrentMonth, end: endOfCurrentMonth });
-                        });
-
-                        const calculatedThisMonthEarnings = completedThisMonth.reduce((acc, app) => {
-                            const totalFee = app.manualFee ?? ((currentDoctor.fees || 0) + clinicShare);
-                            const doctorEarning = app.paymentMethod === 'Free' ? 0 : totalFee - clinicShare;
-                            return acc + doctorEarning;
-                        }, 0);
-                        
-                        setThisMonthEarnings(calculatedThisMonthEarnings);
-                        setTotalCompleted(completedCount);
-                        setTotalEarnings(calculatedTotalEarnings);
-                        
-                        const paymentsQuery = query(
-                            collection(db, 'doctor_payments'),
-                            where('doctorId', '==', loggedInDoctorId)
-                        );
-        
-                        unsubPayments = onSnapshot(paymentsQuery, (paymentSnapshot) => {
-                            const payments = paymentSnapshot.docs
-                                .map(doc => ({ id: doc.id, ...doc.data() } as DoctorPayment))
-                                .sort((a, b) => parseISO(b.date).getTime() - parseISO(a.date).getTime());
-                            
-                            const calculatedTotalPaid = payments.reduce((acc, p) => acc + p.amountPaid, 0);
-                            setTotalPaid(calculatedTotalPaid);
-                            setPaymentHistory(payments);
-                            setTotalDue(calculatedTotalEarnings - calculatedTotalPaid);
-                            setLoading(false);
-                        });
-                    });
-                } else {
-                    console.error("Doctor data not found!");
-                    setLoading(false);
-                }
-            });
-
-        } catch(error) {
-            console.error("Error setting up earnings page:", error);
-            setLoading(false);
+    const unsubDoctor = onSnapshot(doc(db, "doctor", loggedInDoctorId), (docSnap) => {
+        if(docSnap.exists()){
+            setDoctor({ id: docSnap.id, ...docSnap.data() } as Doctor);
         }
-    };
+    });
 
-    initialize();
+    const appointmentsQuery = query(
+        collection(db, 'appointment'),
+        where('doctorId', '==', loggedInDoctorId)
+    );
+
+    const unsubAppointments = onSnapshot(appointmentsQuery, (snapshot) => {
+        setAllAppointments(snapshot.docs.map(doc => doc.data() as Appointment));
+    });
+
+    const paymentsQuery = query(
+        collection(db, 'doctor_payments'),
+        where('doctorId', '==', loggedInDoctorId)
+    );
+
+    const unsubPayments = onSnapshot(paymentsQuery, (snapshot) => {
+        setAllPayments(snapshot.docs.map(doc => doc.data() as DoctorPayment));
+        setLoading(false); // Data is ready to be processed
+    });
     
     return () => {
-        if (unsubAppointments) unsubAppointments();
-        if (unsubPayments) unsubPayments();
-        if (unsubDoctor) unsubDoctor();
+        unsubDoctor();
+        unsubAppointments();
+        unsubPayments();
     }
 
   }, [loggedInDoctorId]);
+
+  useEffect(() => {
+    if (loading || !dateRange || !doctor) return;
+
+    // Filter appointments by date range
+    const rangeAppointments = allAppointments.filter(app => {
+        const appDate = parseISO(app.appointmentDate);
+        return isValid(appDate) && isWithinInterval(appDate, dateRange);
+    });
+
+    // Filter payments by date range
+    const rangePayments = allPayments.filter(p => {
+        const paymentDate = parseISO(p.date);
+        return isValid(paymentDate) && isWithinInterval(paymentDate, dateRange);
+    });
+
+    const completedPaidAppointments = rangeAppointments.filter(app => app.status === 'Completed' && app.paymentStatus === 'Paid' && app.paymentMethod !== 'Free');
+
+    const calculatedTotalEarnings = completedPaidAppointments.reduce((acc, app) => {
+        const totalFee = app.manualFee ?? ((doctor.fees || 0) + (doctor.clinicShare || 0));
+        const doctorEarning = totalFee - (doctor.clinicShare || 0);
+        return acc + doctorEarning;
+    }, 0);
+    
+    const calculatedUnpaidCount = rangeAppointments.filter(app => app.paymentStatus === 'Unpaid').length;
+
+    const calculatedTotalPaid = rangePayments.reduce((acc, p) => acc + p.amountPaid, 0);
+
+    setTotalCompleted(completedPaidAppointments.length);
+    setUnpaidCount(calculatedUnpaidCount);
+    setTotalEarnings(calculatedTotalEarnings);
+    setTotalPaid(calculatedTotalPaid);
+    setTotalDue(calculatedTotalEarnings - calculatedTotalPaid);
+
+    // Update payment history based on all-time payments
+    const sortedAllTimePayments = allPayments.sort((a, b) => parseISO(b.date).getTime() - parseISO(a.date).getTime());
+    setPaymentHistory(sortedAllTimePayments);
+
+  }, [dateRange, allAppointments, allPayments, doctor, loading]);
 
 
   const formatCurrency = (amount: number) => {
@@ -151,6 +183,23 @@ export default function DoctorEarningsPage() {
     }).format(amount || 0);
   };
   
+   const getRangeTitle = () => {
+    switch (timeRangePreset) {
+      case 'today': return 'for Today';
+      case 'week': return 'for This Week';
+      case 'month': return 'for This Month';
+      case 'custom':
+        if (customStartDate && customEndDate) {
+            const start = format(parseISO(customStartDate), 'dd/MM');
+            const end = format(parseISO(customEndDate), 'dd/MM');
+            return `from ${start} to ${end}`;
+        }
+        return 'for Custom Range';
+      default: return 'for This Month';
+    }
+  }
+
+
   if (loading) {
     return (
         <div className="flex flex-col gap-6">
@@ -183,15 +232,47 @@ export default function DoctorEarningsPage() {
     return null;
   }
 
-
   return (
     <div className="flex flex-col gap-6">
       <Card>
         <CardHeader>
-          <CardTitle>My Earnings</CardTitle>
-          <CardDescription>
-            A real-time summary of your earnings and payments from the clinic.
-          </CardDescription>
+          <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+              <div>
+                <CardTitle>My Earnings</CardTitle>
+                <CardDescription>
+                  A summary of your earnings and payments from the clinic.
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                  <Select value={timeRangePreset} onValueChange={(value) => setTimeRangePreset(value as TimeRangePreset)}>
+                      <SelectTrigger className="w-full sm:w-[150px]">
+                          <SelectValue placeholder="Select Range" />
+                      </SelectTrigger>
+                      <SelectContent>
+                          <SelectItem value="today">Today</SelectItem>
+                          <SelectItem value="week">This Week</SelectItem>
+                          <SelectItem value="month">This Month</SelectItem>
+                          <SelectItem value="custom">Custom</SelectItem>
+                      </SelectContent>
+                  </Select>
+                  {timeRangePreset === 'custom' && (
+                      <>
+                        <Input 
+                          type="date"
+                          value={customStartDate}
+                          onChange={(e) => setCustomStartDate(e.target.value)}
+                          className="w-full sm:w-auto"
+                        />
+                        <Input 
+                          type="date"
+                          value={customEndDate}
+                          onChange={(e) => setCustomEndDate(e.target.value)}
+                          className="w-full sm:w-auto"
+                        />
+                      </>
+                  )}
+              </div>
+          </div>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
             <Card>
@@ -201,27 +282,27 @@ export default function DoctorEarningsPage() {
                 </CardHeader>
                 <CardContent>
                     <div className="text-2xl font-bold">{totalCompleted}</div>
-                    <p className="text-xs text-muted-foreground">Total completed appointments</p>
+                    <p className="text-xs text-muted-foreground">Paid & completed appointments</p>
                 </CardContent>
             </Card>
              <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">This Month's Earnings</CardTitle>
-                    <CalendarDays className="h-4 w-4 text-muted-foreground" />
+                    <CardTitle className="text-sm font-medium">Unpaid Appointments</CardTitle>
+                    <Hourglass className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                    <div className="text-2xl font-bold">{formatCurrency(thisMonthEarnings)}</div>
-                     <p className="text-xs text-muted-foreground">Net earnings for {format(new Date(), 'MMMM')}</p>
+                    <div className="text-2xl font-bold">{unpaidCount}</div>
+                    <p className="text-xs text-muted-foreground">Appointments awaiting payment</p>
                 </CardContent>
             </Card>
             <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Net Earnings (All-Time)</CardTitle>
+                    <CardTitle className="text-sm font-medium">Net Earnings</CardTitle>
                     <DollarSign className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
                     <div className="text-2xl font-bold">{formatCurrency(totalEarnings)}</div>
-                     <p className="text-xs text-muted-foreground">Based on your consultation fee.</p>
+                     <p className="text-xs text-muted-foreground">Net earnings {getRangeTitle()}</p>
                 </CardContent>
             </Card>
             <Card>
@@ -231,7 +312,7 @@ export default function DoctorEarningsPage() {
                 </CardHeader>
                 <CardContent>
                     <div className="text-2xl font-bold text-green-600">{formatCurrency(totalPaid)}</div>
-                    <p className="text-xs text-muted-foreground">Total amount received from clinic</p>
+                    <p className="text-xs text-muted-foreground">Payments received {getRangeTitle()}</p>
                 </CardContent>
             </Card>
              <Card>
@@ -241,7 +322,7 @@ export default function DoctorEarningsPage() {
                 </CardHeader>
                 <CardContent>
                     <div className="text-2xl font-bold text-destructive">{formatCurrency(totalDue)}</div>
-                    <p className="text-xs text-muted-foreground">Pending payment from clinic</p>
+                    <p className="text-xs text-muted-foreground">Outstanding amount {getRangeTitle()}</p>
                 </CardContent>
             </Card>
         </CardContent>
@@ -249,8 +330,8 @@ export default function DoctorEarningsPage() {
       
       <Card>
         <CardHeader>
-            <CardTitle>Payment History</CardTitle>
-            <CardDescription>A log of all payments received from the clinic.</CardDescription>
+            <CardTitle>All-Time Payment History</CardTitle>
+            <CardDescription>A complete log of all payments you have received from the clinic.</CardDescription>
         </CardHeader>
         <CardContent>
             <Table>
@@ -283,5 +364,4 @@ export default function DoctorEarningsPage() {
       </Card>
     </div>
   );
-
-    
+}
