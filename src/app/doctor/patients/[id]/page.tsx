@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -113,7 +114,7 @@ export default function PatientDetailPage() {
         prescriptionsHtml = `
             <div style="margin-bottom: 5px;">
               <h3 style="font-size: 12px; font-weight: bold; margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Advice</h3>
-              <table style="width: 100%; border-collapse: collapse; font-size: 9px;">
+              <table style="width: 100%; border-collapse: collapse; font-size: 10px;">
                   <thead>
                       <tr style="background-color: #f2f2f2;">
                           <th style="padding: 3px; border: 1px solid #999; text-align: left; min-width: 100px;">Medicine</th>
@@ -143,7 +144,7 @@ export default function PatientDetailPage() {
 
     return `
       <div style="font-family: Arial, sans-serif; color: black; width: 210mm; height: 297mm; margin: auto; background: white; display: flex; flex-direction: column;">
-        <div style="height: 180px; width: 100%; flex-shrink: 0;"></div>
+        <div style="height: 190px; width: 100%; flex-shrink: 0;"></div>
         <div style="flex-grow: 1; padding: 0 20px;">
             <div style="text-align: right; font-size: 11px; margin-bottom: 20px;">
                 <strong>Date:</strong> ${reportDate}
