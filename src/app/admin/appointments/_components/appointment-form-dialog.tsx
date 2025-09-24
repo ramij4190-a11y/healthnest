@@ -142,13 +142,15 @@ export function AppointmentFormDialog({
   useEffect(() => {
     if (isOpen) {
       if (appointment) {
+        const patientData = patients.find(p => p.id === appointment.patientId);
         setIsExistingPatient(!!appointment.patientId);
         form.reset({
             ...appointment,
             appointmentDate: appointment.appointmentDate || format(new Date(), 'yyyy-MM-dd'),
             appointmentTime: appointment.appointmentTime || '',
             isExistingPatient: !!appointment.patientId,
-            bp: patients.find(p => p.id === appointment.patientId)?.bp || '',
+            bp: patientData?.bp || '',
+            weight: patientData?.weight || undefined,
             manualFee: appointment.manualFee || undefined,
         });
       } else {
@@ -186,9 +188,16 @@ export function AppointmentFormDialog({
         if (selectedPatient) {
             patientName = selectedPatient.name;
             patientContact = selectedPatient.phone;
+            const patientRef = doc(db, 'patient', selectedPatient.id);
+            const updatedPatientData: Partial<Patient> = {};
             if (data.bp && data.bp !== selectedPatient.bp) {
-                const patientRef = doc(db, 'patient', selectedPatient.id);
-                batch.update(patientRef, { bp: data.bp });
+                updatedPatientData.bp = data.bp;
+            }
+            if (data.weight && data.weight !== selectedPatient.weight) {
+                updatedPatientData.weight = data.weight;
+            }
+             if (Object.keys(updatedPatientData).length > 0) {
+                batch.update(patientRef, updatedPatientData);
             }
         } else {
             toast({ title: 'Error', description: 'Please select a valid existing patient.', variant: 'destructive'});
@@ -271,6 +280,7 @@ export function AppointmentFormDialog({
                     <Button type="button" variant={!isExistingPatient ? "default" : "outline"} onClick={() => setIsExistingPatient(false)}>New Patient</Button>
                 </div>
                 {isExistingPatient ? (
+                    <>
                      <FormField
                         control={form.control}
                         name="patientId"
@@ -337,6 +347,35 @@ export function AppointmentFormDialog({
                             </FormItem>
                         )}
                         />
+                         <div className="grid grid-cols-2 gap-4">
+                             <FormField
+                                control={form.control}
+                                name="bp"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>BP (mmHg)</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="e.g., 120/80" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                                />
+                             <FormField
+                                control={form.control}
+                                name="weight"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>Weight (kg)</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" placeholder="e.g. 70" {...field} value={field.value ?? ''}/>
+                                    </FormControl>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                                />
+                         </div>
+                    </>
                 ) : (
                     <>
                      <FormField
@@ -430,23 +469,22 @@ export function AppointmentFormDialog({
                             )}
                             />
                     </div>
+                     <FormField
+                        control={form.control}
+                        name="bp"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>BP (mmHg)</FormLabel>
+                            <FormControl>
+                                <Input placeholder="e.g., 120/80" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                        />
                     </>
                 )}
                
-                <FormField
-                  control={form.control}
-                  name="bp"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>BP (mmHg)</FormLabel>
-                      <FormControl>
-                        <Input placeholder="e.g., 120/80" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
                 <FormField
                 control={form.control}
                 name="doctorId"
