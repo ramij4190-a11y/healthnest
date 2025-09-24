@@ -43,6 +43,7 @@ export default function DoctorEarningsPage() {
   const [totalPaid, setTotalPaid] = useState(0);
   const [totalDue, setTotalDue] = useState(0);
   const [paymentHistory, setPaymentHistory] = useState<DoctorPayment[]>([]);
+  const [monthlyEarnings, setMonthlyEarnings] = useState(0);
   
   // State for filters
   const [timeRangePreset, setTimeRangePreset] = useState<TimeRangePreset>('month');
@@ -124,7 +125,7 @@ export default function DoctorEarningsPage() {
     );
 
     const unsubPayments = onSnapshot(paymentsQuery, (snapshot) => {
-        setAllPayments(snapshot.docs.map(doc => doc.data() as DoctorPayment));
+        setAllPayments(snapshot.docs.map(doc => ({id: doc.id, ...doc.data() } as DoctorPayment)));
         setLoading(false); // Data is ready to be processed
     });
     
@@ -154,8 +155,10 @@ export default function DoctorEarningsPage() {
     const completedPaidAppointments = rangeAppointments.filter(app => app.status === 'Completed' && app.paymentStatus === 'Paid' && app.paymentMethod !== 'Free');
 
     const calculatedTotalEarnings = completedPaidAppointments.reduce((acc, app) => {
-        const totalFee = app.manualFee ?? ((doctor.fees || 0) + (doctor.clinicShare || 0));
-        const doctorEarning = totalFee - (doctor.clinicShare || 0);
+        const hasManualFee = app.manualFee !== null && app.manualFee !== undefined;
+        const doctorEarning = hasManualFee 
+            ? app.manualFee! - (doctor.clinicShare || 0)
+            : (doctor.fees || 0);
         return acc + doctorEarning;
     }, 0);
     
@@ -168,6 +171,24 @@ export default function DoctorEarningsPage() {
     setTotalEarnings(calculatedTotalEarnings);
     setTotalPaid(calculatedTotalPaid);
     setTotalDue(calculatedTotalEarnings - calculatedTotalPaid);
+
+    // Calculate this month's earnings
+    const now = new Date();
+    const monthStart = startOfMonth(now);
+    const monthEnd = endOfMonth(now);
+    const thisMonthAppointments = allAppointments.filter(app => {
+        const appDate = parseISO(app.appointmentDate);
+        return app.status === 'Completed' && app.paymentStatus === 'Paid' && app.paymentMethod !== 'Free' && isValid(appDate) && isWithinInterval(appDate, { start: monthStart, end: monthEnd });
+    });
+    const thisMonthEarnings = thisMonthAppointments.reduce((acc, app) => {
+         const hasManualFee = app.manualFee !== null && app.manualFee !== undefined;
+        const doctorEarning = hasManualFee 
+            ? app.manualFee! - (doctor.clinicShare || 0)
+            : (doctor.fees || 0);
+        return acc + doctorEarning;
+    }, 0);
+    setMonthlyEarnings(thisMonthEarnings);
+
 
     // Update payment history based on all-time payments
     const sortedAllTimePayments = allPayments.sort((a, b) => parseISO(b.date).getTime() - parseISO(a.date).getTime());
@@ -297,22 +318,22 @@ export default function DoctorEarningsPage() {
             </Card>
             <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">This Month's Earnings</CardTitle>
+                    <CalendarDays className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                    <div className="text-2xl font-bold">{formatCurrency(monthlyEarnings)}</div>
+                    <p className="text-xs text-muted-foreground">Net earnings for {format(new Date(), 'MMMM')}</p>
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">Net Earnings</CardTitle>
                     <DollarSign className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
                     <div className="text-2xl font-bold">{formatCurrency(totalEarnings)}</div>
                      <p className="text-xs text-muted-foreground">Net earnings {getRangeTitle()}</p>
-                </CardContent>
-            </Card>
-            <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Total Paid</CardTitle>
-                    <TrendingUp className="h-4 w-4 text-muted-foreground text-green-600" />
-                </CardHeader>
-                <CardContent>
-                    <div className="text-2xl font-bold text-green-600">{formatCurrency(totalPaid)}</div>
-                    <p className="text-xs text-muted-foreground">Payments received {getRangeTitle()}</p>
                 </CardContent>
             </Card>
              <Card>
