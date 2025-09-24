@@ -31,6 +31,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { format } from 'date-fns';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
+import { Check, ChevronsUpDown } from 'lucide-react';
+
 
 const appointmentFormSchema = z.object({
   patientId: z.string().optional(),
@@ -70,6 +75,7 @@ export function AppointmentFormDialog({
 }: AppointmentFormDialogProps) {
   const { toast } = useToast();
   const [isExistingPatient, setIsExistingPatient] = useState(true);
+  const [popoverOpen, setPopoverOpen] = useState(false);
 
   const form = useForm<AppointmentFormValues>({
     resolver: zodResolver(
@@ -269,35 +275,64 @@ export function AppointmentFormDialog({
                         control={form.control}
                         name="patientId"
                         render={({ field }) => (
-                            <FormItem>
+                            <FormItem className="flex flex-col">
                             <FormLabel>Patient <span className="text-destructive">*</span></FormLabel>
-                            <Select 
-                                onValueChange={(value) => {
-                                    field.onChange(value);
-                                    const selectedPatient = patients.find(p => p.id === value);
-                                    if(selectedPatient) {
-                                        form.setValue('patientName', selectedPatient.name);
-                                        form.setValue('patientContact', selectedPatient.phone);
-                                        form.setValue('age', selectedPatient.age);
-                                        form.setValue('gender', selectedPatient.gender);
-                                        form.setValue('city', selectedPatient.city);
-                                        form.setValue('weight', selectedPatient.weight);
-                                        form.setValue('bp', selectedPatient.bp || '');
-                                    }
-                                }} 
-                                defaultValue={field.value}
-                            >
-                                <FormControl>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select an existing patient" />
-                                </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                {patients.map(p => (
-                                    <SelectItem key={p.id} value={p.id}>{p.name} ({p.phone})</SelectItem>
-                                ))}
-                                </SelectContent>
-                            </Select>
+                                <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+                                    <PopoverTrigger asChild>
+                                        <FormControl>
+                                        <Button
+                                            variant="outline"
+                                            role="combobox"
+                                            className={cn(
+                                            "w-full justify-between",
+                                            !field.value && "text-muted-foreground"
+                                            )}
+                                        >
+                                            {field.value
+                                            ? patients.find(p => p.id === field.value)?.name
+                                            : "Select patient"}
+                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                        </Button>
+                                        </FormControl>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <Command>
+                                        <CommandInput placeholder="Search patient by name or phone..." />
+                                        <CommandList>
+                                            <CommandEmpty>No patient found.</CommandEmpty>
+                                            <CommandGroup>
+                                            {patients.map(p => (
+                                                <CommandItem
+                                                    value={`${p.name} ${p.phone}`}
+                                                    key={p.id}
+                                                    onSelect={() => {
+                                                        field.onChange(p.id);
+                                                        form.setValue('patientName', p.name);
+                                                        form.setValue('patientContact', p.phone);
+                                                        form.setValue('age', p.age);
+                                                        form.setValue('gender', p.gender);
+                                                        form.setValue('city', p.city);
+                                                        form.setValue('weight', p.weight);
+                                                        form.setValue('bp', p.bp || '');
+                                                        setPopoverOpen(false);
+                                                    }}
+                                                >
+                                                <Check
+                                                    className={cn(
+                                                    "mr-2 h-4 w-4",
+                                                    p.id === field.value
+                                                        ? "opacity-100"
+                                                        : "opacity-0"
+                                                    )}
+                                                />
+                                                {p.name} ({p.phone})
+                                                </CommandItem>
+                                            ))}
+                                            </CommandGroup>
+                                        </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
                             <FormMessage />
                             </FormItem>
                         )}
