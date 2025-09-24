@@ -21,7 +21,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Download, FileText, Printer } from 'lucide-react';
+import { Download, FileText, Printer, Eye } from 'lucide-react';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { PatientReport, Patient, Doctor } from '@/lib/types';
@@ -35,6 +35,7 @@ export default function ReportsPage() {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterDate, setFilterDate] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>('');
 
 
   useEffect(() => {
@@ -204,7 +205,7 @@ export default function ReportsPage() {
     document.body.removeChild(reportElement);
   };
   
-  const handlePrint = (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined) => {
+  const handlePrintOrView = (report: PatientReport, patient: Patient | undefined, doctor: Doctor | undefined, isPrint: boolean) => {
       const content = getReportHtmlContent(report, patient, doctor);
       const printWindow = window.open('', '_blank');
       if (printWindow) {
@@ -215,16 +216,20 @@ export default function ReportsPage() {
         printWindow.document.write('</body></html>');
         printWindow.document.close();
         printWindow.focus();
-        setTimeout(() => {
-            printWindow.print();
-            printWindow.close();
-        }, 250);
+        if (isPrint) {
+            setTimeout(() => {
+                printWindow.print();
+                printWindow.close();
+            }, 250);
+        }
       }
   }
   
   const filteredReports = allPatientReports.filter(report => {
-    if (!filterDate) return true;
-    return report.submittedDate === filterDate;
+    const patient = patients.find(p => p.id === report.patientId);
+    const dateMatch = !filterDate || report.submittedDate === filterDate;
+    const searchMatch = !searchQuery || patient?.name.toLowerCase().includes(searchQuery.toLowerCase());
+    return dateMatch && searchMatch;
   }).sort((a, b) => new Date(b.submittedDate).getTime() - new Date(a.submittedDate).getTime());
 
   if (loading) {
@@ -257,13 +262,19 @@ export default function ReportsPage() {
                 </CardDescription>
             </div>
             <div className="flex items-center gap-2">
+                 <Input
+                    placeholder="Search by patient name..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-[200px]"
+                />
                 <Input
                     type="date"
                     value={filterDate}
                     onChange={(e) => setFilterDate(e.target.value)}
                     className="w-[180px]"
                 />
-                <Button variant="outline" onClick={() => setFilterDate('')}>Clear Date</Button>
+                <Button variant="outline" onClick={() => { setFilterDate(''); setSearchQuery(''); }}>Clear Filters</Button>
             </div>
           </div>
         </CardHeader>
@@ -291,11 +302,15 @@ export default function ReportsPage() {
                     <TableCell>{doctor?.name}</TableCell>
                     <TableCell className="flex items-center gap-2"><FileText className="h-4 w-4 text-muted-foreground" /> {report.title}</TableCell>
                     <TableCell className="text-right space-x-2">
+                       <Button variant="outline" size="sm" onClick={() => handlePrintOrView(report, patient, doctor, false)}>
+                        <Eye className="mr-2 h-4 w-4" />
+                        View
+                      </Button>
                       <Button variant="outline" size="sm" onClick={() => handleDownloadPdf(report, patient, doctor)}>
                         <Download className="mr-2 h-4 w-4" />
                         Download
                       </Button>
-                      <Button variant="outline" size="sm" onClick={() => handlePrint(report, patient, doctor)}>
+                      <Button variant="outline" size="sm" onClick={() => handlePrintOrView(report, patient, doctor, true)}>
                         <Printer className="mr-2 h-4 w-4" />
                         Print
                       </Button>
