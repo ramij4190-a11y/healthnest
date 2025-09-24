@@ -159,18 +159,17 @@ export default function ClinicPerformancePage() {
         const paidAppointmentsCount = doctorPaidAppointments.length;
         const unpaidAppointmentsCount = doctorUnpaidAppointments.length;
 
-        let docRevenue = 0;
-        let docClinicShare = 0;
+        const docRevenue = doctorPaidAppointments.reduce((acc, app) => acc + (app.amountPaid || 0), 0);
         
-        doctorPaidAppointments.forEach(app => {
-            const appointmentRevenue = app.amountPaid || ((doctor.fees || 0) + (doctor.clinicShare || 0));
-            docRevenue += appointmentRevenue;
-            if (app.paymentMethod !== 'Free') {
-                docClinicShare += doctor.clinicShare || 0;
-            }
-        });
-
-        const docEarnings = docRevenue - docClinicShare;
+        const docEarnings = doctorPaidAppointments.reduce((acc, app) => {
+            const hasManualFee = app.manualFee !== null && app.manualFee !== undefined;
+            const doctorEarning = hasManualFee
+                ? app.manualFee! - (doctor.clinicShare || 0)
+                : (doctor.fees || 0);
+            return acc + doctorEarning;
+        }, 0);
+        
+        const docClinicShare = docRevenue - docEarnings;
 
         return {
             doctor,
@@ -196,12 +195,16 @@ export default function ClinicPerformancePage() {
         }
 
         if (doctor) {
-            const appointmentRevenue = app.amountPaid || ((doctor.fees || 0) + (doctor.clinicShare || 0));
+            const appointmentRevenue = app.amountPaid || 0;
+            const hasManualFee = app.manualFee !== null && app.manualFee !== undefined;
+            const doctorShare = hasManualFee
+                ? app.manualFee! - (doctor.clinicShare || 0)
+                : (doctor.fees || 0);
+
             let clinicShare = 0;
             if (app.paymentMethod !== 'Free') {
-               clinicShare = doctor.clinicShare || 0;
+                clinicShare = appointmentRevenue - doctorShare;
             }
-            const doctorShare = appointmentRevenue - clinicShare;
 
             revenue += appointmentRevenue;
             doctorEarningsTotal += doctorShare;
@@ -268,9 +271,15 @@ export default function ClinicPerformancePage() {
                 const amount = app.amountPaid || 0;
                 
                 if (doctor) {
-                    const clinicShare = app.paymentMethod === 'Free' ? 0 : (doctor.clinicShare || 0);
+                    const hasManualFee = app.manualFee !== null && app.manualFee !== undefined;
+                    const doctorEarning = hasManualFee
+                        ? app.manualFee! - (doctor.clinicShare || 0)
+                        : (doctor.fees || 0);
+
+                    const clinicShare = app.paymentMethod === 'Free' ? 0 : (amount - doctorEarning);
+                    
                     dailyData[app.appointmentDate].clinicEarning += clinicShare;
-                    dailyData[app.appointmentDate].doctorPayment += (amount - clinicShare);
+                    dailyData[app.appointmentDate].doctorPayment += doctorEarning;
                 }
                 
                 if(app.paymentMethod === 'Cash') dailyData[app.appointmentDate].cash += amount;
