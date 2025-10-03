@@ -148,3 +148,10 @@ export type DataStoreCategory = {
     id: string;
     name: string;
 }
+
+export type ClinicCost = {
+  id: string;
+  date: any; // serverTimestamp
+  note: string;
+  amount: number;
+}

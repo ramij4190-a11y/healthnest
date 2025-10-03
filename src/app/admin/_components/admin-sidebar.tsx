@@ -25,6 +25,7 @@ import {
   ClipboardList,
   LineChart,
   TestTube,
+  Wallet,
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import Link from 'next/link';
@@ -37,6 +38,7 @@ const menuItems = [
   { href: '/admin/reports', label: 'Patient Reports', icon: FileText },
   { href: '/admin/test-reports', label: 'Test Reports', icon: TestTube },
   { href: '/admin/payments', label: 'Payments', icon: DollarSign },
+  { href: '/admin/clinic-cost', label: 'Clinic Cost', icon: Wallet },
   { href: '/admin/payment-methods', label: 'Payment Methods', icon: CreditCard },
   { href: '/admin/clinic-performance', label: 'Clinic Performance', icon: LineChart },
   { href: '/admin/datastore', label: 'Data Store', icon: Database },
