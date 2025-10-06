@@ -535,7 +535,8 @@ export default function ClinicPerformancePage() {
                     Print Doctor Report
                 </Button>
                  <Button onClick={() => handlePrint('daily')} disabled={loading}>
-                    Data Checkup
+                    <Printer className="mr-2 h-4 w-4" />
+                    Print Daily Report
                 </Button>
             </div>
         </div>
