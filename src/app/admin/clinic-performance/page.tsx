@@ -487,13 +487,16 @@ export default function ClinicPerformancePage() {
                     onChange={(e) => setEndDate(e.target.value)}
                     className="w-[180px]"
                 />
-                 <Button onClick={() => handlePrint('daily')} disabled={loading}>
+                 <Button onClick={() => handlePrint('daily')} disabled={loading} variant="outline">
                     <Printer className="mr-2 h-4 w-4" />
                     Print Daily Report
                 </Button>
-                 <Button onClick={() => handlePrint('doctor')} disabled={loading}>
+                 <Button onClick={() => handlePrint('doctor')} disabled={loading} variant="outline">
                     <Printer className="mr-2 h-4 w-4" />
                     Print Doctor Report
+                </Button>
+                 <Button onClick={() => handlePrint('daily')} disabled={loading}>
+                    Data Checkup
                 </Button>
             </div>
         </div>
@@ -638,5 +641,7 @@ export default function ClinicPerformancePage() {
     </div>
   );
 }
+
+    
 
     
