@@ -53,6 +53,15 @@ interface PaymentMethodSummary {
     Free: number;
 }
 
+interface DailyDoctorSummary {
+    doctorName: string;
+    totalPatients: number;
+    paidPatients: number;
+    unpaidPatients: number;
+    doctorPayment: number;
+    clinicEarning: number;
+}
+
 interface DailySummary {
     date: string;
     totalPatients: number;
@@ -64,6 +73,7 @@ interface DailySummary {
     upi: number;
     card: number;
     total: number;
+    doctorBreakdown: { [doctorId: string]: DailyDoctorSummary };
 }
 
 export default function ClinicPerformancePage() {
@@ -256,6 +266,7 @@ export default function ClinicPerformancePage() {
                 upi: 0,
                 card: 0,
                 total: 0,
+                doctorBreakdown: {},
             };
         });
     }
@@ -263,39 +274,70 @@ export default function ClinicPerformancePage() {
 
     allAppointments.forEach(app => {
         if (dailyData[app.appointmentDate]) {
+            const daySummary = dailyData[app.appointmentDate];
             const doctor = allDoctors.find(d => d.id === app.doctorId);
-            dailyData[app.appointmentDate].totalPatients++;
-            
+            if (!doctor) return;
+
+            daySummary.totalPatients++;
+
+            if (!daySummary.doctorBreakdown[doctor.id]) {
+                daySummary.doctorBreakdown[doctor.id] = {
+                    doctorName: doctor.name,
+                    totalPatients: 0,
+                    paidPatients: 0,
+                    unpaidPatients: 0,
+                    doctorPayment: 0,
+                    clinicEarning: 0,
+                };
+            }
+            const doctorSummary = daySummary.doctorBreakdown[doctor.id];
+            doctorSummary.totalPatients++;
+
             if (app.paymentStatus === 'Paid') {
-                dailyData[app.appointmentDate].paidPatients++;
+                daySummary.paidPatients++;
+                doctorSummary.paidPatients++;
                 const amount = app.amountPaid || 0;
                 
-                if (doctor) {
-                    const hasManualFee = app.manualFee !== null && app.manualFee !== undefined;
-                    const doctorEarning = hasManualFee
-                        ? app.manualFee! - (doctor.clinicShare || 0)
-                        : (doctor.fees || 0);
+                const hasManualFee = app.manualFee !== null && app.manualFee !== undefined;
+                const doctorEarning = hasManualFee
+                    ? app.manualFee! - (doctor.clinicShare || 0)
+                    : (doctor.fees || 0);
 
-                    const clinicShare = app.paymentMethod === 'Free' ? 0 : (amount - doctorEarning);
-                    
-                    dailyData[app.appointmentDate].clinicEarning += clinicShare;
-                    dailyData[app.appointmentDate].doctorPayment += doctorEarning;
-                }
+                const clinicShare = app.paymentMethod === 'Free' ? 0 : (amount - doctorEarning);
                 
-                if(app.paymentMethod === 'Cash') dailyData[app.appointmentDate].cash += amount;
-                if(app.paymentMethod === 'UPI') dailyData[app.appointmentDate].upi += amount;
-                if(app.paymentMethod === 'Card') dailyData[app.appointmentDate].card += amount;
-                dailyData[app.appointmentDate].total += amount;
+                daySummary.clinicEarning += clinicShare;
+                daySummary.doctorPayment += doctorEarning;
+                doctorSummary.clinicEarning += clinicShare;
+                doctorSummary.doctorPayment += doctorEarning;
+                
+                if(app.paymentMethod === 'Cash') daySummary.cash += amount;
+                if(app.paymentMethod === 'UPI') daySummary.upi += amount;
+                if(app.paymentMethod === 'Card') daySummary.card += amount;
+                daySummary.total += amount;
             } else {
                  if (app.paymentMethod !== 'Free') {
-                    dailyData[app.appointmentDate].unpaidPatients++;
+                    daySummary.unpaidPatients++;
+                    doctorSummary.unpaidPatients++;
                  }
             }
         }
     });
 
-    const dailyRows = Object.values(dailyData).map(day => `
-        <tr>
+    const dailyRows = Object.values(dailyData).map(day => {
+        const doctorRows = Object.values(day.doctorBreakdown).map(doc => `
+            <tr style="font-size: 9px; background-color: #f9f9f9;">
+                <td style="padding: 4px; border: 1px solid #ccc; text-align: right;"><em>${doc.doctorName}</em></td>
+                <td style="padding: 4px; border: 1px solid #ccc; text-align: center;">${doc.totalPatients}</td>
+                <td style="padding: 4px; border: 1px solid #ccc; text-align: center;">${doc.paidPatients}</td>
+                <td style="padding: 4px; border: 1px solid #ccc; text-align: center;">${doc.unpaidPatients}</td>
+                <td style="padding: 4px; border: 1px solid #ccc; text-align: right;">${formatCurrency(doc.doctorPayment)}</td>
+                <td style="padding: 4px; border: 1px solid #ccc; text-align: right;">${formatCurrency(doc.clinicEarning)}</td>
+                <td colspan="3"></td>
+            </tr>
+        `).join('');
+
+        return `
+        <tr style="background-color: #f2f2f2; font-weight: bold;">
             <td style="padding: 6px; border: 1px solid #999;">${format(parseISO(day.date), 'dd-MM-yyyy')}</td>
             <td style="padding: 6px; border: 1px solid #999; text-align: center;">${day.totalPatients}</td>
             <td style="padding: 6px; border: 1px solid #999; text-align: center;">${day.paidPatients}</td>
@@ -306,7 +348,8 @@ export default function ClinicPerformancePage() {
             <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(day.upi)}</td>
             <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(day.total)}</td>
         </tr>
-    `).join('');
+        ${doctorRows}
+    `}).join('');
     
     const totals = Object.values(dailyData).reduce((acc, day) => {
         acc.totalPatients += day.totalPatients;
@@ -332,8 +375,8 @@ export default function ClinicPerformancePage() {
         <h2 style="font-size: 13px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Daily Performance Summary</h2>
         <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
           <thead>
-            <tr style="background-color: #f2f2f2;">
-              <th style="padding: 6px; border: 1px solid #999; text-align: left;">Date</th>
+            <tr style="background-color: #e0e0e0;">
+              <th style="padding: 6px; border: 1px solid #999; text-align: left;">Date / Doctor</th>
               <th style="padding: 6px; border: 1px solid #999; text-align: center;">Total Patients</th>
               <th style="padding: 6px; border: 1px solid #999; text-align: center;">Paid Patients</th>
               <th style="padding: 6px; border: 1px solid #999; text-align: center;">Unpaid Patients</th>
@@ -347,7 +390,7 @@ export default function ClinicPerformancePage() {
           <tbody>
             ${dailyRows}
           </tbody>
-          <tfoot style="font-weight: bold;">
+          <tfoot style="font-weight: bold; background-color: #e0e0e0;">
              <tr>
                 <td style="padding: 6px; border: 1px solid #999;">Gross Total</td>
                 <td style="padding: 6px; border: 1px solid #999; text-align: center;">${totals.totalPatients}</td>
@@ -487,10 +530,6 @@ export default function ClinicPerformancePage() {
                     onChange={(e) => setEndDate(e.target.value)}
                     className="w-[180px]"
                 />
-                 <Button onClick={() => handlePrint('daily')} disabled={loading} variant="outline">
-                    <Printer className="mr-2 h-4 w-4" />
-                    Print Daily Report
-                </Button>
                  <Button onClick={() => handlePrint('doctor')} disabled={loading} variant="outline">
                     <Printer className="mr-2 h-4 w-4" />
                     Print Doctor Report
@@ -641,6 +680,8 @@ export default function ClinicPerformancePage() {
     </div>
   );
 }
+
+    
 
     
 
