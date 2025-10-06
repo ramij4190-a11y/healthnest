@@ -244,9 +244,8 @@ export default function ClinicPerformancePage() {
       currency: 'INR',
     }).format(amount || 0);
   };
-  
-  const getDailyPrintableContent = () => {
-    const reportDate = format(new Date(), 'PP');
+
+  const getDailySummaryData = () => {
     const start = parseISO(startDate);
     const end = parseISO(endDate);
     
@@ -270,7 +269,6 @@ export default function ClinicPerformancePage() {
             };
         });
     }
-
 
     allAppointments.forEach(app => {
         if (dailyData[app.appointmentDate]) {
@@ -323,6 +321,90 @@ export default function ClinicPerformancePage() {
         }
     });
 
+    return dailyData;
+  }
+  
+  const getSimpleDailyPrintableContent = () => {
+    const reportDate = format(new Date(), 'PP');
+    const start = parseISO(startDate);
+    const end = parseISO(endDate);
+    const dailyData = getDailySummaryData();
+
+    const dailyRows = Object.values(dailyData).map(day => `
+        <tr style="background-color: #f2f2f2; font-weight: bold;">
+            <td style="padding: 6px; border: 1px solid #999;">${format(parseISO(day.date), 'dd-MM-yyyy')}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: center;">${day.totalPatients}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: center;">${day.paidPatients}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: center;">${day.unpaidPatients}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(day.doctorPayment)}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(day.clinicEarning)}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(day.cash)}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(day.upi)}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(day.total)}</td>
+        </tr>
+    `).join('');
+    
+    const totals = Object.values(dailyData).reduce((acc, day) => {
+        acc.totalPatients += day.totalPatients;
+        acc.paidPatients += day.paidPatients;
+        acc.unpaidPatients += day.unpaidPatients;
+        acc.doctorPayment += day.doctorPayment;
+        acc.clinicEarning += day.clinicEarning;
+        acc.cash += day.cash;
+        acc.upi += day.upi;
+        acc.total += day.total;
+        return acc;
+    }, { totalPatients: 0, paidPatients: 0, unpaidPatients: 0, doctorPayment: 0, clinicEarning: 0, cash: 0, upi: 0, total: 0 });
+
+    return `
+      <div style="font-family: Arial, sans-serif; color: black; width: 297mm; min-height: 210mm; margin: auto; padding: 20px; background: white; font-size: 10px;">
+        <div style="text-align: center; margin-bottom: 20px;">
+          <h1 style="font-size: 16px; font-weight: bold; margin: 0;">Daily Performance Report</h1>
+          <p style="font-size: 11px; margin: 0;">Health Nest Bardhaman</p>
+          <p style="font-size: 11px; margin: 0;">Report for period: ${format(start, 'PP')} to ${format(end, 'PP')}</p>
+          <p style="font-size: 11px; margin: 0;">Generated on: ${reportDate}</p>
+        </div>
+        <h2 style="font-size: 13px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Daily Performance Summary</h2>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+          <thead>
+            <tr style="background-color: #e0e0e0;">
+              <th style="padding: 6px; border: 1px solid #999; text-align: left;">Date</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: center;">Total Patients</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: center;">Paid Patients</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: center;">Unpaid Patients</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: right;">Doctor Earnings</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: right;">Clinic Earnings</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: right;">Cash</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: right;">UPI</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: right;">Total</th>
+            </tr>
+          </thead>
+          <tbody>${dailyRows}</tbody>
+          <tfoot style="font-weight: bold; background-color: #e0e0e0;">
+             <tr>
+                <td style="padding: 6px; border: 1px solid #999;">Gross Total</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: center;">${totals.totalPatients}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: center;">${totals.paidPatients}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: center;">${totals.unpaidPatients}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(totals.doctorPayment)}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(totals.clinicEarning)}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(totals.cash)}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(totals.upi)}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(totals.total)}</td>
+            </tr>
+          </tfoot>
+        </table>
+        <div style="position: absolute; bottom: 20px; width: calc(100% - 40px); text-align: center; font-size: 9px; color: #777;">This is an auto-generated report.</div>
+      </div>
+    `;
+  };
+
+  const getDetailedDailyPrintableContent = () => {
+    const reportDate = format(new Date(), 'PP');
+    const start = parseISO(startDate);
+    const end = parseISO(endDate);
+    const dailyData = getDailySummaryData();
+
     const dailyRows = Object.values(dailyData).map(day => {
         const doctorRows = Object.values(day.doctorBreakdown).map(doc => `
             <tr style="font-size: 9px; background-color: #f9f9f9;">
@@ -366,7 +448,7 @@ export default function ClinicPerformancePage() {
     return `
       <div style="font-family: Arial, sans-serif; color: black; width: 297mm; min-height: 210mm; margin: auto; padding: 20px; background: white; font-size: 10px;">
         <div style="text-align: center; margin-bottom: 20px;">
-          <h1 style="font-size: 16px; font-weight: bold; margin: 0;">Daily Performance Report</h1>
+          <h1 style="font-size: 16px; font-weight: bold; margin: 0;">Data Checkup Report</h1>
           <p style="font-size: 11px; margin: 0;">Health Nest Bardhaman</p>
           <p style="font-size: 11px; margin: 0;">Report for period: ${format(start, 'PP')} to ${format(end, 'PP')}</p>
           <p style="font-size: 11px; margin: 0;">Generated on: ${reportDate}</p>
@@ -488,8 +570,10 @@ export default function ClinicPerformancePage() {
 
   const handlePrint = (type: 'daily' | 'doctor' | 'checkup') => {
     let content = '';
-    if (type === 'daily' || type === 'checkup') {
-        content = getDailyPrintableContent();
+    if (type === 'daily') {
+        content = getSimpleDailyPrintableContent();
+    } else if (type === 'checkup') {
+        content = getDetailedDailyPrintableContent();
     } else {
         content = getDoctorPrintableContent();
     }
@@ -692,3 +776,4 @@ export default function ClinicPerformancePage() {
   );
 }
 
+    
