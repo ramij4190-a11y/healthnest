@@ -486,8 +486,14 @@ export default function ClinicPerformancePage() {
     `;
   }
 
-  const handlePrint = (type: 'daily' | 'doctor') => {
-    const content = type === 'daily' ? getDailyPrintableContent() : getDoctorPrintableContent();
+  const handlePrint = (type: 'daily' | 'doctor' | 'checkup') => {
+    let content = '';
+    if (type === 'daily' || type === 'checkup') {
+        content = getDailyPrintableContent();
+    } else {
+        content = getDoctorPrintableContent();
+    }
+    
     const printWindow = window.open('', '_blank');
     if (printWindow) {
       printWindow.document.write('<html><head><title>Clinic Performance Report</title>');
@@ -537,6 +543,10 @@ export default function ClinicPerformancePage() {
                  <Button onClick={() => handlePrint('daily')} disabled={loading}>
                     <Printer className="mr-2 h-4 w-4" />
                     Print Daily Report
+                </Button>
+                 <Button onClick={() => handlePrint('checkup')} disabled={loading} variant="secondary">
+                    <Printer className="mr-2 h-4 w-4" />
+                    Data Checkup
                 </Button>
             </div>
         </div>
@@ -682,8 +692,3 @@ export default function ClinicPerformancePage() {
   );
 }
 
-    
-
-    
-
-    
