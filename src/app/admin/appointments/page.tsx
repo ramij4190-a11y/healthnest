@@ -225,7 +225,10 @@ export default function AppointmentsPage() {
         <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
             <tr>
                 <td><strong>Bill Number:</strong> ${appointment.billNumber}</td>
-                <td style="text-align: right;"><strong>Date:</strong> ${billDate}</td>
+                <td style="text-align: right;">
+                    <p style="margin: 2px 0;"><strong>Bill Date:</strong> ${billDate}</p>
+                    <p style="margin: 2px 0;"><strong>Appointment Date:</strong> ${appointment.appointmentDate}</p>
+                </td>
             </tr>
         </table>
         <hr style="margin-bottom: 20px;"/>
