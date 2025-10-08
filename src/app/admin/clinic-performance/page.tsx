@@ -60,6 +60,7 @@ interface DailyDoctorSummary {
     unpaidPatients: number;
     doctorPayment: number;
     clinicEarning: number;
+    totalRevenue: number;
 }
 
 interface DailySummary {
@@ -142,6 +143,8 @@ export default function ClinicPerformancePage() {
 
     const start = parseISO(startDate);
     const end = parseISO(endDate);
+
+    if (!isValid(start) || !isValid(end)) return;
 
     const filteredAppointments = allAppointments.filter(a => {
       const appointmentDate = parseISO(a.appointmentDate);
@@ -286,6 +289,7 @@ export default function ClinicPerformancePage() {
                     unpaidPatients: 0,
                     doctorPayment: 0,
                     clinicEarning: 0,
+                    totalRevenue: 0,
                 };
             }
             const doctorSummary = daySummary.doctorBreakdown[doctor.id];
@@ -307,6 +311,7 @@ export default function ClinicPerformancePage() {
                 daySummary.doctorPayment += doctorEarning;
                 doctorSummary.clinicEarning += clinicShare;
                 doctorSummary.doctorPayment += doctorEarning;
+                doctorSummary.totalRevenue += amount;
                 
                 if(app.paymentMethod === 'Cash') daySummary.cash += amount;
                 if(app.paymentMethod === 'UPI') daySummary.upi += amount;
@@ -361,7 +366,7 @@ export default function ClinicPerformancePage() {
         <div style="text-align: center; margin-bottom: 20px;">
           <h1 style="font-size: 16px; font-weight: bold; margin: 0;">Daily Performance Report</h1>
           <p style="font-size: 11px; margin: 0;">Health Nest Bardhaman</p>
-          <p style="font-size: 11px; margin: 0;">Report for period: ${format(start, 'PP')} to ${format(end, 'PP')}</p>
+          <p style="font-size: 11px; margin: 0;">Report for period: ${isValid(start) ? format(start, 'PP') : ''} to ${isValid(end) ? format(end, 'PP') : ''}</p>
           <p style="font-size: 11px; margin: 0;">Generated on: ${reportDate}</p>
         </div>
         <h2 style="font-size: 13px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Daily Performance Summary</h2>
@@ -412,9 +417,10 @@ export default function ClinicPerformancePage() {
                 <td style="padding: 4px; border: 1px solid #ccc; text-align: center;">${doc.totalPatients}</td>
                 <td style="padding: 4px; border: 1px solid #ccc; text-align: center;">${doc.paidPatients}</td>
                 <td style="padding: 4px; border: 1px solid #ccc; text-align: center;">${doc.unpaidPatients}</td>
+                <td style="padding: 4px; border: 1px solid #ccc; text-align: right;">${formatCurrency(doc.totalRevenue)}</td>
                 <td style="padding: 4px; border: 1px solid #ccc; text-align: right;">${formatCurrency(doc.doctorPayment)}</td>
                 <td style="padding: 4px; border: 1px solid #ccc; text-align: right;">${formatCurrency(doc.clinicEarning)}</td>
-                <td colspan="3"></td>
+                <td colspan="2"></td>
             </tr>
         `).join('');
 
@@ -424,10 +430,10 @@ export default function ClinicPerformancePage() {
             <td style="padding: 6px; border: 1px solid #999; text-align: center;">${day.totalPatients}</td>
             <td style="padding: 6px; border: 1px solid #999; text-align: center;">${day.paidPatients}</td>
             <td style="padding: 6px; border: 1px solid #999; text-align: center;">${day.unpaidPatients}</td>
+            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(day.doctorPayment + day.clinicEarning)}</td>
             <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(day.doctorPayment)}</td>
             <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(day.clinicEarning)}</td>
             <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(day.cash)}</td>
-            <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(day.upi)}</td>
             <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(day.total)}</td>
         </tr>
         ${doctorRows}
@@ -450,7 +456,7 @@ export default function ClinicPerformancePage() {
         <div style="text-align: center; margin-bottom: 20px;">
           <h1 style="font-size: 16px; font-weight: bold; margin: 0;">Data Checkup Report</h1>
           <p style="font-size: 11px; margin: 0;">Health Nest Bardhaman</p>
-          <p style="font-size: 11px; margin: 0;">Report for period: ${format(start, 'PP')} to ${format(end, 'PP')}</p>
+          <p style="font-size: 11px; margin: 0;">Report for period: ${isValid(start) ? format(start, 'PP') : ''} to ${isValid(end) ? format(end, 'PP') : ''}</p>
           <p style="font-size: 11px; margin: 0;">Generated on: ${reportDate}</p>
         </div>
 
@@ -462,10 +468,10 @@ export default function ClinicPerformancePage() {
               <th style="padding: 6px; border: 1px solid #999; text-align: center;">Total Patients</th>
               <th style="padding: 6px; border: 1px solid #999; text-align: center;">Paid Patients</th>
               <th style="padding: 6px; border: 1px solid #999; text-align: center;">Unpaid Patients</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: right;">Total Revenue</th>
               <th style="padding: 6px; border: 1px solid #999; text-align: right;">Doctor Earnings</th>
               <th style="padding: 6px; border: 1px solid #999; text-align: right;">Clinic Earnings</th>
               <th style="padding: 6px; border: 1px solid #999; text-align: right;">Cash</th>
-              <th style="padding: 6px; border: 1px solid #999; text-align: right;">UPI</th>
               <th style="padding: 6px; border: 1px solid #999; text-align: right;">Total</th>
             </tr>
           </thead>
@@ -478,10 +484,10 @@ export default function ClinicPerformancePage() {
                 <td style="padding: 6px; border: 1px solid #999; text-align: center;">${totals.totalPatients}</td>
                 <td style="padding: 6px; border: 1px solid #999; text-align: center;">${totals.paidPatients}</td>
                 <td style="padding: 6px; border: 1px solid #999; text-align: center;">${totals.unpaidPatients}</td>
+                <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(totals.doctorPayment + totals.clinicEarning)}</td>
                 <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(totals.doctorPayment)}</td>
                 <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(totals.clinicEarning)}</td>
                 <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(totals.cash)}</td>
-                <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(totals.upi)}</td>
                 <td style="padding: 6px; border: 1px solid #999; text-align: right;">${formatCurrency(totals.total)}</td>
             </tr>
           </tfoot>
@@ -528,7 +534,7 @@ export default function ClinicPerformancePage() {
         <div style="text-align: center; margin-bottom: 20px;">
           <h1 style="font-size: 16px; font-weight: bold; margin: 0;">Doctor-wise Performance Report</h1>
           <p style="font-size: 11px; margin: 0;">Health Nest Bardhaman</p>
-          <p style="font-size: 11px; margin: 0;">Report for period: ${format(start, 'PP')} to ${format(end, 'PP')}</p>
+          <p style="font-size: 11px; margin: 0;">Report for period: ${isValid(start) ? format(start, 'PP') : ''} to ${isValid(end) ? format(end, 'PP') : ''}</p>
           <p style="font-size: 11px; margin: 0;">Generated on: ${reportDate}</p>
         </div>
 
@@ -775,5 +781,7 @@ export default function ClinicPerformancePage() {
     </div>
   );
 }
+
+    
 
     
