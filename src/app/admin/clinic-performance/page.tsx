@@ -25,7 +25,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { format, parseISO, startOfMonth, endOfMonth, isValid, subDays, eachDayOfInterval } from 'date-fns';
 import { Input } from '@/components/ui/input';
-import { Printer, IndianRupee } from 'lucide-react';
+import { Printer, IndianRupee, Eye } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 
@@ -574,7 +574,7 @@ export default function ClinicPerformancePage() {
     `;
   }
 
-  const handlePrint = (type: 'daily' | 'doctor' | 'checkup') => {
+  const handlePrintOrView = (type: 'daily' | 'doctor' | 'checkup', viewOnly: boolean) => {
     let content = '';
     if (type === 'daily') {
         content = getSimpleDailyPrintableContent();
@@ -584,19 +584,21 @@ export default function ClinicPerformancePage() {
         content = getDoctorPrintableContent();
     }
     
-    const printWindow = window.open('', '_blank');
-    if (printWindow) {
-      printWindow.document.write('<html><head><title>Clinic Performance Report</title>');
-      printWindow.document.write('<style>@media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } @page { size: A3 landscape; margin: 0; } }</style>');
-      printWindow.document.write('</head><body>');
-      printWindow.document.write(content);
-      printWindow.document.write('</body></html>');
-      printWindow.document.close();
-      printWindow.focus();
-      setTimeout(() => {
-        printWindow.print();
-        printWindow.close();
-      }, 250);
+    const reportWindow = window.open('', '_blank');
+    if (reportWindow) {
+      reportWindow.document.write('<html><head><title>Clinic Performance Report</title>');
+      reportWindow.document.write('<style>@media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } @page { size: A3 landscape; margin: 0; } }</style>');
+      reportWindow.document.write('</head><body>');
+      reportWindow.document.write(content);
+      reportWindow.document.write('</body></html>');
+      reportWindow.document.close();
+      reportWindow.focus();
+      if (!viewOnly) {
+        setTimeout(() => {
+          reportWindow.print();
+          reportWindow.close();
+        }, 250);
+      }
     }
   };
 
@@ -612,7 +614,7 @@ export default function ClinicPerformancePage() {
                     Generate a performance report for a selected date range.
                 </CardDescription>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
                 <Input
                     type="date"
                     value={startDate}
@@ -626,18 +628,33 @@ export default function ClinicPerformancePage() {
                     onChange={(e) => setEndDate(e.target.value)}
                     className="w-[180px]"
                 />
-                 <Button onClick={() => handlePrint('doctor')} disabled={loading} variant="outline">
-                    <Printer className="mr-2 h-4 w-4" />
-                    Print Doctor Report
-                </Button>
-                 <Button onClick={() => handlePrint('daily')} disabled={loading}>
-                    <Printer className="mr-2 h-4 w-4" />
-                    Print Daily Report
-                </Button>
-                 <Button onClick={() => handlePrint('checkup')} disabled={loading} variant="secondary">
-                    <Printer className="mr-2 h-4 w-4" />
-                    Data Checkup
-                </Button>
+                <div className="flex gap-2">
+                    <Button onClick={() => handlePrintOrView('doctor', true)} disabled={loading} variant="outline" size="icon" title="View Doctor Report">
+                        <Eye className="h-4 w-4" />
+                    </Button>
+                    <Button onClick={() => handlePrintOrView('doctor', false)} disabled={loading} variant="outline">
+                        <Printer className="mr-2 h-4 w-4" />
+                        Doctor Report
+                    </Button>
+                </div>
+                 <div className="flex gap-2">
+                    <Button onClick={() => handlePrintOrView('daily', true)} disabled={loading} variant="outline" size="icon" title="View Daily Report">
+                        <Eye className="h-4 w-4" />
+                    </Button>
+                    <Button onClick={() => handlePrintOrView('daily', false)} disabled={loading}>
+                        <Printer className="mr-2 h-4 w-4" />
+                        Daily Report
+                    </Button>
+                </div>
+                <div className="flex gap-2">
+                     <Button onClick={() => handlePrintOrView('checkup', true)} disabled={loading} variant="outline" size="icon" title="View Data Checkup">
+                        <Eye className="h-4 w-4" />
+                    </Button>
+                    <Button onClick={() => handlePrintOrView('checkup', false)} disabled={loading} variant="secondary">
+                        <Printer className="mr-2 h-4 w-4" />
+                        Data Checkup
+                    </Button>
+                </div>
             </div>
         </div>
       </CardHeader>
@@ -781,7 +798,3 @@ export default function ClinicPerformancePage() {
     </div>
   );
 }
-
-    
-
-    
