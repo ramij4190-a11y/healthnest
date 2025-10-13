@@ -3,7 +3,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useForm, useFieldArray, FormProvider, useFormContext } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -77,7 +77,7 @@ interface ReportFormDialogProps {
 
 const MedicineCombobox = ({ control, index, medicines }: { control: any, index: number, medicines: Medicine[] }) => {
     const [open, setOpen] = useState(false);
-    const { getValues, setValue } = useFormContext();
+    const { setValue } = useFormContext();
 
     return (
         <FormField
@@ -253,170 +253,172 @@ export function ReportFormDialog({
             {report ? 'Update the details of this patient report.' : 'Fill in the details to create a new patient report.'}
           </DialogDescription>
         </DialogHeader>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)}>
-          <ScrollArea className="h-[70vh] p-1">
-            <div className="space-y-6 p-4">
-                 <div className="space-y-2">
-                    <Label htmlFor="report-title">Report Title</Label>
-                    <Input id="report-title" placeholder="e.g., Follow-up Consultation" {...form.register('title')} />
-                    {form.formState.errors.title && <p className="text-sm text-destructive">{form.formState.errors.title.message}</p>}
-                </div>
+        <FormProvider {...form}>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)}>
+            <ScrollArea className="h-[70vh] p-1">
+              <div className="space-y-6 p-4">
+                  <div className="space-y-2">
+                      <Label htmlFor="report-title">Report Title</Label>
+                      <Input id="report-title" placeholder="e.g., Follow-up Consultation" {...form.register('title')} />
+                      {form.formState.errors.title && <p className="text-sm text-destructive">{form.formState.errors.title.message}</p>}
+                  </div>
 
-                <div className="grid grid-cols-3 gap-4">
-                     <div className="space-y-2">
-                        <Label htmlFor="bp">BP (mmHg)</Label>
-                        <Input id="bp" placeholder="e.g., 120/80" {...form.register('bp')} />
-                    </div>
-                     <div className="space-y-2">
-                        <Label htmlFor="hr">HR (bpm)</Label>
-                        <Input id="hr" placeholder="e.g., 72" {...form.register('hr')} />
-                    </div>
-                     <div className="space-y-2">
-                        <Label htmlFor="spo2">SpO2 (%)</Label>
-                        <Input id="spo2" placeholder="e.g., 98" {...form.register('spo2')} />
-                    </div>
-                </div>
+                  <div className="grid grid-cols-3 gap-4">
+                      <div className="space-y-2">
+                          <Label htmlFor="bp">BP (mmHg)</Label>
+                          <Input id="bp" placeholder="e.g., 120/80" {...form.register('bp')} />
+                      </div>
+                      <div className="space-y-2">
+                          <Label htmlFor="hr">HR (bpm)</Label>
+                          <Input id="hr" placeholder="e.g., 72" {...form.register('hr')} />
+                      </div>
+                      <div className="space-y-2">
+                          <Label htmlFor="spo2">SpO2 (%)</Label>
+                          <Input id="spo2" placeholder="e.g., 98" {...form.register('spo2')} />
+                      </div>
+                  </div>
 
-                <div className="space-y-2">
-                    <Label htmlFor="chiefComplaint">Chief Complaint & General Examination</Label>
-                    <Textarea id="chiefComplaint" placeholder="Describe the patient's main issues and findings..." rows={3} {...form.register('chiefComplaint')} />
-                </div>
-                
-                 <div className="space-y-2">
-                    <Label htmlFor="complaintNextPastHistory">Complaint Next & Past History</Label>
-                    <Textarea id="complaintNextPastHistory" placeholder="Describe any relevant past medical history..." rows={3} {...form.register('complaintNextPastHistory')} />
-                </div>
-                
-                <div className="space-y-4">
-                    <Label className="text-base font-semibold">Advice</Label>
-                    <div className="overflow-x-auto">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead className="min-w-[200px]">Medicine</TableHead>
-                                    <TableHead className="min-w-[100px]">Dose</TableHead>
-                                    <TableHead className="min-w-[120px]">When</TableHead>
-                                    <TableHead className="min-w-[100px]">Frequency</TableHead>
-                                    <TableHead className="min-w-[100px]">Duration</TableHead>
-                                    <TableHead className="min-w-[200px]">Note</TableHead>
-                                    <TableHead></TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {fields.map((field, index) => (
-                                    <TableRow key={field.id}>
-                                        <TableCell>
-                                            <MedicineCombobox control={form.control} index={index} medicines={medicines} />
-                                        </TableCell>
-                                        <TableCell><Input placeholder="e.g., 500mg" {...form.register(`prescriptions.${index}.dose`)} /></TableCell>
-                                        <TableCell><Input placeholder="e.g., After Food" {...form.register(`prescriptions.${index}.when`)} /></TableCell>
-                                        <TableCell><Input placeholder="e.g., 1-0-1" {...form.register(`prescriptions.${index}.frequently`)} /></TableCell>
-                                        <TableCell><Input placeholder="e.g., 3 days" {...form.register(`prescriptions.${index}.duration`)} /></TableCell>
-                                        <TableCell><Input placeholder="e.g., If SOS" {...form.register(`prescriptions.${index}.note`)} /></TableCell>
-                                        <TableCell>
-                                            <Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}>
-                                                <Trash2 className="h-4 w-4" />
-                                            </Button>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
-                    <Button type="button" variant="outline" size="sm" onClick={() => append({ medicine: '', dose: '', when: '', frequently: '', duration: '', note: '' })}>
-                        <PlusCircle className="mr-2 h-4 w-4" /> Add Row
-                    </Button>
-                </div>
+                  <div className="space-y-2">
+                      <Label htmlFor="chiefComplaint">Chief Complaint & General Examination</Label>
+                      <Textarea id="chiefComplaint" placeholder="Describe the patient's main issues and findings..." rows={3} {...form.register('chiefComplaint')} />
+                  </div>
+                  
+                  <div className="space-y-2">
+                      <Label htmlFor="complaintNextPastHistory">Complaint Next & Past History</Label>
+                      <Textarea id="complaintNextPastHistory" placeholder="Describe any relevant past medical history..." rows={3} {...form.register('complaintNextPastHistory')} />
+                  </div>
+                  
+                  <div className="space-y-4">
+                      <Label className="text-base font-semibold">Advice</Label>
+                      <div className="overflow-x-auto">
+                          <Table>
+                              <TableHeader>
+                                  <TableRow>
+                                      <TableHead className="min-w-[200px]">Medicine</TableHead>
+                                      <TableHead className="min-w-[100px]">Dose</TableHead>
+                                      <TableHead className="min-w-[120px]">When</TableHead>
+                                      <TableHead className="min-w-[100px]">Frequency</TableHead>
+                                      <TableHead className="min-w-[100px]">Duration</TableHead>
+                                      <TableHead className="min-w-[200px]">Note</TableHead>
+                                      <TableHead></TableHead>
+                                  </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                  {fields.map((field, index) => (
+                                      <TableRow key={field.id}>
+                                          <TableCell>
+                                              <MedicineCombobox control={form.control} index={index} medicines={medicines} />
+                                          </TableCell>
+                                          <TableCell><Input placeholder="e.g., 500mg" {...form.register(`prescriptions.${index}.dose`)} /></TableCell>
+                                          <TableCell><Input placeholder="e.g., After Food" {...form.register(`prescriptions.${index}.when`)} /></TableCell>
+                                          <TableCell><Input placeholder="e.g., 1-0-1" {...form.register(`prescriptions.${index}.frequently`)} /></TableCell>
+                                          <TableCell><Input placeholder="e.g., 3 days" {...form.register(`prescriptions.${index}.duration`)} /></TableCell>
+                                          <TableCell><Input placeholder="e.g., If SOS" {...form.register(`prescriptions.${index}.note`)} /></TableCell>
+                                          <TableCell>
+                                              <Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}>
+                                                  <Trash2 className="h-4 w-4" />
+                                              </Button>
+                                          </TableCell>
+                                      </TableRow>
+                                  ))}
+                              </TableBody>
+                          </Table>
+                      </div>
+                      <Button type="button" variant="outline" size="sm" onClick={() => append({ medicine: '', dose: '', when: '', frequently: '', duration: '', note: '' })}>
+                          <PlusCircle className="mr-2 h-4 w-4" /> Add Row
+                      </Button>
+                  </div>
 
 
-                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <FormField
-                        control={form.control}
-                        name="referredTo"
-                        render={({ field }) => (
-                            <FormItem className="flex flex-col">
-                                <FormLabel>Referred To (Optional)</FormLabel>
-                                <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
-                                <PopoverTrigger asChild>
-                                    <FormControl>
-                                    <Button
-                                        variant="outline"
-                                        role="combobox"
-                                        className={cn(
-                                        "w-full justify-between",
-                                        !field.value && "text-muted-foreground"
-                                        )}
-                                    >
-                                        {field.value
-                                        ? doctors.find(
-                                            (doctor) => doctor.name === field.value
-                                            )?.name
-                                        : "Select or type a doctor's name"}
-                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                    </Button>
-                                    </FormControl>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                    <Command>
-                                        <CommandInput 
-                                            placeholder="Search doctor or type custom..."
-                                            onInput={(e) => field.onChange(e.currentTarget.value)}
-                                         />
-                                        <CommandList>
-                                        <CommandEmpty>No doctor found.</CommandEmpty>
-                                        <CommandGroup>
-                                            {doctors.map((doctor) => (
-                                            <CommandItem
-                                                value={doctor.name}
-                                                key={doctor.id}
-                                                onSelect={(currentValue) => {
-                                                    form.setValue("referredTo", currentValue === field.value ? "" : currentValue)
-                                                    setPopoverOpen(false)
-                                                }}
-                                            >
-                                                <Check
-                                                className={cn(
-                                                    "mr-2 h-4 w-4",
-                                                    doctor.name === field.value
-                                                    ? "opacity-100"
-                                                    : "opacity-0"
-                                                )}
-                                                />
-                                                {doctor.name}
-                                            </CommandItem>
-                                            ))}
-                                        </CommandGroup>
-                                        </CommandList>
-                                    </Command>
-                                </PopoverContent>
-                                </Popover>
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                        />
-                    <div className="space-y-2">
-                        <Label htmlFor="followUpDays">Follow-up After (Days)</Label>
-                        <Input id="followUpDays" type="number" placeholder="e.g. 7" {...form.register('followUpDays')} />
-                    </div>
-                </div>
-                
-                 <div className="space-y-2">
-                    <Label htmlFor="investigation">Investigation (Optional)</Label>
-                    <Textarea id="investigation" placeholder="e.g., CBC, LFT, KFT..." rows={2} {...form.register('investigation')} />
-                </div>
-            </div>
-          </ScrollArea>
-            <DialogFooter className="pt-4 pr-4">
-               <DialogClose asChild>
-                <Button type="button" variant="ghost">Cancel</Button>
-               </DialogClose>
-              <Button type="submit" disabled={form.formState.isSubmitting}>
-                {form.formState.isSubmitting ? 'Saving...' : <><Save className="mr-2 h-4 w-4" />{report ? 'Save Changes' : 'Submit Report'}</>}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <FormField
+                          control={form.control}
+                          name="referredTo"
+                          render={({ field }) => (
+                              <FormItem className="flex flex-col">
+                                  <FormLabel>Referred To (Optional)</FormLabel>
+                                  <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+                                  <PopoverTrigger asChild>
+                                      <FormControl>
+                                      <Button
+                                          variant="outline"
+                                          role="combobox"
+                                          className={cn(
+                                          "w-full justify-between",
+                                          !field.value && "text-muted-foreground"
+                                          )}
+                                      >
+                                          {field.value
+                                          ? doctors.find(
+                                              (doctor) => doctor.name === field.value
+                                              )?.name
+                                          : "Select or type a doctor's name"}
+                                          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                      </Button>
+                                      </FormControl>
+                                  </PopoverTrigger>
+                                  <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                      <Command>
+                                          <CommandInput 
+                                              placeholder="Search doctor or type custom..."
+                                              onInput={(e) => field.onChange(e.currentTarget.value)}
+                                          />
+                                          <CommandList>
+                                          <CommandEmpty>No doctor found.</CommandEmpty>
+                                          <CommandGroup>
+                                              {doctors.map((doctor) => (
+                                              <CommandItem
+                                                  value={doctor.name}
+                                                  key={doctor.id}
+                                                  onSelect={(currentValue) => {
+                                                      form.setValue("referredTo", currentValue === field.value ? "" : currentValue)
+                                                      setPopoverOpen(false)
+                                                  }}
+                                              >
+                                                  <Check
+                                                  className={cn(
+                                                      "mr-2 h-4 w-4",
+                                                      doctor.name === field.value
+                                                      ? "opacity-100"
+                                                      : "opacity-0"
+                                                  )}
+                                                  />
+                                                  {doctor.name}
+                                              </CommandItem>
+                                              ))}
+                                          </CommandGroup>
+                                          </CommandList>
+                                      </Command>
+                                  </PopoverContent>
+                                  </Popover>
+                                  <FormMessage />
+                              </FormItem>
+                          )}
+                          />
+                      <div className="space-y-2">
+                          <Label htmlFor="followUpDays">Follow-up After (Days)</Label>
+                          <Input id="followUpDays" type="number" placeholder="e.g. 7" {...form.register('followUpDays')} />
+                      </div>
+                  </div>
+                  
+                  <div className="space-y-2">
+                      <Label htmlFor="investigation">Investigation (Optional)</Label>
+                      <Textarea id="investigation" placeholder="e.g., CBC, LFT, KFT..." rows={2} {...form.register('investigation')} />
+                  </div>
+              </div>
+            </ScrollArea>
+              <DialogFooter className="pt-4 pr-4">
+                <DialogClose asChild>
+                  <Button type="button" variant="ghost">Cancel</Button>
+                </DialogClose>
+                <Button type="submit" disabled={form.formState.isSubmitting}>
+                  {form.formState.isSubmitting ? 'Saving...' : <><Save className="mr-2 h-4 w-4" />{report ? 'Save Changes' : 'Submit Report'}</>}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );
