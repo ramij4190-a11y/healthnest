@@ -103,6 +103,7 @@ const MedicineCombobox = ({ control, index, medicines }: { control: any, index: 
                                 <CommandInput 
                                     placeholder="Search or add..."
                                     onInput={(e) => field.onChange(e.currentTarget.value)}
+                                    value={field.value}
                                 />
                                 <CommandList>
                                     <CommandEmpty>No medicine found. Type to add.</CommandEmpty>
@@ -254,7 +255,6 @@ export function ReportFormDialog({
           </DialogDescription>
         </DialogHeader>
         <FormProvider {...form}>
-          <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)}>
             <ScrollArea className="h-[70vh] p-1">
               <div className="space-y-6 p-4">
@@ -417,9 +417,9 @@ export function ReportFormDialog({
                 </Button>
               </DialogFooter>
             </form>
-          </Form>
         </FormProvider>
       </DialogContent>
     </Dialog>
   );
 }
+
