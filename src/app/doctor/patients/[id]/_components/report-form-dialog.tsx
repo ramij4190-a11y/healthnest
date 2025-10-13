@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -26,9 +27,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { collection, addDoc, updateDoc, doc } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, doc, writeBatch, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { PatientReport, Doctor, Patient } from '@/lib/types';
+import type { PatientReport, Doctor, Patient, Medicine } from '@/lib/types';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Textarea } from '@/components/ui/textarea';
 import { PlusCircle, Save, Trash2, ChevronsUpDown, Check } from 'lucide-react';
@@ -70,7 +71,65 @@ interface ReportFormDialogProps {
   patient: Patient | null;
   doctorId: string;
   doctors: Doctor[];
+  medicines: Medicine[];
   onFormSubmit: () => void;
+}
+
+const MedicineCombobox = ({ control, index, medicines }: { control: any, index: number, medicines: Medicine[] }) => {
+    const [open, setOpen] = useState(false);
+    const { getValues, setValue } = useFormContext();
+
+    return (
+        <FormField
+            control={control}
+            name={`prescriptions.${index}.medicine`}
+            render={({ field }) => (
+                <FormItem className="flex flex-col">
+                    <Popover open={open} onOpenChange={setOpen}>
+                        <PopoverTrigger asChild>
+                            <FormControl>
+                                <Button
+                                    variant="outline"
+                                    role="combobox"
+                                    className={cn("w-[200px] justify-between", !field.value && "text-muted-foreground")}
+                                >
+                                    {field.value || "Select medicine"}
+                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                </Button>
+                            </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-[200px] p-0">
+                            <Command>
+                                <CommandInput 
+                                    placeholder="Search or add..."
+                                    onInput={(e) => field.onChange(e.currentTarget.value)}
+                                />
+                                <CommandList>
+                                    <CommandEmpty>No medicine found. Type to add.</CommandEmpty>
+                                    <CommandGroup>
+                                        {medicines.map((med) => (
+                                            <CommandItem
+                                                value={med.name}
+                                                key={med.id}
+                                                onSelect={() => {
+                                                    setValue(`prescriptions.${index}.medicine`, med.name);
+                                                    setOpen(false);
+                                                }}
+                                            >
+                                                <Check className={cn("mr-2 h-4 w-4", med.name === field.value ? "opacity-100" : "opacity-0")} />
+                                                {med.name}
+                                            </CommandItem>
+                                        ))}
+                                    </CommandGroup>
+                                </CommandList>
+                            </Command>
+                        </PopoverContent>
+                    </Popover>
+                    <FormMessage />
+                </FormItem>
+            )}
+        />
+    )
 }
 
 export function ReportFormDialog({
@@ -80,6 +139,7 @@ export function ReportFormDialog({
   patient,
   doctorId,
   doctors,
+  medicines,
   onFormSubmit,
 }: ReportFormDialogProps) {
   const { toast } = useToast();
@@ -135,16 +195,33 @@ export function ReportFormDialog({
   const onSubmit = async (data: ReportFormValues) => {
     if (!patient) return;
     try {
+      const batch = writeBatch(db);
       const submissionData = { ...data };
+
+      // Handle medicines
+      if (submissionData.prescriptions) {
+        for (const p of submissionData.prescriptions) {
+          const medicineName = p.medicine.trim();
+          if (medicineName) {
+            const q = query(collection(db, 'medicines'), where('name', '==', medicineName));
+            const existing = await getDocs(q);
+            if (existing.empty) {
+                const newMedRef = doc(collection(db, 'medicines'));
+                batch.set(newMedRef, { name: medicineName });
+            }
+          }
+        }
+      }
 
       if (report) {
         // Update existing report
         const docRef = doc(db, 'patientreport', report.id);
-        await updateDoc(docRef, submissionData as any);
+        batch.update(docRef, submissionData as any);
         toast({ title: 'Success', description: 'Report updated successfully.' });
       } else {
         // Add new report
-         await addDoc(collection(db, 'patientreport'), {
+        const newReportRef = doc(collection(db, 'patientreport'));
+        batch.set(newReportRef, {
             ...submissionData,
             patientId: patient.id,
             doctorId: doctorId,
@@ -153,6 +230,8 @@ export function ReportFormDialog({
         });
         toast({ title: 'Success', description: 'New report has been submitted successfully.' });
       }
+
+      await batch.commit();
       onFormSubmit();
       onOpenChange(false);
     } catch (error) {
@@ -227,7 +306,9 @@ export function ReportFormDialog({
                             <TableBody>
                                 {fields.map((field, index) => (
                                     <TableRow key={field.id}>
-                                        <TableCell><Input placeholder="e.g., Paracetamol" {...form.register(`prescriptions.${index}.medicine`)} /></TableCell>
+                                        <TableCell>
+                                            <MedicineCombobox control={form.control} index={index} medicines={medicines} />
+                                        </TableCell>
                                         <TableCell><Input placeholder="e.g., 500mg" {...form.register(`prescriptions.${index}.dose`)} /></TableCell>
                                         <TableCell><Input placeholder="e.g., After Food" {...form.register(`prescriptions.${index}.when`)} /></TableCell>
                                         <TableCell><Input placeholder="e.g., 1-0-1" {...form.register(`prescriptions.${index}.frequently`)} /></TableCell>

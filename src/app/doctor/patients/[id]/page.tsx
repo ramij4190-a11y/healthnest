@@ -26,7 +26,7 @@ import { Badge } from '@/components/ui/badge';
 import { Download, FileText, Printer, PlusCircle, Edit } from 'lucide-react';
 import { doc, getDoc, collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Patient, Appointment, PatientReport, Doctor } from '@/lib/types';
+import type { Patient, Appointment, PatientReport, Doctor, Medicine } from '@/lib/types';
 import { notFound, useParams } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
@@ -43,6 +43,7 @@ export default function PatientDetailPage() {
   const [patientAppointments, setPatientAppointments] = useState<Appointment[]>([]);
   const [patientReports, setPatientReports] = useState<PatientReport[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [medicines, setMedicines] = useState<Medicine[]>([]);
   const [loading, setLoading] = useState(true);
   const [isReportFormOpen, setIsReportFormOpen] = useState(false);
   const [selectedReport, setSelectedReport] = useState<PatientReport | null>(null);
@@ -65,15 +66,17 @@ export default function PatientDetailPage() {
         const patientData = { id: patientDoc.id, ...patientDoc.data() } as Patient;
         setPatient(patientData);
         
-        const [appointmentsSnapshot, reportsSnapshot, doctorsSnapshot] = await Promise.all([
+        const [appointmentsSnapshot, reportsSnapshot, doctorsSnapshot, medicinesSnapshot] = await Promise.all([
           getDocs(query(collection(db, 'appointment'), where('patientId', '==', patientId))),
           getDocs(query(collection(db, 'patientreport'), where('patientId', '==', patientId))),
-          getDocs(collection(db, 'doctor'))
+          getDocs(collection(db, 'doctor')),
+          getDocs(collection(db, 'medicines')),
         ]);
 
         setPatientAppointments(appointmentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment)));
         setPatientReports(reportsSnapshot.docs.map(doc => ({id: doc.id, ...doc.data()} as PatientReport)).sort((a, b) => new Date(b.submittedDate).getTime() - new Date(a.submittedDate).getTime()));
         setDoctors(doctorsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor)));
+        setMedicines(medicinesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Medicine)));
 
       } else {
         notFound();
@@ -426,6 +429,7 @@ export default function PatientDetailPage() {
             patient={patient}
             doctorId={loggedInDoctorId!}
             doctors={doctors}
+            medicines={medicines}
             onFormSubmit={fetchPatientData}
         />
     )}

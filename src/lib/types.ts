@@ -1,4 +1,5 @@
 
+
 export type Prescription = {
   medicine: string;
   dose: string;
@@ -155,3 +156,8 @@ export type ClinicCost = {
   note: string;
   amount: number;
 }
+
+export type Medicine = {
+    id: string;
+    name: string;
+};
