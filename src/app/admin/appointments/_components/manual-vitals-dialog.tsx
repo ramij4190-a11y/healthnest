@@ -77,40 +77,43 @@ export function ManualVitalsDialog({
     }
   }, [isOpen, patient, form])
   
-  const getVitalsPdfContent = (vitals: VitalsFormValues) => {
+  const getVitalsPdfContent = (vitals: VitalsFormValues, withAdvice: boolean) => {
     const reportDate = format(new Date(), 'dd-MM-yyyy');
     
-    const emptyRows = Array.from({ length: 8 }).map(() => `
-      <tr>
-        <td style="padding: 12px 5px; border: 1px solid #999;"></td>
-        <td style="padding: 12px 5px; border: 1px solid #999;"></td>
-        <td style="padding: 12px 5px; border: 1px solid #999;"></td>
-        <td style="padding: 12px 5px; border: 1px solid #999;"></td>
-        <td style="padding: 12px 5px; border: 1px solid #999;"></td>
-        <td style="padding: 12px 5px; border: 1px solid #999;"></td>
-      </tr>
-    `).join('');
+    let adviceHtml = '';
+    if (withAdvice) {
+      const emptyRows = Array.from({ length: 8 }).map(() => `
+        <tr>
+          <td style="padding: 12px 5px; border: 1px solid #999;"></td>
+          <td style="padding: 12px 5px; border: 1px solid #999;"></td>
+          <td style="padding: 12px 5px; border: 1px solid #999;"></td>
+          <td style="padding: 12px 5px; border: 1px solid #999;"></td>
+          <td style="padding: 12px 5px; border: 1px solid #999;"></td>
+          <td style="padding: 12px 5px; border: 1px solid #999;"></td>
+        </tr>
+      `).join('');
 
-    const adviceHtml = `
-      <div style="margin-bottom: 20px;">
-        <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Advice</h3>
-        <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
-            <thead>
-                <tr style="background-color: #f2f2f2;">
-                    <th style="padding: 5px; border: 1px solid #999; text-align: left;">Medicine</th>
-                    <th style="padding: 5px; border: 1px solid #999; text-align: left;">Dose</th>
-                    <th style="padding: 5px; border: 1px solid #999; text-align: left;">When</th>
-                    <th style="padding: 5px; border: 1px solid #999; text-align: left;">Frequency</th>
-                    <th style="padding: 5px; border: 1px solid #999; text-align: left;">Duration</th>
-                    <th style="padding: 5px; border: 1px solid #999; text-align: left;">Note</th>
-                </tr>
-            </thead>
-            <tbody>
-                ${emptyRows}
-            </tbody>
-        </table>
-      </div>
-    `;
+      adviceHtml = `
+        <div style="margin-bottom: 20px;">
+          <h3 style="font-size: 16px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Advice</h3>
+          <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+              <thead>
+                  <tr style="background-color: #f2f2f2;">
+                      <th style="padding: 5px; border: 1px solid #999; text-align: left;">Medicine</th>
+                      <th style="padding: 5px; border: 1px solid #999; text-align: left;">Dose</th>
+                      <th style="padding: 5px; border: 1px solid #999; text-align: left;">When</th>
+                      <th style="padding: 5px; border: 1px solid #999; text-align: left;">Frequency</th>
+                      <th style="padding: 5px; border: 1px solid #999; text-align: left;">Duration</th>
+                      <th style="padding: 5px; border: 1px solid #999; text-align: left;">Note</th>
+                  </tr>
+              </thead>
+              <tbody>
+                  ${emptyRows}
+              </tbody>
+          </table>
+        </div>
+      `;
+    }
 
     return `
       <div style="font-family: Arial, sans-serif; color: black; width: 210mm; height: 297mm; margin: auto; background: white; display: flex; flex-direction: column;">
@@ -161,8 +164,9 @@ export function ManualVitalsDialog({
     `;
   };
 
-  const handlePrint = async (data: VitalsFormValues) => {
-    const content = getVitalsPdfContent(data);
+  const handlePrint = (withAdvice: boolean) => {
+    const data = form.getValues();
+    const content = getVitalsPdfContent(data, withAdvice);
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
       toast({ title: "Error", description: "Please allow pop-ups to print the report.", variant: "destructive" });
@@ -194,7 +198,7 @@ export function ManualVitalsDialog({
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handlePrint)} className="space-y-4">
+          <form onSubmit={(e) => e.preventDefault()} className="space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
                  <FormField
                   control={form.control}
@@ -258,12 +262,15 @@ export function ManualVitalsDialog({
                 />
             </div>
 
-            <DialogFooter>
+            <DialogFooter className="gap-2 sm:justify-end">
                <DialogClose asChild>
                 <Button type="button" variant="ghost">Cancel</Button>
                </DialogClose>
-              <Button type="submit">
-                <Printer className="mr-2 h-4 w-4" /> Print
+              <Button type="button" variant="outline" onClick={() => handlePrint(false)}>
+                <Printer className="mr-2 h-4 w-4" /> Print without Advice
+              </Button>
+               <Button type="button" onClick={() => handlePrint(true)}>
+                <Printer className="mr-2 h-4 w-4" /> Print with Advice
               </Button>
             </DialogFooter>
           </form>
