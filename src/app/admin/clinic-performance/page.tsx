@@ -411,6 +411,14 @@ export default function ClinicPerformancePage() {
     const dailyData = getDailySummaryData();
 
     const dailyRows = Object.values(dailyData).map(day => {
+        if (day.totalPatients === 0) {
+            return `
+            <tr style="background-color: #f2f2f2; font-weight: bold;">
+                <td style="padding: 6px; border: 1px solid #999;" colspan="9">${format(parseISO(day.date), 'dd-MM-yyyy')} - No Appointments</td>
+            </tr>
+            `;
+        }
+
         const doctorRows = Object.values(day.doctorBreakdown).map(doc => `
             <tr style="font-size: 9px; background-color: #f9f9f9;">
                 <td style="padding: 4px; border: 1px solid #ccc; text-align: right;"><em>${doc.doctorName}</em></td>
@@ -425,7 +433,7 @@ export default function ClinicPerformancePage() {
         `).join('');
 
         return `
-        <tr style="background-color: #f2f2f2; font-weight: bold;">
+        <tr style="background-color: #e0e0e0; font-weight: bold;">
             <td style="padding: 6px; border: 1px solid #999;">${format(parseISO(day.date), 'dd-MM-yyyy')}</td>
             <td style="padding: 6px; border: 1px solid #999; text-align: center;">${day.totalPatients}</td>
             <td style="padding: 6px; border: 1px solid #999; text-align: center;">${day.paidPatients}</td>
@@ -463,11 +471,11 @@ export default function ClinicPerformancePage() {
         <h2 style="font-size: 13px; font-weight: bold; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;">Daily Performance Summary</h2>
         <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
           <thead>
-            <tr style="background-color: #e0e0e0;">
+            <tr style="background-color: #d0d0d0;">
               <th style="padding: 6px; border: 1px solid #999; text-align: left;">Date / Doctor</th>
-              <th style="padding: 6px; border: 1px solid #999; text-align: center;">Total Patients</th>
-              <th style="padding: 6px; border: 1px solid #999; text-align: center;">Paid Patients</th>
-              <th style="padding: 6px; border: 1px solid #999; text-align: center;">Unpaid Patients</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: center;">Total Appt.</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: center;">Paid Appt.</th>
+              <th style="padding: 6px; border: 1px solid #999; text-align: center;">Unpaid Appt.</th>
               <th style="padding: 6px; border: 1px solid #999; text-align: right;">Total Revenue</th>
               <th style="padding: 6px; border: 1px solid #999; text-align: right;">Doctor Earnings</th>
               <th style="padding: 6px; border: 1px solid #999; text-align: right;">Clinic Earnings</th>
@@ -478,7 +486,7 @@ export default function ClinicPerformancePage() {
           <tbody>
             ${dailyRows}
           </tbody>
-          <tfoot style="font-weight: bold; background-color: #e0e0e0;">
+          <tfoot style="font-weight: bold; background-color: #d0d0d0;">
              <tr>
                 <td style="padding: 6px; border: 1px solid #999;">Gross Total</td>
                 <td style="padding: 6px; border: 1px solid #999; text-align: center;">${totals.totalPatients}</td>
