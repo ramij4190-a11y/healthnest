@@ -65,15 +65,21 @@ export function PaymentMethodDialog({
   });
 
   const paymentMethod = form.watch('paymentMethod');
+  const isEditing = appointment?.paymentStatus === 'Paid';
 
   useEffect(() => {
-    if (isOpen) {
-      form.reset({
-        paymentMethod: 'Cash',
-        paymentDetails: '',
-      });
+    if (isOpen && appointment) {
+        form.reset({
+            paymentMethod: appointment.paymentMethod || 'Cash',
+            paymentDetails: appointment.paymentDetails || '',
+        });
+    } else if (isOpen) {
+        form.reset({
+            paymentMethod: 'Cash',
+            paymentDetails: '',
+        });
     }
-  }, [isOpen, form]);
+  }, [isOpen, appointment, form]);
 
   const onSubmit = async (data: PaymentFormValues) => {
     if (!appointment || !doctor) return;
@@ -82,9 +88,6 @@ export function PaymentMethodDialog({
       const batch = writeBatch(db);
       const appointmentRef = doc(db, 'appointment', appointment.id);
 
-      const allDocs = await getDocs(collection(db, 'appointment'));
-      const billNumber = `HNB-${new Date().getFullYear()}-${(allDocs.size + 1).toString().padStart(3, '0')}`;
-      
       const isFree = data.paymentMethod === 'Free';
       const totalFee = isFree 
         ? 0 
@@ -92,20 +95,25 @@ export function PaymentMethodDialog({
           ? appointment.manualFee
           : (doctor.fees || 0) + (doctor.clinicShare || 0);
 
+      const paymentData: Partial<Appointment> = {
+          paymentMethod: data.paymentMethod,
+          paymentDetails: data.paymentDetails || '',
+      };
 
-      batch.update(appointmentRef, {
-        paymentStatus: 'Paid',
-        paymentMethod: data.paymentMethod,
-        paymentDetails: data.paymentDetails || '',
-        amountPaid: totalFee,
-        billNumber,
-      });
+      if (!isEditing) {
+          const allDocs = await getDocs(collection(db, 'appointment'));
+          paymentData.billNumber = `HNB-${new Date().getFullYear()}-${(allDocs.size + 1).toString().padStart(3, '0')}`;
+          paymentData.paymentStatus = 'Paid';
+          paymentData.amountPaid = totalFee;
+      }
+      
+      batch.update(appointmentRef, paymentData);
 
       await batch.commit();
 
       toast({
         title: 'Success',
-        description: 'Payment has been successfully recorded.',
+        description: `Payment has been successfully ${isEditing ? 'updated' : 'recorded'}.`,
       });
 
       onFormSubmit();
@@ -113,7 +121,7 @@ export function PaymentMethodDialog({
       console.error('Error processing payment:', error);
       toast({
         title: 'Error',
-        description: 'Failed to record payment.',
+        description: `Failed to ${isEditing ? 'update' : 'record'} payment.`,
         variant: 'destructive',
       });
     }
@@ -128,10 +136,10 @@ export function PaymentMethodDialog({
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Record Payment</DialogTitle>
+          <DialogTitle>{isEditing ? 'Edit Payment Method' : 'Record Payment'}</DialogTitle>
           <DialogDescription>
             Select the payment method for {appointment?.patientName}. <br/>
-            Total amount to be paid: <strong>₹{totalFee}</strong>
+            { !isEditing && `Total amount to be paid: ` } <strong>₹{totalFee}</strong>
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -214,7 +222,7 @@ export function PaymentMethodDialog({
               </DialogClose>
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 <IndianRupee className="mr-2 h-4 w-4" />
-                {form.formState.isSubmitting ? 'Processing...' : 'Confirm Payment'}
+                {form.formState.isSubmitting ? 'Processing...' : isEditing ? 'Update Payment' : 'Confirm Payment'}
               </Button>
             </DialogFooter>
           </form>

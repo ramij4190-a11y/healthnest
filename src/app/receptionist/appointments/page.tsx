@@ -387,7 +387,7 @@ export default function ReceptionistAppointmentsPage() {
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
                                      <DropdownMenuItem onClick={() => handleEditClick(appointment)}>
-                                        <Edit className="mr-2 h-4 w-4" /> Edit
+                                        <Edit className="mr-2 h-4 w-4" /> Edit Appointment
                                     </DropdownMenuItem>
                                      <DropdownMenuSeparator />
                                     {appointment.status === 'Pending' && (
@@ -406,20 +406,26 @@ export default function ReceptionistAppointmentsPage() {
                                             <FileSignature className="mr-2 h-4 w-4" /> Manual Prescription
                                         </DropdownMenuItem>
                                     )}
-                                    {appointment.status === 'Confirmed' && appointment.paymentStatus !== 'Paid' && (
+                                    {appointment.paymentStatus === 'Paid' ? (
                                         <>
-                                        <DropdownMenuItem onClick={() => handleMarkAsPaidClick(appointment)}>
-                                            <IndianRupee className="mr-2 h-4 w-4" /> Mark as Paid
-                                        </DropdownMenuItem>
-                                        <DropdownMenuItem onClick={() => handleMarkAsFree(appointment)}>
-                                            <Star className="mr-2 h-4 w-4" /> Mark as Free
-                                        </DropdownMenuItem>
+                                            <DropdownMenuItem onClick={() => handleMarkAsPaidClick(appointment)}>
+                                                <Edit className="mr-2 h-4 w-4" /> Edit Payment
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem onClick={() => handlePrintBill(appointment, patient, doctor)}>
+                                                <Printer className="mr-2 h-4 w-4" /> Print Bill
+                                            </DropdownMenuItem>
                                         </>
-                                    )}
-                                     {appointment.paymentStatus === 'Paid' && (
-                                         <DropdownMenuItem onClick={() => handlePrintBill(appointment, patient, doctor)}>
-                                            <Printer className="mr-2 h-4 w-4" /> Print Bill
-                                        </DropdownMenuItem>
+                                     ) : (
+                                        appointment.status === 'Confirmed' && (
+                                            <>
+                                                <DropdownMenuItem onClick={() => handleMarkAsPaidClick(appointment)}>
+                                                    <IndianRupee className="mr-2 h-4 w-4" /> Mark as Paid
+                                                </DropdownMenuItem>
+                                                 <DropdownMenuItem onClick={() => handleMarkAsFree(appointment)}>
+                                                    <Star className="mr-2 h-4 w-4" /> Mark as Free
+                                                </DropdownMenuItem>
+                                            </>
+                                        )
                                      )}
                                     {appointment.status === 'Confirmed' && (
                                          <DropdownMenuItem onClick={() => handleStatusUpdate(appointment.id, 'Completed')}>
