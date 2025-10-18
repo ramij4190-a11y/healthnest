@@ -151,7 +151,7 @@ export function AppointmentFormDialog({
             isExistingPatient: !!appointment.patientId,
             bp: patientData?.bp || '',
             weight: patientData?.weight || undefined,
-            manualFee: appointment.manualFee || undefined,
+            manualFee: appointment.manualFee ?? undefined,
         });
       } else {
         setIsExistingPatient(true);
@@ -233,12 +233,15 @@ export function AppointmentFormDialog({
           patientId,
           patientName,
           patientContact,
-          manualFee: data.manualFee || null, // Ensure it's null if empty
+          manualFee: data.manualFee !== undefined ? data.manualFee : null,
       }
 
       if (appointment) {
         const docRef = doc(db, 'appointment', appointment.id);
-        batch.update(docRef, appointmentData);
+        if (appointment.paymentStatus === 'Paid' && data.manualFee !== undefined) {
+          appointmentData.amountPaid = data.manualFee;
+        }
+        batch.update(docRef, appointmentData as any);
         toast({ title: 'Success', description: 'Appointment updated successfully.' });
       } else {
         const newData = {

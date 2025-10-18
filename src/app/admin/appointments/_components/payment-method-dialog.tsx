@@ -107,7 +107,7 @@ export function PaymentMethodDialog({
           paymentData.paymentStatus = 'Paid';
       }
       
-      batch.update(appointmentRef, paymentData);
+      batch.update(appointmentRef, paymentData as any);
 
       await batch.commit();
 
@@ -139,7 +139,7 @@ export function PaymentMethodDialog({
           <DialogTitle>{isEditing ? 'Edit Payment Method' : 'Record Payment'}</DialogTitle>
           <DialogDescription>
             Select the payment method for {appointment?.patientName}. <br/>
-            { !isEditing && `Total amount to be paid: ` } <strong>₹{totalFee}</strong>
+            Total amount to be paid: <strong>₹{totalFee}</strong>
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
