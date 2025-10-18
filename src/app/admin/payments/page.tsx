@@ -149,12 +149,13 @@ export default function PaymentsPage() {
         const totalNetEarnings = doctorAppointments.reduce((acc, app) => {
             const hasManualFee = app.manualFee !== null && app.manualFee !== undefined;
             const doctorEarning = hasManualFee 
-                ? app.manualFee! - (doctor.clinicShare || 0)
+                ? app.manualFee - (doctor.clinicShare || 0)
                 : (doctor.fees || 0);
             return acc + doctorEarning;
         }, 0);
         
         const totalClinicShare = doctorAppointments.reduce((acc, app) => {
+            if(app.paymentMethod === 'Free') return acc;
             return acc + (doctor.clinicShare || 0);
         }, 0);
 
@@ -191,7 +192,7 @@ export default function PaymentsPage() {
     const allTimeTotalNetEarnings = allTimeAppointments.reduce((acc, app) => {
         const hasManualFee = app.manualFee !== null && app.manualFee !== undefined;
         const doctorEarning = hasManualFee
-            ? app.manualFee! - (summary.doctor.clinicShare || 0)
+            ? app.manualFee - (summary.doctor.clinicShare || 0)
             : (summary.doctor.fees || 0);
         return acc + doctorEarning;
     }, 0);
@@ -222,7 +223,7 @@ export default function PaymentsPage() {
         const allTimeTotalNetEarnings = allTimeAppointments.reduce((acc, app) => {
             const hasManualFee = app.manualFee !== null && app.manualFee !== undefined;
             const doctorEarning = hasManualFee
-                ? app.manualFee! - (doctor.clinicShare || 0)
+                ? app.manualFee - (doctor.clinicShare || 0)
                 : (doctor.fees || 0);
             return acc + doctorEarning;
         }, 0);

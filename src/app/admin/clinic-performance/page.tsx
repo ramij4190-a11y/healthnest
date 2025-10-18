@@ -177,12 +177,15 @@ export default function ClinicPerformancePage() {
         const docEarnings = doctorPaidAppointments.reduce((acc, app) => {
             const hasManualFee = app.manualFee !== null && app.manualFee !== undefined;
             const doctorEarning = hasManualFee
-                ? app.manualFee! - (doctor.clinicShare || 0)
+                ? app.manualFee - (doctor.clinicShare || 0)
                 : (doctor.fees || 0);
             return acc + doctorEarning;
         }, 0);
         
-        const docClinicShare = doctorPaidAppointments.reduce((acc) => acc + (doctor.clinicShare || 0), 0);
+        const docClinicShare = doctorPaidAppointments.reduce((acc, app) => {
+            if (app.paymentMethod === 'Free') return acc;
+            return acc + (doctor.clinicShare || 0)
+        }, 0);
 
         return {
             doctor,
@@ -211,7 +214,7 @@ export default function ClinicPerformancePage() {
             const appointmentRevenue = app.amountPaid || 0;
             const hasManualFee = app.manualFee !== null && app.manualFee !== undefined;
             const doctorShare = hasManualFee
-                ? app.manualFee! - (doctor.clinicShare || 0)
+                ? app.manualFee - (doctor.clinicShare || 0)
                 : (doctor.fees || 0);
 
             let clinicShare = 0;
@@ -302,7 +305,7 @@ export default function ClinicPerformancePage() {
                 
                 const hasManualFee = app.manualFee !== null && app.manualFee !== undefined;
                 const doctorEarning = hasManualFee
-                    ? app.manualFee! - (doctor.clinicShare || 0)
+                    ? app.manualFee - (doctor.clinicShare || 0)
                     : (doctor.fees || 0);
 
                 const clinicShare = app.paymentMethod === 'Free' ? 0 : (doctor.clinicShare || 0);
