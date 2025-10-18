@@ -96,10 +96,18 @@ export default function ReceptionistPaymentsPage() {
         const totalAppointments = doctorAppointments.length;
         
         const totalFees = doctorAppointments.reduce((acc, app) => acc + (app.amountPaid || 0), 0);
-        const totalClinicShare = doctorAppointments.reduce((acc, app) => {
-            return acc + (app.paymentMethod === 'Free' ? 0 : (doctor.clinicShare || 0));
+        
+        const totalNetEarnings = doctorAppointments.reduce((acc, app) => {
+            const hasManualFee = app.manualFee !== null && app.manualFee !== undefined;
+            const doctorEarning = hasManualFee 
+                ? app.manualFee! - (doctor.clinicShare || 0)
+                : (doctor.fees || 0);
+            return acc + doctorEarning;
         }, 0);
-        const totalNetEarnings = totalFees - totalClinicShare;
+        
+        const totalClinicShare = doctorAppointments.reduce((acc, app) => {
+            return acc + (doctor.clinicShare || 0);
+        }, 0);
 
         const doctorPayments = filteredPayments.filter(p => p.doctorId === doctor.id);
         const totalPaid = doctorPayments.reduce((acc, p) => acc + p.amountPaid, 0);

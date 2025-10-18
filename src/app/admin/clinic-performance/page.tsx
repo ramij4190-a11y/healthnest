@@ -182,7 +182,7 @@ export default function ClinicPerformancePage() {
             return acc + doctorEarning;
         }, 0);
         
-        const docClinicShare = docRevenue - docEarnings;
+        const docClinicShare = doctorPaidAppointments.reduce((acc) => acc + (doctor.clinicShare || 0), 0);
 
         return {
             doctor,
@@ -216,7 +216,7 @@ export default function ClinicPerformancePage() {
 
             let clinicShare = 0;
             if (app.paymentMethod !== 'Free') {
-                clinicShare = appointmentRevenue - doctorShare;
+                clinicShare = doctor.clinicShare || 0;
             }
 
             revenue += appointmentRevenue;
@@ -305,7 +305,7 @@ export default function ClinicPerformancePage() {
                     ? app.manualFee! - (doctor.clinicShare || 0)
                     : (doctor.fees || 0);
 
-                const clinicShare = app.paymentMethod === 'Free' ? 0 : (amount - doctorEarning);
+                const clinicShare = app.paymentMethod === 'Free' ? 0 : (doctor.clinicShare || 0);
                 
                 daySummary.clinicEarning += clinicShare;
                 daySummary.doctorPayment += doctorEarning;

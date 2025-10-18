@@ -98,13 +98,13 @@ export function PaymentMethodDialog({
       const paymentData: Partial<Appointment> = {
           paymentMethod: data.paymentMethod,
           paymentDetails: data.paymentDetails || '',
+          amountPaid: totalFee,
       };
 
       if (!isEditing) {
           const allDocs = await getDocs(collection(db, 'appointment'));
           paymentData.billNumber = `HNB-${new Date().getFullYear()}-${(allDocs.size + 1).toString().padStart(3, '0')}`;
           paymentData.paymentStatus = 'Paid';
-          paymentData.amountPaid = totalFee;
       }
       
       batch.update(appointmentRef, paymentData);
