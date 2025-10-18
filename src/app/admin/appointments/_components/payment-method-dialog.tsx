@@ -66,6 +66,7 @@ export function PaymentMethodDialog({
 
   const paymentMethod = form.watch('paymentMethod');
   const isEditing = appointment?.paymentStatus === 'Paid';
+  const wasPreviouslyFree = appointment?.paymentMethod === 'Free';
 
   useEffect(() => {
     if (isOpen && appointment) {
@@ -89,11 +90,19 @@ export function PaymentMethodDialog({
       const appointmentRef = doc(db, 'appointment', appointment.id);
 
       const isFree = data.paymentMethod === 'Free';
-      const totalFee = isFree 
-        ? 0 
-        : appointment.manualFee !== null && appointment.manualFee !== undefined
-          ? appointment.manualFee
-          : (doctor.fees || 0) + (doctor.clinicShare || 0);
+      let totalFee;
+
+      if (isFree) {
+          totalFee = 0;
+      } else if (wasPreviouslyFree && isEditing) {
+          // If changing from 'Free' to a paid method, use default fees.
+          totalFee = (doctor.fees || 0) + (doctor.clinicShare || 0);
+      } else {
+          // For all other cases, use existing logic.
+          totalFee = appointment.manualFee !== null && appointment.manualFee !== undefined
+              ? appointment.manualFee
+              : (doctor.fees || 0) + (doctor.clinicShare || 0);
+      }
 
       const paymentData: Partial<Appointment> = {
           paymentMethod: data.paymentMethod,
