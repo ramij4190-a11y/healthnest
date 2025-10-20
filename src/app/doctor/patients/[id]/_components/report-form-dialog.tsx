@@ -75,62 +75,24 @@ interface ReportFormDialogProps {
   onFormSubmit: () => void;
 }
 
-const MedicineCombobox = ({ control, index, medicines }: { control: any, index: number, medicines: Medicine[] }) => {
-    const [open, setOpen] = useState(false);
-    const { setValue } = useFormContext();
+const MedicineCombobox = ({ index, medicines }: { index: number, medicines: Medicine[] }) => {
+    const { register } = useFormContext();
+    const medicineDatalistId = `medicines-list-${index}`;
 
     return (
-        <FormField
-            control={control}
-            name={`prescriptions.${index}.medicine`}
-            render={({ field }) => (
-                <FormItem className="flex flex-col">
-                    <Popover open={open} onOpenChange={setOpen}>
-                        <PopoverTrigger asChild>
-                            <FormControl>
-                                <Button
-                                    variant="outline"
-                                    role="combobox"
-                                    className={cn("w-[200px] justify-between", !field.value && "text-muted-foreground")}
-                                >
-                                    {field.value || "Select medicine"}
-                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                </Button>
-                            </FormControl>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-[200px] p-0">
-                            <Command>
-                                <CommandInput 
-                                    placeholder="Search or add..."
-                                    onInput={(e) => field.onChange(e.currentTarget.value)}
-                                    value={field.value}
-                                />
-                                <CommandList>
-                                    <CommandEmpty>No medicine found. Type to add.</CommandEmpty>
-                                    <CommandGroup>
-                                        {medicines.map((med) => (
-                                            <CommandItem
-                                                value={med.name}
-                                                key={med.id}
-                                                onSelect={() => {
-                                                    setValue(`prescriptions.${index}.medicine`, med.name);
-                                                    setOpen(false);
-                                                }}
-                                            >
-                                                <Check className={cn("mr-2 h-4 w-4", med.name === field.value ? "opacity-100" : "opacity-0")} />
-                                                {med.name}
-                                            </CommandItem>
-                                        ))}
-                                    </CommandGroup>
-                                </CommandList>
-                            </Command>
-                        </PopoverContent>
-                    </Popover>
-                    <FormMessage />
-                </FormItem>
-            )}
+      <>
+        <Input
+          placeholder="Type or select medicine"
+          {...register(`prescriptions.${index}.medicine`)}
+          list={medicineDatalistId}
         />
-    )
+        <datalist id={medicineDatalistId}>
+          {medicines.map((med) => (
+            <option key={med.id} value={med.name} />
+          ))}
+        </datalist>
+      </>
+    );
 }
 
 export function ReportFormDialog({
@@ -308,7 +270,7 @@ export function ReportFormDialog({
                                   {fields.map((field, index) => (
                                       <TableRow key={field.id}>
                                           <TableCell>
-                                              <MedicineCombobox control={form.control} index={index} medicines={medicines} />
+                                              <MedicineCombobox index={index} medicines={medicines} />
                                           </TableCell>
                                           <TableCell><Input placeholder="e.g., 500mg" {...form.register(`prescriptions.${index}.dose`)} /></TableCell>
                                           <TableCell><Input placeholder="e.g., After Food" {...form.register(`prescriptions.${index}.when`)} /></TableCell>
@@ -422,4 +384,3 @@ export function ReportFormDialog({
     </Dialog>
   );
 }
-
