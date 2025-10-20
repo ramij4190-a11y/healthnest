@@ -209,7 +209,7 @@ export function ReportFormDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl">
+      <DialogContent className="max-w-6xl">
         <DialogHeader>
           <DialogTitle>{report ? 'Edit Report' : 'Create New Report'}</DialogTitle>
           <DialogDescription>
@@ -220,36 +220,39 @@ export function ReportFormDialog({
             <form onSubmit={form.handleSubmit(onSubmit)}>
             <ScrollArea className="h-[70vh] p-1">
               <div className="space-y-6 p-4">
-                  <div className="space-y-2">
-                      <Label htmlFor="report-title">Report Title</Label>
-                      <Input id="report-title" placeholder="e.g., Follow-up Consultation" {...form.register('title')} />
-                      {form.formState.errors.title && <p className="text-sm text-destructive">{form.formState.errors.title.message}</p>}
+                  <FormField
+                    control={form.control}
+                    name="title"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Report Title</FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g., Follow-up Consultation" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <FormField control={form.control} name="bp" render={({ field }) => (
+                          <FormItem><FormLabel>BP (mmHg)</FormLabel><FormControl><Input placeholder="e.g., 120/80" {...field} /></FormControl><FormMessage /></FormItem>
+                      )}/>
+                      <FormField control={form.control} name="hr" render={({ field }) => (
+                          <FormItem><FormLabel>HR (bpm)</FormLabel><FormControl><Input placeholder="e.g., 72" {...field} /></FormControl><FormMessage /></FormItem>
+                      )}/>
+                      <FormField control={form.control} name="spo2" render={({ field }) => (
+                          <FormItem><FormLabel>SpO2 (%)</FormLabel><FormControl><Input placeholder="e.g., 98" {...field} /></FormControl><FormMessage /></FormItem>
+                      )}/>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-4">
-                      <div className="space-y-2">
-                          <Label htmlFor="bp">BP (mmHg)</Label>
-                          <Input id="bp" placeholder="e.g., 120/80" {...form.register('bp')} />
-                      </div>
-                      <div className="space-y-2">
-                          <Label htmlFor="hr">HR (bpm)</Label>
-                          <Input id="hr" placeholder="e.g., 72" {...form.register('hr')} />
-                      </div>
-                      <div className="space-y-2">
-                          <Label htmlFor="spo2">SpO2 (%)</Label>
-                          <Input id="spo2" placeholder="e.g., 98" {...form.register('spo2')} />
-                      </div>
-                  </div>
-
-                  <div className="space-y-2">
-                      <Label htmlFor="chiefComplaint">Chief Complaint & General Examination</Label>
-                      <Textarea id="chiefComplaint" placeholder="Describe the patient's main issues and findings..." rows={3} {...form.register('chiefComplaint')} />
-                  </div>
+                  <FormField control={form.control} name="chiefComplaint" render={({ field }) => (
+                      <FormItem><FormLabel>Chief Complaint & General Examination</FormLabel><FormControl><Textarea placeholder="Describe the patient's main issues and findings..." rows={3} {...field} /></FormControl><FormMessage /></FormItem>
+                  )}/>
                   
-                  <div className="space-y-2">
-                      <Label htmlFor="complaintNextPastHistory">Complaint Next & Past History</Label>
-                      <Textarea id="complaintNextPastHistory" placeholder="Describe any relevant past medical history..." rows={3} {...form.register('complaintNextPastHistory')} />
-                  </div>
+                  <FormField control={form.control} name="complaintNextPastHistory" render={({ field }) => (
+                      <FormItem><FormLabel>Complaint Next & Past History</FormLabel><FormControl><Textarea placeholder="Describe any relevant past medical history..." rows={3} {...field} /></FormControl><FormMessage /></FormItem>
+                  )}/>
                   
                   <div className="space-y-4">
                       <Label className="text-base font-semibold">Advice</Label>
@@ -358,16 +361,14 @@ export function ReportFormDialog({
                               </FormItem>
                           )}
                           />
-                      <div className="space-y-2">
-                          <Label htmlFor="followUpDays">Follow-up After (Days)</Label>
-                          <Input id="followUpDays" type="number" placeholder="e.g. 7" {...form.register('followUpDays')} />
-                      </div>
+                      <FormField control={form.control} name="followUpDays" render={({ field }) => (
+                          <FormItem><FormLabel>Follow-up After (Days)</FormLabel><FormControl><Input type="number" placeholder="e.g. 7" {...field} /></FormControl><FormMessage /></FormItem>
+                      )}/>
                   </div>
                   
-                  <div className="space-y-2">
-                      <Label htmlFor="investigation">Investigation (Optional)</Label>
-                      <Textarea id="investigation" placeholder="e.g., CBC, LFT, KFT..." rows={2} {...form.register('investigation')} />
-                  </div>
+                  <FormField control={form.control} name="investigation" render={({ field }) => (
+                      <FormItem><FormLabel>Investigation (Optional)</FormLabel><FormControl><Textarea placeholder="e.g., CBC, LFT, KFT..." rows={2} {...field} /></FormControl><FormMessage /></FormItem>
+                  )}/>
               </div>
             </ScrollArea>
               <DialogFooter className="pt-4 pr-4">
