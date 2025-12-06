@@ -26,6 +26,7 @@ import {
   IndianRupee,
   BarChart2,
   Database,
+  Download,
 } from 'lucide-react';
 import {
   ChartContainer,
@@ -37,7 +38,7 @@ import {
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { collection, getDocs, onSnapshot, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Appointment, Patient, Doctor } from '@/lib/types';
+import type { Appointment, Patient, Doctor, PatientReport } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { seedDatabase } from '@/lib/seed';
 import { useToast } from "@/hooks/use-toast"
@@ -50,14 +51,16 @@ export default function AdminDashboard() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [reports, setReports] = useState<PatientReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSeeding, setIsSeeding] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [monthlyIncome, setMonthlyIncome] = useState(0);
   const [todaysIncome, setTodaysIncome] = useState(0);
   const [chartTimeRange, setChartTimeRange] = useState<ChartTimeRange>('month');
   const { toast } = useToast();
 
-  const fetchData = async () => {
+  useEffect(() => {
     setLoading(true);
     try {
       const unsubAppointments = onSnapshot(query(collection(db, 'appointment')), (snapshot) => {
@@ -72,12 +75,18 @@ export default function AdminDashboard() {
           const doctorsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor));
           setDoctors(doctorsData);
           calculateIncome(appointments, doctorsData);
-          setLoading(false);
       });
+       const unsubReports = onSnapshot(query(collection(db, 'patientreport')), (snapshot) => {
+          setReports(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PatientReport)));
+      });
+
+      setLoading(false);
+
       return () => {
           unsubAppointments();
           unsubPatients();
           unsubDoctors();
+          unsubReports();
       }
     } catch (error) {
       console.error('Error fetching data:', error);
@@ -88,7 +97,7 @@ export default function AdminDashboard() {
       });
       setLoading(false);
     }
-  };
+  }, [toast, appointments, doctors]);
 
   const calculateIncome = (currentAppointments: Appointment[], currentDoctors: Doctor[]) => {
       if (currentAppointments.length === 0 || currentDoctors.length === 0) return;
@@ -122,10 +131,6 @@ export default function AdminDashboard() {
   }
 
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
   const handleSeedDatabase = async () => {
     setIsSeeding(true);
     try {
@@ -145,6 +150,47 @@ export default function AdminDashboard() {
       setIsSeeding(false);
     }
   };
+  
+  const handleExportData = () => {
+    setIsExporting(true);
+    try {
+        const dataToExport = reports.map(report => {
+            const patient = patients.find(p => p.id === report.patientId);
+            return {
+                patientName: patient?.name || 'N/A',
+                patientPhone: patient?.phone || 'N/A',
+                patientAge: patient?.age || 'N/A',
+                patientGender: patient?.gender || 'N/A',
+                reportDate: report.submittedDate,
+                complaintAndHistory: report.complaintNextPastHistory?.replace(/\n/g, ' ') || '',
+            };
+        });
+
+        const csvContent = [
+            '"Patient Name","Phone","Age","Gender","Report Date","Complaint and Past History"',
+            ...dataToExport.map(item => 
+                `"${item.patientName}","${item.patientPhone}","${item.patientAge}","${item.patientGender}","${item.reportDate}","${item.complaintAndHistory}"`
+            )
+        ].join('\n');
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+        link.setAttribute('href', url);
+        link.setAttribute('download', `patient_history_export_${new Date().toISOString().split('T')[0]}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        toast({ title: "Success", description: "Patient history data has been exported." });
+
+    } catch (error) {
+        console.error("Export error:", error);
+        toast({ title: "Error", description: "Failed to export data.", variant: "destructive" });
+    } finally {
+        setIsExporting(false);
+    }
+  }
 
   const totalPatients = patients.length;
   const totalDoctors = doctors.length;
@@ -223,10 +269,16 @@ export default function AdminDashboard() {
     <div className="flex flex-col gap-6">
        <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold tracking-tight">Admin Dashboard</h1>
-        <Button onClick={handleSeedDatabase} disabled={isSeeding}>
-          <Database className="mr-2 h-4 w-4" />
-          {isSeeding ? 'Seeding...' : 'Seed Database'}
-        </Button>
+        <div className="flex gap-2">
+            <Button onClick={handleExportData} disabled={isExporting}>
+              <Download className="mr-2 h-4 w-4" />
+              {isExporting ? 'Exporting...' : 'Export Patient History'}
+            </Button>
+            <Button onClick={handleSeedDatabase} disabled={isSeeding}>
+              <Database className="mr-2 h-4 w-4" />
+              {isSeeding ? 'Seeding...' : 'Seed Database'}
+            </Button>
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
