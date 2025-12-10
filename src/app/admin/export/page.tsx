@@ -15,6 +15,8 @@ import { collection, onSnapshot, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Patient, PatientReport } from '@/lib/types';
 import { useToast } from "@/hooks/use-toast";
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 export default function DataExportPage() {
   const [patients, setPatients] = useState<Patient[]>([]);
@@ -22,6 +24,8 @@ export default function DataExportPage() {
   const [isExporting, setIsExporting] = useState(false);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
+  const [startDate, setStartDate] = useState<string>('');
+  const [endDate, setEndDate] = useState<string>('');
 
   useEffect(() => {
     const unsubPatients = onSnapshot(query(collection(db, 'patient')), (snapshot) => {
@@ -45,7 +49,22 @@ export default function DataExportPage() {
   const handleExportData = () => {
     setIsExporting(true);
     try {
-        const dataToExport = reports.map(report => {
+        if (!startDate || !endDate) {
+            toast({ title: "Error", description: "Please select both a start and end date.", variant: "destructive" });
+            return;
+        }
+
+        const filteredReports = reports.filter(report => {
+            if (!report.submittedDate) return false;
+            return report.submittedDate >= startDate && report.submittedDate <= endDate;
+        });
+
+        if (filteredReports.length === 0) {
+            toast({ title: "No Data", description: "No reports found in the selected date range." });
+            return;
+        }
+
+        const dataToExport = filteredReports.map(report => {
             const patient = patients.find(p => p.id === report.patientId);
             return {
                 patientName: patient?.name || 'N/A',
@@ -53,7 +72,7 @@ export default function DataExportPage() {
                 patientAge: patient?.age || 'N/A',
                 patientGender: patient?.gender || 'N/A',
                 reportDate: report.submittedDate,
-                complaintAndHistory: report.complaintNextPastHistory?.replace(/\n/g, ' ') || '',
+                complaintAndHistory: report.complaintNextPastHistory?.replace(/"/g, '""').replace(/\n/g, ' ') || '',
             };
         });
 
@@ -64,11 +83,11 @@ export default function DataExportPage() {
             )
         ].join('\n');
 
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const blob = new Blob([`\uFEFF${csvContent}`], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement('a');
         const url = URL.createObjectURL(blob);
         link.setAttribute('href', url);
-        link.setAttribute('download', `patient_history_export_${new Date().toISOString().split('T')[0]}.csv`);
+        link.setAttribute('download', `patient_history_export_${startDate}_to_${endDate}.csv`);
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
@@ -92,17 +111,41 @@ export default function DataExportPage() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="flex items-center gap-4 p-4 border rounded-lg">
+        <div className="p-4 border rounded-lg space-y-4">
             <div className='flex-grow'>
                 <h3 className="font-semibold">Patient History Export</h3>
                 <p className="text-sm text-muted-foreground">
-                    Exports a CSV file containing patient details and their complete "Complaint & Past History" from every report.
+                    Exports a CSV file containing patient details and their complete "Complaint & Past History" from every report within a selected date range.
                 </p>
             </div>
-            <Button onClick={handleExportData} disabled={isExporting || loading}>
-                <Download className="mr-2 h-4 w-4" />
-                {isExporting ? 'Exporting...' : 'Export Patient History'}
-            </Button>
+             <div className="flex flex-col sm:flex-row items-center gap-4">
+                <div className="grid w-full sm:w-auto gap-1.5">
+                    <Label htmlFor="start-date">Start Date</Label>
+                    <Input
+                        id="start-date"
+                        type="date"
+                        value={startDate}
+                        onChange={(e) => setStartDate(e.target.value)}
+                        className="w-full sm:w-[180px]"
+                    />
+                </div>
+                <div className="grid w-full sm:w-auto gap-1.5">
+                     <Label htmlFor="end-date">End Date</Label>
+                    <Input
+                        id="end-date"
+                        type="date"
+                        value={endDate}
+                        onChange={(e) => setEndDate(e.target.value)}
+                        className="w-full sm:w-[180px]"
+                    />
+                </div>
+                <div className="w-full sm:w-auto self-end">
+                    <Button onClick={handleExportData} disabled={isExporting || loading} className="w-full sm:w-auto">
+                        <Download className="mr-2 h-4 w-4" />
+                        {isExporting ? 'Exporting...' : 'Export Patient History'}
+                    </Button>
+                </div>
+            </div>
         </div>
       </CardContent>
     </Card>
