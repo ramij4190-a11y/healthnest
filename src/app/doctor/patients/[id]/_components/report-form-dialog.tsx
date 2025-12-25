@@ -51,6 +51,7 @@ const prescriptionSchema = z.object({
 
 const reportFormSchema = z.object({
     title: z.string().min(1, 'Report title is required.'),
+    patientName: z.string().optional(),
     bp: z.string().optional(),
     hr: z.string().optional(),
     spo2: z.string().optional(),
@@ -110,6 +111,7 @@ export function ReportFormDialog({
     resolver: zodResolver(reportFormSchema),
     defaultValues: {
         title: '',
+        patientName: '',
         bp: '',
         hr: '',
         spo2: '',
@@ -134,6 +136,7 @@ export function ReportFormDialog({
         if (report) {
             form.reset({
                 ...report,
+                patientName: patient?.name || '',
                 prescriptions: report.prescriptions || [],
                 referredTo: report.referredTo || '',
                 followUpDays: report.followUpDays || '',
@@ -141,6 +144,7 @@ export function ReportFormDialog({
         } else {
             form.reset({
                 title: '',
+                patientName: patient?.name || '',
                 bp: patient?.bp || '',
                 hr: '',
                 spo2: '',
@@ -161,6 +165,12 @@ export function ReportFormDialog({
       const batch = writeBatch(db);
       const submissionData = { ...data };
 
+      // Update patient name if changed
+      if (data.patientName && data.patientName !== patient.name) {
+          const patientRef = doc(db, 'patient', patient.id);
+          batch.update(patientRef, { name: data.patientName });
+      }
+
       // Handle medicines
       if (submissionData.prescriptions) {
         for (const p of submissionData.prescriptions) {
@@ -179,7 +189,10 @@ export function ReportFormDialog({
       if (report) {
         // Update existing report
         const docRef = doc(db, 'patientreport', report.id);
-        batch.update(docRef, submissionData as any);
+        batch.update(docRef, {
+            ...submissionData,
+            patientName: data.patientName || patient.name,
+        } as any);
         toast({ title: 'Success', description: 'Report updated successfully.' });
       } else {
         // Add new report
@@ -187,6 +200,7 @@ export function ReportFormDialog({
         batch.set(newReportRef, {
             ...submissionData,
             patientId: patient.id,
+            patientName: data.patientName || patient.name,
             doctorId: doctorId,
             submittedDate: format(new Date(), 'yyyy-MM-dd'),
             attachmentUrl: '', 
@@ -220,19 +234,34 @@ export function ReportFormDialog({
             <form onSubmit={form.handleSubmit(onSubmit)}>
             <ScrollArea className="h-[70vh] p-1">
               <div className="space-y-6 p-4">
-                  <FormField
-                    control={form.control}
-                    name="title"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Report Title</FormLabel>
-                        <FormControl>
-                          <Input placeholder="e.g., Follow-up Consultation" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="patientName"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Patient Name</FormLabel>
+                            <FormControl>
+                            <Input placeholder="e.g., John Doe" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="title"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Report Title</FormLabel>
+                            <FormControl>
+                            <Input placeholder="e.g., Follow-up Consultation" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                      />
+                  </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <FormField control={form.control} name="bp" render={({ field }) => (

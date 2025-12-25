@@ -78,6 +78,7 @@ export type Appointment = {
 export type PatientReport = {
   id: string;
   patientId: string;
+  patientName: string;
   doctorId: string;
   submittedDate: string;
   title: string;
