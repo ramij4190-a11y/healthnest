@@ -36,7 +36,7 @@ import {
   ChartLegendContent,
 } from '@/components/ui/chart';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
-import { collection, getDocs, onSnapshot, query } from 'firebase/firestore';
+import { collection, onSnapshot, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, Patient, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -63,20 +63,24 @@ export default function AdminDashboard() {
     
     const unsubAppointments = onSnapshot(query(collection(db, 'appointment')), (snapshot) => {
         setAppointments(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment)));
+    }, (error) => {
+        console.error("Error fetching appointments:", error);
+        toast({ title: "Error", description: "Failed to fetch appointments.", variant: "destructive" });
     });
+
     const unsubPatients = onSnapshot(query(collection(db, 'patient')), (snapshot) => {
         setPatients(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient)));
+    }, (error) => {
+        console.error("Error fetching patients:", error);
+        toast({ title: "Error", description: "Failed to fetch patients.", variant: "destructive" });
     });
+
     const unsubDoctors = onSnapshot(query(collection(db, 'doctor')), (snapshot) => {
         setDoctors(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor)));
         setLoading(false);
     }, (error) => {
-        console.error("Error fetching data:", error);
-        toast({
-          title: "Error",
-          description: "Failed to fetch data from the database.",
-          variant: "destructive",
-        });
+        console.error("Error fetching doctors:", error);
+        toast({ title: "Error", description: "Failed to fetch doctors.", variant: "destructive" });
         setLoading(false);
     });
 

@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Users, Calendar, ArrowRight, Check, X } from 'lucide-react';
-import { collection, getDocs, query, where, doc, getDoc, onSnapshot, updateDoc, writeBatch } from 'firebase/firestore';
+import { collection, query, where, doc, getDoc, onSnapshot, updateDoc, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, Patient, Doctor, AppointmentStatus } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -55,33 +55,24 @@ export default function DoctorDashboard() {
     };
 
     setLoading(true);
-    const fetchDoctorAndPatients = async () => {
-      try {
-        const doctorRef = doc(db, 'doctor', loggedInDoctorId);
-        const doctorSnap = await getDoc(doctorRef);
-        if (doctorSnap.exists()) {
-          setDoctor({ id: doctorSnap.id, ...doctorSnap.data() } as Doctor);
+
+    const unsubDoctor = onSnapshot(doc(db, 'doctor', loggedInDoctorId), (docSnap) => {
+        if(docSnap.exists()){
+            setDoctor({ id: docSnap.id, ...docSnap.data() } as Doctor);
         }
-
-        const patientQuery = query(collection(db, 'patient'), where('assignedDoctorId', '==', loggedInDoctorId));
-        const unsubPatients = onSnapshot(patientQuery, (snapshot) => {
-            setPatients(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient)));
-        });
-        return unsubPatients;
-
-      } catch (error) {
-        console.error("Error fetching initial doctor data:", error);
+    }, (error) => {
+        console.error("Error fetching doctor data:", error);
         toast({ title: 'Error', description: 'Could not fetch doctor details.', variant: 'destructive' });
-      }
-    };
+    });
 
-    const appointmentQuery = query(
-        collection(db, 'appointment'), 
-        where('doctorId', '==', loggedInDoctorId),
-        where('paymentStatus', '==', 'Paid')
-    );
+    const unsubPatients = onSnapshot(query(collection(db, 'patient'), where('assignedDoctorId', '==', loggedInDoctorId)), (snapshot) => {
+        setPatients(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient)));
+    }, (error) => {
+        console.error("Error fetching patients:", error);
+        toast({ title: 'Error', description: 'Could not fetch assigned patients.', variant: 'destructive' });
+    });
     
-    const unsubscribeAppointments = onSnapshot(appointmentQuery, (snapshot) => {
+    const unsubAppointments = onSnapshot(query(collection(db, 'appointment'), where('doctorId', '==', loggedInDoctorId), where('paymentStatus', '==', 'Paid')), (snapshot) => {
         const appointmentData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment));
         appointmentData.sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
         setAppointments(appointmentData);
@@ -92,11 +83,10 @@ export default function DoctorDashboard() {
         setLoading(false);
     });
 
-    const unsubPatientsPromise = fetchDoctorAndPatients();
-
     return () => {
-      unsubscribeAppointments();
-      unsubPatientsPromise.then(unsub => unsub && unsub());
+      unsubDoctor();
+      unsubPatients();
+      unsubAppointments();
     };
   }, [loggedInDoctorId, toast]);
   
