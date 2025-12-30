@@ -60,69 +60,63 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     setLoading(true);
-    try {
-      const unsubAppointments = onSnapshot(query(collection(db, 'appointment')), (snapshot) => {
-          const appointmentsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment));
-          setAppointments(appointmentsData);
-          calculateIncome(appointmentsData, doctors);
-      });
-      const unsubPatients = onSnapshot(query(collection(db, 'patient')), (snapshot) => {
-          setPatients(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient)));
-      });
-      const unsubDoctors = onSnapshot(query(collection(db, 'doctor')), (snapshot) => {
-          const doctorsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor));
-          setDoctors(doctorsData);
-          calculateIncome(appointments, doctorsData);
-      });
+    
+    const unsubAppointments = onSnapshot(query(collection(db, 'appointment')), (snapshot) => {
+        setAppointments(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment)));
+    });
+    const unsubPatients = onSnapshot(query(collection(db, 'patient')), (snapshot) => {
+        setPatients(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient)));
+    });
+    const unsubDoctors = onSnapshot(query(collection(db, 'doctor')), (snapshot) => {
+        setDoctors(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor)));
+        setLoading(false);
+    }, (error) => {
+        console.error("Error fetching data:", error);
+        toast({
+          title: "Error",
+          description: "Failed to fetch data from the database.",
+          variant: "destructive",
+        });
+        setLoading(false);
+    });
 
-      setLoading(false);
-
-      return () => {
-          unsubAppointments();
-          unsubPatients();
-          unsubDoctors();
-      }
-    } catch (error) {
-      console.error('Error fetching data:', error);
-       toast({
-        title: "Error",
-        description: "Failed to fetch data from the database.",
-        variant: "destructive",
-      });
-      setLoading(false);
+    return () => {
+        unsubAppointments();
+        unsubPatients();
+        unsubDoctors();
     }
-  }, [toast, appointments, doctors]);
+  }, [toast]);
+  
+  useEffect(() => {
+    if (doctors.length > 0 && appointments.length > 0) {
+        const currentMonth = new Date();
+        const completedAppointments = appointments.filter(app => app.status === 'Completed');
+        
+        const completedThisMonth = completedAppointments.filter(app => 
+            isWithinInterval(parseISO(app.appointmentDate), { start: startOfMonth(currentMonth), end: endOfMonth(currentMonth) })
+        );
+        
+        const completedToday = completedAppointments.filter(app => isToday(parseISO(app.appointmentDate)));
 
-  const calculateIncome = (currentAppointments: Appointment[], currentDoctors: Doctor[]) => {
-      if (currentAppointments.length === 0 || currentDoctors.length === 0) return;
-      const currentMonth = new Date();
+        let monthIncome = 0;
+        completedThisMonth.forEach(app => {
+            const doctor = doctors.find(d => d.id === app.doctorId);
+            if (doctor) {
+            monthIncome += doctor.clinicShare || 0;
+            }
+        });
+        setMonthlyIncome(monthIncome);
 
-      const completedAppointments = currentAppointments.filter(app => app.status === 'Completed');
-      
-      const completedThisMonth = completedAppointments.filter(app => 
-        isWithinInterval(parseISO(app.appointmentDate), { start: startOfMonth(currentMonth), end: endOfMonth(currentMonth) })
-      );
-      
-      const completedToday = completedAppointments.filter(app => isToday(parseISO(app.appointmentDate)));
-
-      let monthIncome = 0;
-      completedThisMonth.forEach(app => {
-        const doctor = currentDoctors.find(d => d.id === app.doctorId);
-        if (doctor) {
-          monthIncome += doctor.clinicShare || 0;
-        }
-      });
-      setMonthlyIncome(monthIncome);
-
-      let todayIncome = 0;
-      completedToday.forEach(app => {
-        const doctor = currentDoctors.find(d => d.id === app.doctorId);
-        if(doctor) {
-            todayIncome += doctor.clinicShare || 0;
-        }
-      });
-      setTodaysIncome(todayIncome);
-  }
+        let todayIncome = 0;
+        completedToday.forEach(app => {
+            const doctor = doctors.find(d => d.id === app.doctorId);
+            if(doctor) {
+                todayIncome += doctor.clinicShare || 0;
+            }
+        });
+        setTodaysIncome(todayIncome);
+    }
+  }, [appointments, doctors]);
 
 
   const handleSeedDatabase = async () => {
