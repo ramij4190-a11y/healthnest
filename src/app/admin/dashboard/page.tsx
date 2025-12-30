@@ -220,12 +220,6 @@ export default function AdminDashboard() {
     <div className="flex flex-col gap-6">
        <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold tracking-tight">Admin Dashboard</h1>
-        <div className="flex gap-2">
-            <Button onClick={handleSeedDatabase} disabled={isSeeding}>
-              <Database className="mr-2 h-4 w-4" />
-              {isSeeding ? 'Seeding...' : 'Seed Database'}
-            </Button>
-        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
