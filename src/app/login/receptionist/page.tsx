@@ -12,7 +12,6 @@ import { useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import ReCAPTCHA from 'react-google-recaptcha';
 
 export default function ReceptionistLoginPage() {
   const router = useRouter();
@@ -20,18 +19,9 @@ export default function ReceptionistLoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [recaptchaToken, setRecaptchaToken] = useState<string | null>(null);
 
   const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!recaptchaToken) {
-      toast({
-        title: 'Error',
-        description: 'Please complete the reCAPTCHA.',
-        variant: 'destructive',
-      });
-      return;
-    }
     setLoading(true);
 
     try {
@@ -102,13 +92,7 @@ export default function ReceptionistLoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
-            <div className="flex justify-center">
-              <ReCAPTCHA
-                sitekey="6LdwYzssAAAAAJMRxf9tnWSHhF0aeFMkbe-ROdDM"
-                onChange={(token) => setRecaptchaToken(token)}
-              />
-            </div>
-            <Button type="submit" className="w-full" disabled={loading || !recaptchaToken}>
+            <Button type="submit" className="w-full" disabled={loading}>
               {loading ? 'Signing In...' : 'Sign In'}
             </Button>
           </form>
