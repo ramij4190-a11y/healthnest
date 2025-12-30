@@ -231,7 +231,7 @@ export function ReportFormDialog({
           </DialogDescription>
         </DialogHeader>
         <FormProvider {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <ScrollArea className="h-[70vh] p-1">
               <div className="space-y-6 p-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -400,7 +400,7 @@ export function ReportFormDialog({
                   )}/>
               </div>
             </ScrollArea>
-              <DialogFooter className="pt-4 pr-4">
+              <DialogFooter className="pt-4 border-t">
                 <DialogClose asChild>
                   <Button type="button" variant="ghost">Cancel</Button>
                 </DialogClose>
