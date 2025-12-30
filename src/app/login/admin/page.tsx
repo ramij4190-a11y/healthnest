@@ -104,7 +104,7 @@ export default function AdminLoginPage() {
             </div>
             <div className="flex justify-center">
               <ReCAPTCHA
-                sitekey="6LeIxAcpAAAAAM1aZ3r3hU57hJ2p5_ESd8QnE3dd"
+                sitekey="6LdwYzssAAAAAJMRxf9tnWSHhF0aeFMkbe-ROdDM"
                 onChange={(token) => setRecaptchaToken(token)}
               />
             </div>
