@@ -25,7 +25,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { PlusCircle, MoreHorizontal } from 'lucide-react';
+import { PlusCircle, MoreHorizontal, Search } from 'lucide-react';
 import { collection, getDocs, deleteDoc, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Patient, Doctor } from '@/lib/types';
@@ -43,6 +43,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { useToast } from '@/hooks/use-toast';
+import { Input } from '@/components/ui/input';
 
 export default function PatientsPage() {
   const [patients, setPatients] = useState<Patient[]>([]);
@@ -50,6 +51,7 @@ export default function PatientsPage() {
   const [loading, setLoading] = useState(true);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const { toast } = useToast();
 
   const fetchPatients = async () => {
@@ -98,6 +100,10 @@ export default function PatientsPage() {
       toast({ title: 'Error', description: 'Failed to remove patient.', variant: 'destructive' });
     }
   }
+  
+  const filteredPatients = patients.filter(patient =>
+    patient.name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   if (loading) {
     return (
@@ -132,6 +138,15 @@ export default function PatientsPage() {
             <PlusCircle className="mr-2 h-4 w-4" /> Add Patient
           </Button>
         </div>
+        <div className="mt-4 relative">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+                placeholder="Search by patient name..."
+                className="pl-8 w-full sm:w-1/3"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+            />
+        </div>
       </CardHeader>
       <CardContent>
         <Table>
@@ -148,7 +163,7 @@ export default function PatientsPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {patients.map((patient, index) => {
+            {filteredPatients.map((patient, index) => {
               const doctor = doctors.find(
                 (d) => d.id === patient.assignedDoctorId
               );
@@ -205,6 +220,13 @@ export default function PatientsPage() {
                 </TableRow>
               );
             })}
+             {filteredPatients.length === 0 && (
+                <TableRow>
+                    <TableCell colSpan={6} className="h-24 text-center">
+                        No patients found.
+                    </TableCell>
+                </TableRow>
+             )}
           </TableBody>
         </Table>
       </CardContent>
