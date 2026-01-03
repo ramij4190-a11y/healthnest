@@ -239,7 +239,7 @@ export default function ReceptionistPatientsPage() {
         isOpen={isFormOpen}
         onOpenChange={setIsFormOpen}
         patient={selectedPatient}
-        onFormSubmit={() => setIsFormOpen(false)}
+        onFormSubmit={() => {}}
         doctors={doctors}
       />
     </>
