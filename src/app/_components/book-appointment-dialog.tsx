@@ -105,10 +105,13 @@ export function BookAppointmentDialog({
       const batch = writeBatch(db);
 
       if (patientSnapshot.empty) {
+        const allPatientsSnapshot = await getDocs(collection(db, 'patient'));
+        const newUniqueId = `HNB-P${allPatientsSnapshot.size + 1}`;
         // Create new patient
         const newPatientRef = doc(collection(db, 'patient'));
         patientId = newPatientRef.id;
         const newPatient: Omit<Patient, 'id'> = {
+            uniqueId: newUniqueId,
             name: data.patientName,
             phone: data.patientContact,
             email: data.email || '',

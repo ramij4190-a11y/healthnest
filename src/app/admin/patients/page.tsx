@@ -152,7 +152,7 @@ export default function PatientsPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Sr. No.</TableHead>
+              <TableHead>Patient ID</TableHead>
               <TableHead>Name</TableHead>
               <TableHead>Email</TableHead>
               <TableHead>Phone</TableHead>
@@ -169,7 +169,7 @@ export default function PatientsPage() {
               );
               return (
                 <TableRow key={patient.id}>
-                  <TableCell>{index + 1}</TableCell>
+                  <TableCell>{patient.uniqueId || `HNB-P${index + 1}`}</TableCell>
                   <TableCell className="font-medium">
                     <div className="flex items-center gap-3">
                       <Avatar>

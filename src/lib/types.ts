@@ -34,6 +34,7 @@ export type Doctor = {
 
 export type Patient = {
   id: string;
+  uniqueId: string;
   name: string;
   email: string;
   phone: string;

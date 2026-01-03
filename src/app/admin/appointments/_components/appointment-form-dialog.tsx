@@ -204,9 +204,12 @@ export function AppointmentFormDialog({
             return;
         }
       } else {
+          const allPatientsSnapshot = await getDocs(collection(db, 'patient'));
+          const newUniqueId = `HNB-P${allPatientsSnapshot.size + 1}`;
           const newPatientRef = doc(collection(db, 'patient'));
           patientId = newPatientRef.id;
           batch.set(newPatientRef, { 
+              uniqueId: newUniqueId,
               name: data.patientName, 
               phone: data.patientContact,
               assignedDoctorId: data.doctorId,

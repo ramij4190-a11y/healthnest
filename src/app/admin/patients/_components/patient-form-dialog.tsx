@@ -24,7 +24,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { collection, addDoc, updateDoc, doc } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, doc, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Patient, Doctor } from '@/lib/types';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -126,8 +126,13 @@ export function PatientFormDialog({
         await updateDoc(docRef, submissionData as Partial<Patient>);
         toast({ title: 'Success', description: 'Patient updated successfully.' });
       } else {
+        const allPatientsSnapshot = await getDocs(collection(db, 'patient'));
+        const newUniqueId = `HNB-P${allPatientsSnapshot.size + 1}`;
         // Add new patient
-        await addDoc(collection(db, 'patient'), submissionData);
+        await addDoc(collection(db, 'patient'), {
+            ...submissionData,
+            uniqueId: newUniqueId
+        });
         toast({ title: 'Success', description: 'Patient added successfully.' });
       }
       onFormSubmit();
