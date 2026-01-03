@@ -26,6 +26,7 @@ export default function DataExportPage() {
   const { toast } = useToast();
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
+  const [ageFilter, setAgeFilter] = useState<string>('');
 
   useEffect(() => {
     const unsubPatients = onSnapshot(query(collection(db, 'patient')), (snapshot) => {
@@ -51,16 +52,36 @@ export default function DataExportPage() {
     try {
         if (!startDate || !endDate) {
             toast({ title: "Error", description: "Please select both a start and end date.", variant: "destructive" });
+            setIsExporting(false);
             return;
+        }
+
+        const age = parseInt(ageFilter, 10);
+        
+        let patientIdFilter: Set<string> | null = null;
+
+        if (!isNaN(age) && age > 0) {
+            patientIdFilter = new Set(
+                patients
+                    .filter(p => p.age > age)
+                    .map(p => p.id)
+            );
         }
 
         const filteredReports = reports.filter(report => {
             if (!report.submittedDate) return false;
-            return report.submittedDate >= startDate && report.submittedDate <= endDate;
+            const dateMatch = report.submittedDate >= startDate && report.submittedDate <= endDate;
+            if (!dateMatch) return false;
+
+            if (patientIdFilter) {
+                return patientIdFilter.has(report.patientId);
+            }
+            return true;
         });
 
         if (filteredReports.length === 0) {
-            toast({ title: "No Data", description: "No reports found in the selected date range." });
+            toast({ title: "No Data", description: "No reports found for the selected criteria." });
+            setIsExporting(false);
             return;
         }
 
@@ -137,6 +158,17 @@ export default function DataExportPage() {
                         value={endDate}
                         onChange={(e) => setEndDate(e.target.value)}
                         className="w-full sm:w-[180px]"
+                    />
+                </div>
+                 <div className="grid w-full sm:w-auto gap-1.5">
+                     <Label htmlFor="age-filter">Above Age</Label>
+                    <Input
+                        id="age-filter"
+                        type="number"
+                        placeholder="e.g., 50"
+                        value={ageFilter}
+                        onChange={(e) => setAgeFilter(e.target.value)}
+                        className="w-full sm:w-[120px]"
                     />
                 </div>
                 <div className="w-full sm:w-auto self-end">
