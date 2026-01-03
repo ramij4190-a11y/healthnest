@@ -54,35 +54,32 @@ export default function ReceptionistPatientsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const { toast } = useToast();
 
-  const fetchPatients = () => {
+  const fetchAllData = () => {
+    setLoading(true);
     const unsubPatients = onSnapshot(query(collection(db, 'patient')), (snapshot) => {
         setPatients(snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Patient)));
+        setLoading(false);
     }, (error) => {
         console.error("Error fetching patients:", error);
         toast({ title: 'Error', description: 'Could not fetch patients.', variant: 'destructive' });
+        setLoading(false);
     });
-     return unsubPatients;
-  };
-  
-  const fetchDoctors = () => {
-     const unsubDoctors = onSnapshot(query(collection(db, 'doctor')), (snapshot) => {
+    
+    const unsubDoctors = onSnapshot(query(collection(db, 'doctor')), (snapshot) => {
         setDoctors(snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Doctor)));
     }, (error) => {
         console.error("Error fetching doctors:", error);
     });
-    return unsubDoctors;
-  }
+
+    return () => {
+      unsubPatients();
+      unsubDoctors();
+    };
+  };
 
   useEffect(() => {
-    setLoading(true);
-    const unsubPatients = fetchPatients();
-    const unsubDoctors = fetchDoctors();
-    setLoading(false);
-    
-    return () => {
-        unsubPatients();
-        unsubDoctors();
-    }
+    const unsubscribe = fetchAllData();
+    return () => unsubscribe();
   }, []);
 
   const handleAddClick = () => {
@@ -239,7 +236,7 @@ export default function ReceptionistPatientsPage() {
         isOpen={isFormOpen}
         onOpenChange={setIsFormOpen}
         patient={selectedPatient}
-        onFormSubmit={() => {}}
+        onFormSubmit={() => setIsFormOpen(false)}
         doctors={doctors}
       />
     </>
