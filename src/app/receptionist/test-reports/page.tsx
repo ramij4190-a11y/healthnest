@@ -39,6 +39,7 @@ const testReportSchema = z.discriminatedUnion('isExistingPatient', [
     z.object({
         isExistingPatient: z.literal(true),
         patientId: z.string().min(1, 'Please select a patient.'),
+        testName: z.string().min(1, 'Test name is required.'),
         reportDate: z.string().min(1, "Date is required"),
         feno_lt_25: z.string().min(1, 'This field is required.'),
         feno_25_50: z.string().min(1, 'This field is required.'),
@@ -55,6 +56,7 @@ const testReportSchema = z.discriminatedUnion('isExistingPatient', [
         patientPhone: z.string().min(10, 'A valid phone number is required.'),
         patientAge: z.coerce.number().min(1, 'Age is required.'),
         patientGender: z.enum(['Male', 'Female', 'Other']),
+        testName: z.string().min(1, 'Test name is required.'),
         reportDate: z.string().min(1, "Date is required"),
         feno_lt_25: z.string().min(1, 'This field is required.'),
         feno_25_50: z.string().min(1, 'This field is required.'),
@@ -80,6 +82,7 @@ export default function TestReportsPage() {
     defaultValues: {
       isExistingPatient: true,
       patientId: '',
+      testName: 'FeNO',
       reportDate: format(new Date(), 'yyyy-MM-dd'),
       feno_lt_25: '',
       feno_25_50: '',
@@ -145,7 +148,7 @@ export default function TestReportsPage() {
             </thead>
             <tbody>
                 <tr>
-                    <td style="padding: 8px; border: 1px solid #ddd;">Test Fee</td>
+                    <td style="padding: 8px; border: 1px solid #ddd;">Test for ${reportData.testName}</td>
                     <td style="padding: 8px; border: 1px solid #ddd; text-align: right;">${formattedFee}</td>
                 </tr>
             </tbody>
@@ -210,6 +213,7 @@ export default function TestReportsPage() {
         form.reset({
              isExistingPatient,
              patientId: '',
+             testName: 'FeNO',
              reportDate: format(new Date(), 'yyyy-MM-dd'),
              feno_lt_25: '',
              feno_25_50: '',
@@ -227,7 +231,7 @@ export default function TestReportsPage() {
     return `
     <div style="font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto; padding: 40px; background: white; box-sizing: border-box;">
       <div style="text-align: center; margin-bottom: 40px;">
-        <h1 style="font-size: 24px; font-weight: bold; margin: 0; text-transform: uppercase; letter-spacing: 1px;">FeNO Report</h1>
+        <h1 style="font-size: 24px; font-weight: bold; margin: 0; text-transform: uppercase; letter-spacing: 1px;">${report.testName} Report</h1>
       </div>
 
       <div style="margin-bottom: 70px;">
@@ -386,6 +390,9 @@ export default function TestReportsPage() {
                                 </div>
                             </>
                         )}
+                        <FormField control={form.control} name="testName" render={({ field }) => (
+                            <FormItem><FormLabel>Test Name</FormLabel><FormControl><Input placeholder="e.g., FeNO" {...field} /></FormControl><FormMessage /></FormItem>
+                        )}/>
                         <FormField control={form.control} name="reportDate" render={({ field }) => (
                             <FormItem><FormLabel>Report Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
                         )}/>
@@ -435,6 +442,7 @@ export default function TestReportsPage() {
                         <TableRow>
                             <TableHead>Sr. No.</TableHead>
                             <TableHead>Patient</TableHead>
+                             <TableHead>Test Name</TableHead>
                             <TableHead>Date</TableHead>
                             <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
@@ -447,6 +455,7 @@ export default function TestReportsPage() {
                                     <div>{report.patientName}</div>
                                     <div className="text-sm text-muted-foreground">{report.patientPhone}</div>
                                 </TableCell>
+                                <TableCell>{report.testName}</TableCell>
                                 <TableCell>{report.reportDate ? format(parseISO(report.reportDate), 'dd-MM-yyyy') : 'N/A'}</TableCell>
                                 <TableCell className="text-right space-x-2">
                                      <Button variant="outline" size="sm" onClick={() => handlePrint(getBillHtmlContent(report, report.testFee || 0, report.billNumber || 'N/A'), 'Bill')}>
@@ -460,7 +469,7 @@ export default function TestReportsPage() {
                         ))}
                          {testReports.length === 0 && (
                             <TableRow>
-                                <TableCell colSpan={4} className="text-center h-24">No test reports found.</TableCell>
+                                <TableCell colSpan={5} className="text-center h-24">No test reports found.</TableCell>
                             </TableRow>
                         )}
                     </TableBody>

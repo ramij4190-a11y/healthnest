@@ -102,6 +102,7 @@ export type TestReport = {
     patientPhone: string;
     patientAge: number;
     patientGender: 'Male' | 'Female' | 'Other';
+    testName: string;
     reportDate: string;
     feno_lt_25: string;
     feno_25_50: string;
