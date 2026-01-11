@@ -145,7 +145,7 @@ export default function TestReportsPage() {
             </thead>
             <tbody>
                 <tr>
-                    <td style="padding: 8px; border: 1px solid #ddd;">FeNO Test Fee</td>
+                    <td style="padding: 8px; border: 1px solid #ddd;">Test Fee</td>
                     <td style="padding: 8px; border: 1px solid #ddd; text-align: right;">${formattedFee}</td>
                 </tr>
             </tbody>
