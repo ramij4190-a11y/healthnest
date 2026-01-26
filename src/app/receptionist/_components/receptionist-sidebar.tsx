@@ -24,6 +24,7 @@ import {
   DollarSign,
   TestTube,
   Wallet,
+  Download,
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import Link from 'next/link';
@@ -41,6 +42,7 @@ const menuItems = [
   { href: '/receptionist/datastore', label: 'Data Store', icon: Database },
   { href: '/receptionist/follow-ups', label: 'Phone Calls', icon: PhoneForwarded },
   { href: '/receptionist/follow-up-tracking', label: 'Follow-up Tracking', icon: CalendarCheck },
+  { href: '/receptionist/export', label: 'Data Export', icon: Download },
 ];
 
 export function ReceptionistSidebar() {
