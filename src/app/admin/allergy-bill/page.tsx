@@ -381,7 +381,7 @@ export default function AllergyBillPage() {
                                                     <CommandList>
                                                         <CommandEmpty>No doctor found.</CommandEmpty>
                                                         <CommandGroup>
-                                                            <CommandItem value="Self" onSelect={(value) => {form.setValue("referralDoctor", value); setReferralPopoverOpen(false);}}>
+                                                            <CommandItem value="Self" onSelect={() => {form.setValue("referralDoctor", "Self"); setReferralPopoverOpen(false);}}>
                                                                 <Check className={cn("mr-2 h-4 w-4", "Self" === field.value ? "opacity-100" : "opacity-0")} />
                                                                 Self
                                                             </CommandItem>
@@ -389,8 +389,8 @@ export default function AllergyBillPage() {
                                                                 <CommandItem
                                                                     value={doctor.name}
                                                                     key={doctor.id}
-                                                                    onSelect={(value) => {
-                                                                        form.setValue("referralDoctor", value)
+                                                                    onSelect={() => {
+                                                                        form.setValue("referralDoctor", doctor.name)
                                                                         setReferralPopoverOpen(false)
                                                                     }}
                                                                 >
