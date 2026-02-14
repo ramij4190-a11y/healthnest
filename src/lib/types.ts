@@ -164,3 +164,25 @@ export type Medicine = {
     id: string;
     name: string;
 };
+
+export type AllergyTestItem = {
+  name: string;
+  price: number;
+};
+
+export type AllergyBill = {
+  id: string;
+  receiptNo: string;
+  patientId?: string;
+  patientName: string;
+  patientAge?: number;
+  patientGender?: 'Male' | 'Female' | 'Other';
+  paymentMode: string;
+  referralDoctor?: string;
+  billDate: any; // serverTimestamp
+  tests: AllergyTestItem[];
+  total: number;
+  concession: number;
+  payableAmount: number;
+  comments?: string;
+};
