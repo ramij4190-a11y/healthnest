@@ -179,7 +179,7 @@ export default function AllergyBillPage() {
       <div style="font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto; padding: 20px; background: white;">
         <div style="text-align: center; margin-bottom: 20px;">
           <h1 style="font-size: 20px; font-weight: bold; margin: 0; text-transform: uppercase;">Health Nest Bardhaman</h1>
-          <p style="font-size: 10px; margin: 2px 0;">In Associate With SALTLAKE Asthma & Allergy Clinic, (Bidhannagar, Kolkata, West Bengal, 700097)</p>
+          <p style="font-size: 10px; margin: 2px 0; font-weight: bold;">(In associate with SALTLAKE Asthma & Allergy Clinic, Bidhannagar, Kolkata, West Bengal, 700097)</p>
           <p style="font-size: 11px; margin: 0;">123 Clinic Road, Bardhaman, West Bengal - 713101</p>
           <p style="font-size: 11px; margin: 0;">Contact: +91 9876543210 | Email: info@healthnest.com</p>
         </div>
