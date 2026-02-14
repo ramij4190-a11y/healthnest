@@ -29,7 +29,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format, parseISO } from 'date-fns';
 import { Printer, Receipt, Save, ChevronsUpDown, Check, Plus, Trash2 } from 'lucide-react';
-import type { AllergyBill, Patient } from '@/lib/types';
+import type { AllergyBill, Patient, Doctor } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -110,9 +110,11 @@ const toWords = (num: number) => {
 export default function AllergyBillPage() {
   const [bills, setBills] = useState<AllergyBill[]>([]);
   const [patients, setPatients] = useState<Patient[]>([]);
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
   const [isExistingPatient, setIsExistingPatient] = useState(true);
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const [referralPopoverOpen, setReferralPopoverOpen] = useState(false);
 
   const { toast } = useToast();
 
@@ -155,11 +157,20 @@ export default function AllergyBillPage() {
       toast({ title: 'Error', description: 'Could not fetch patients.', variant: 'destructive' });
     });
 
+    const qDoctors = query(collection(db, 'doctor'), orderBy('name'));
+    const unsubDoctors = onSnapshot(qDoctors, (snapshot) => {
+      setDoctors(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor)));
+    }, (error) => {
+        toast({ title: 'Error', description: 'Could not fetch doctors.', variant: 'destructive' });
+    });
+
+
     setLoading(false);
 
     return () => {
         unsubBills();
         unsubPatients();
+        unsubDoctors();
     }
   }, [toast]);
 
@@ -335,7 +346,74 @@ export default function AllergyBillPage() {
                             </>
                         )}
                         <div className="grid grid-cols-2 gap-4">
-                            <FormField control={form.control} name="referralDoctor" render={({ field }) => (<FormItem><FormLabel>Referral Doctor</FormLabel><FormControl><Input placeholder="e.g., Dr. Smith" {...field} /></FormControl><FormMessage /></FormItem>)}/>
+                            <FormField
+                                control={form.control}
+                                name="referralDoctor"
+                                render={({ field }) => (
+                                    <FormItem className="flex flex-col">
+                                        <FormLabel>Referral Doctor</FormLabel>
+                                        <Popover open={referralPopoverOpen} onOpenChange={setReferralPopoverOpen}>
+                                            <PopoverTrigger asChild>
+                                                <FormControl>
+                                                    <Button
+                                                        variant="outline"
+                                                        role="combobox"
+                                                        className={cn(
+                                                            "w-full justify-between",
+                                                            !field.value && "text-muted-foreground"
+                                                        )}
+                                                    >
+                                                        {field.value
+                                                            ? doctors.find(
+                                                                (doctor) => doctor.name === field.value
+                                                            )?.name || field.value
+                                                            : "Select or type doctor"}
+                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    </Button>
+                                                </FormControl>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                                <Command>
+                                                    <CommandInput
+                                                        placeholder="Search doctor or type custom..."
+                                                        onInput={(e) => field.onChange(e.currentTarget.value)}
+                                                    />
+                                                    <CommandList>
+                                                        <CommandEmpty>No doctor found.</CommandEmpty>
+                                                        <CommandGroup>
+                                                            <CommandItem value="Self" onSelect={(value) => {form.setValue("referralDoctor", value); setReferralPopoverOpen(false);}}>
+                                                                <Check className={cn("mr-2 h-4 w-4", "Self" === field.value ? "opacity-100" : "opacity-0")} />
+                                                                Self
+                                                            </CommandItem>
+                                                            {doctors.map((doctor) => (
+                                                                <CommandItem
+                                                                    value={doctor.name}
+                                                                    key={doctor.id}
+                                                                    onSelect={(value) => {
+                                                                        form.setValue("referralDoctor", value)
+                                                                        setReferralPopoverOpen(false)
+                                                                    }}
+                                                                >
+                                                                    <Check
+                                                                        className={cn(
+                                                                            "mr-2 h-4 w-4",
+                                                                            doctor.name === field.value
+                                                                                ? "opacity-100"
+                                                                                : "opacity-0"
+                                                                        )}
+                                                                    />
+                                                                    {doctor.name}
+                                                                </CommandItem>
+                                                            ))}
+                                                        </CommandGroup>
+                                                    </CommandList>
+                                                </Command>
+                                            </PopoverContent>
+                                        </Popover>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
                             <FormField control={form.control} name="paymentMode" render={({ field }) => (<FormItem><FormLabel>Payment Mode</FormLabel><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select mode" /></SelectTrigger></FormControl><SelectContent><SelectItem value="UPI">UPI</SelectItem><SelectItem value="Cash">Cash</SelectItem><SelectItem value="Card">Card</SelectItem></SelectContent></Select><FormMessage /></FormItem>)}/>
                         </div>
                         
