@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -123,7 +122,7 @@ export default function AllergyBillPage() {
     defaultValues: {
       isExistingPatient: true,
       patientId: '',
-      tests: [{ name: '', price: 0 }],
+      tests: [],
       paymentMode: 'UPI',
       concession: 0,
       comments: '',
@@ -278,7 +277,7 @@ export default function AllergyBillPage() {
         form.reset({
              isExistingPatient,
              patientId: '',
-             tests: [{ name: '', price: 0 }],
+             tests: [],
              referralDoctor: '',
              paymentMode: 'UPI',
              concession: 0,
@@ -419,6 +418,14 @@ export default function AllergyBillPage() {
                         
                         <div className="space-y-2 pt-4">
                             <h4 className="font-medium">Tests</h4>
+                            <div className="flex flex-wrap gap-2 mb-2">
+                                <Button type="button" size="sm" variant="secondary" onClick={() => append({ name: 'Skin Prick Test', price: 2500 })}>
+                                    <Plus className="mr-2 h-4 w-4"/> Skin Prick Test
+                                </Button>
+                                <Button type="button" size="sm" variant="secondary" onClick={() => append({ name: 'Drug Allergy Test', price: 3500 })}>
+                                    <Plus className="mr-2 h-4 w-4"/> Drug Allergy Test
+                                </Button>
+                            </div>
                             {fields.map((item, index) => (
                                 <div key={item.id} className="flex items-center gap-2">
                                     <Input {...form.register(`tests.${index}.name`)} placeholder="Test Name" className="flex-1"/>
@@ -426,8 +433,14 @@ export default function AllergyBillPage() {
                                     <Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}><Trash2 className="h-4 w-4" /></Button>
                                 </div>
                             ))}
-                            <Button type="button" variant="outline" size="sm" onClick={() => append({ name: '', price: 0 })}><Plus className="mr-2 h-4 w-4"/>Add Test</Button>
+                             {fields.length === 0 && (
+                                <p className="text-sm text-muted-foreground text-center py-2">Please add one or more tests.</p>
+                            )}
+                            <Button type="button" variant="outline" size="sm" onClick={() => append({ name: '', price: 0 })}>
+                                <Plus className="mr-2 h-4 w-4"/>Add Custom Test
+                            </Button>
                         </div>
+
                         <div className="grid grid-cols-2 gap-4">
                             <FormField control={form.control} name="concession" render={({ field }) => (<FormItem><FormLabel>Concession (INR)</FormLabel><FormControl><Input type="number" placeholder="e.g., 100" {...field} onChange={e => field.onChange(e.target.valueAsNumber)}/></FormControl><FormMessage /></FormItem>)}/>
                             <div className="space-y-2 text-right">
