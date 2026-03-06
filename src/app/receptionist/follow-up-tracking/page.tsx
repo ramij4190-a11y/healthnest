@@ -97,7 +97,7 @@ export default function FollowUpTrackingPage() {
     });
 
     const unsubDoctors = onSnapshot(qDoctors, snapshot => {
-      doctors = snapshot.docs.map(doc => ({ id: id, ...doc.data() } as Doctor));
+      doctors = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor));
       processFollowUps();
     });
 
