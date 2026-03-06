@@ -59,7 +59,7 @@ export default function FollowUpTrackingPage() {
 
     const processFollowUps = () => {
         if (reports.length > 0 && patients.length > 0 && doctors.length > 0) {
-            const upcomingFollowUps: FollowUpInfo[] = [];
+            const filteredFollowUps: FollowUpInfo[] = [];
 
             reports.forEach(report => {
                 if (report.followUpDays && report.submittedDate) {
@@ -70,13 +70,17 @@ export default function FollowUpTrackingPage() {
                     if (isNaN(followUpDays)) return;
 
                     const followUpDate = addDays(submittedDate, followUpDays);
+                    
+                    const patient = patients.find(p => p.id === report.patientId);
+                    const doctor = doctors.find(d => d.id === report.doctorId);
 
-                    if (isToday(followUpDate) || isTomorrow(followUpDate)) {
-                        const patient = patients.find(p => p.id === report.patientId);
-                        const doctor = doctors.find(d => d.id === report.doctorId);
+                    if (patient && doctor) {
+                        const isTargetDoctor = doctor.name.toUpperCase().includes('SOUMYADEEP GHOSH');
+                        const formattedDate = format(followUpDate, 'dd/MM');
+                        const isTargetDate = ['09/03', '10/03', '11/03'].includes(formattedDate);
 
-                        if (patient && doctor) {
-                            upcomingFollowUps.push({
+                        if (isTargetDoctor && isTargetDate) {
+                            filteredFollowUps.push({
                                 patient,
                                 doctor,
                                 report,
@@ -86,7 +90,7 @@ export default function FollowUpTrackingPage() {
                     }
                 }
             });
-            setFollowUps(upcomingFollowUps.sort((a,b) => a.followUpDate.getTime() - b.followUpDate.getTime()));
+            setFollowUps(filteredFollowUps.sort((a,b) => a.followUpDate.getTime() - b.followUpDate.getTime()));
             setLoading(false);
         }
     };
@@ -120,7 +124,7 @@ export default function FollowUpTrackingPage() {
       <CardHeader>
         <CardTitle>Follow-up Tracking</CardTitle>
         <CardDescription>
-          Patients with a doctor-assigned follow-up due today or tomorrow.
+          Patients assigned to Dr. Soumyadeep Ghosh with follow-up due on 09/03, 10/03, or 11/03.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -133,9 +137,9 @@ export default function FollowUpTrackingPage() {
         ) : followUps.length === 0 ? (
           <div className="text-center py-10">
             <CalendarCheck className="mx-auto h-12 w-12 text-muted-foreground" />
-            <h3 className="mt-4 text-lg font-semibold">All Caught Up!</h3>
+            <h3 className="mt-4 text-lg font-semibold">No Follow-ups Found</h3>
             <p className="mt-2 text-sm text-muted-foreground">
-              There are no follow-ups due for today or tomorrow.
+              There are no follow-ups for Dr. Soumyadeep Ghosh on the selected dates.
             </p>
           </div>
         ) : (
@@ -157,8 +161,8 @@ export default function FollowUpTrackingPage() {
                         <div className="text-sm text-muted-foreground hidden md:block">
                             Assigned by: <span className="font-medium text-foreground">{doctor.name}</span>
                         </div>
-                        <Badge variant={isToday(followUpDate) ? 'destructive' : 'default'}>
-                            Due {isToday(followUpDate) ? 'Today' : 'Tomorrow'} ({format(followUpDate, 'MMM d')})
+                        <Badge variant="default">
+                            Due {format(followUpDate, 'MMM d')}
                         </Badge>
                     </div>
                 </AccordionTrigger>
