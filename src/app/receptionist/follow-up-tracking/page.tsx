@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -16,7 +15,7 @@ import { db } from '@/lib/firebase';
 import type { Patient, PatientReport, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { format, addDays, parse, isValid } from 'date-fns';
+import { format, addDays, parse, isValid, isToday, isTomorrow } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { CalendarCheck, Printer } from 'lucide-react';
 import {
@@ -63,6 +62,9 @@ export default function FollowUpTrackingPage() {
 
                     const followUpDate = addDays(submittedDate, followUpDays);
                     
+                    // Filter: Only Today or Tomorrow
+                    if (!(isToday(followUpDate) || isTomorrow(followUpDate))) return;
+
                     const patient = patients.find(p => p.id === report.patientId);
                     const doctor = doctors.find(d => d.id === report.doctorId);
 
@@ -77,6 +79,8 @@ export default function FollowUpTrackingPage() {
                 }
             });
             setFollowUps(filteredFollowUps.sort((a,b) => a.followUpDate.getTime() - b.followUpDate.getTime()));
+            setLoading(false);
+        } else if (patients.length > 0 && doctors.length > 0) {
             setLoading(false);
         }
     };
@@ -111,12 +115,12 @@ export default function FollowUpTrackingPage() {
       <div style="font-family: Arial, sans-serif; color: black; padding: 20px; background: white;">
         <div style="text-align: center; margin-bottom: 20px;">
           <h1 style="font-size: 24px; font-weight: bold; margin: 0; color: #1e3a8a;">Health Nest Bardhaman</h1>
-          <p style="font-size: 14px; margin: 5px 0;">Follow-up Tracking List</p>
+          <p style="font-size: 14px; margin: 5px 0;">Follow-up Tracking List (Today & Tomorrow)</p>
           <p style="font-size: 12px; color: #666;">Generated on: ${reportDate}</p>
         </div>
         
         <div style="margin-bottom: 20px; border-bottom: 2px solid #1e3a8a; padding-bottom: 10px;">
-          <p><strong>Tracking All Follow-ups</strong></p>
+          <p><strong>Tracking Follow-ups due today and tomorrow</strong></p>
         </div>
 
         <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
@@ -126,6 +130,7 @@ export default function FollowUpTrackingPage() {
               <th style="padding: 10px; border: 1px solid #ddd; text-align: left;">Patient Name</th>
               <th style="padding: 10px; border: 1px solid #ddd; text-align: left;">Contact</th>
               <th style="padding: 10px; border: 1px solid #ddd; text-align: center;">Due Date</th>
+              <th style="padding: 10px; border: 1px solid #ddd; text-align: left;">Doctor</th>
               <th style="padding: 10px; border: 1px solid #ddd; text-align: left;">Last Complaint</th>
             </tr>
           </thead>
@@ -136,6 +141,7 @@ export default function FollowUpTrackingPage() {
                 <td style="padding: 10px; border: 1px solid #ddd;"><strong>${item.patient.name}</strong></td>
                 <td style="padding: 10px; border: 1px solid #ddd;">${item.patient.phone}</td>
                 <td style="padding: 10px; border: 1px solid #ddd; text-align: center;">${format(item.followUpDate, 'dd/MM/yyyy')}</td>
+                <td style="padding: 10px; border: 1px solid #ddd;">${item.doctor.name}</td>
                 <td style="padding: 10px; border: 1px solid #ddd;">${item.report.chiefComplaint || 'N/A'}</td>
               </tr>
             `).join('')}
@@ -173,9 +179,9 @@ export default function FollowUpTrackingPage() {
       <CardHeader>
         <div className="flex justify-between items-center">
           <div>
-            <CardTitle>Follow-up Tracking</CardTitle>
+            <CardTitle>Follow-up Tracking (Today & Tomorrow)</CardTitle>
             <CardDescription>
-              A complete list of patients with upcoming follow-up dates based on their clinical reports.
+              Patients with a doctor-assigned follow-up due today or tomorrow based on their clinical reports.
             </CardDescription>
           </div>
           <Button onClick={handlePrint} disabled={loading || followUps.length === 0} variant="outline">
@@ -196,7 +202,7 @@ export default function FollowUpTrackingPage() {
             <CalendarCheck className="mx-auto h-12 w-12 text-muted-foreground" />
             <h3 className="mt-4 text-lg font-semibold">No Follow-ups Found</h3>
             <p className="mt-2 text-sm text-muted-foreground">
-              There are no follow-ups scheduled at this time.
+              There are no follow-ups scheduled for today or tomorrow.
             </p>
           </div>
         ) : (
@@ -218,8 +224,8 @@ export default function FollowUpTrackingPage() {
                         <div className="text-sm text-muted-foreground hidden md:block">
                             Assigned by: <span className="font-medium text-foreground">{doctor.name}</span>
                         </div>
-                        <Badge variant="default">
-                            Due {format(followUpDate, 'MMM d, yyyy')}
+                        <Badge variant={isToday(followUpDate) ? "destructive" : "default"}>
+                            {isToday(followUpDate) ? "Due Today" : "Due Tomorrow"} ({format(followUpDate, 'MMM d')})
                         </Badge>
                     </div>
                 </AccordionTrigger>
