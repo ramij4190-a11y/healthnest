@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -69,7 +70,6 @@ const allergyBillSchema = z.discriminatedUnion('isExistingPatient', [
 
 type AllergyBillFormValues = z.infer<typeof allergyBillSchema>;
 
-// Number to words conversion utility
 const toWords = (num: number) => {
     const a = ['','one ','two ','three ','four ', 'five ','six ','seven ','eight ','nine ','ten ','eleven ','twelve ','thirteen ','fourteen ','fifteen ','sixteen ','seventeen ','eighteen ','nineteen '];
     const b = ['', '', 'twenty','thirty','forty','fifty', 'sixty','seventy','eighty','ninety'];
@@ -257,7 +257,6 @@ export default function AllergyBillPage() {
             }
             finalBillData = { ...data, patientUniqueId: patient.uniqueId, patientName: patient.name, patientAge: patient.age, patientGender: patient.gender };
         } else {
-            // Potentially create a new patient record here if needed
             finalBillData = { ...data };
         }
         
@@ -342,7 +341,7 @@ export default function AllergyBillPage() {
                                     <FormField control={form.control} name="patientName" render={({ field }) => (<FormItem><FormLabel>Name</FormLabel><FormControl><Input placeholder="e.g., John Doe" {...field} /></FormControl><FormMessage /></FormItem>)}/>
                                     <FormField control={form.control} name="patientAge" render={({ field }) => (<FormItem><FormLabel>Age</FormLabel><FormControl><Input type="number" placeholder="e.g., 35" {...field} value={field.value ?? ''} onChange={e => field.onChange(e.target.valueAsNumber)} /></FormControl><FormMessage /></FormItem>)}/>
                                 </div>
-                                <FormField control={form.control} name="patientGender" render={({ field }) => (<FormItem><FormLabel>Gender</FormLabel><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select gender" /></SelectTrigger></FormControl><SelectContent><SelectItem value="Male">Male</SelectItem><SelectItem value="Female">Female</SelectItem><SelectItem value="Other">Other</SelectItem></SelectContent></Select><FormMessage /></FormItem>)}/>
+                                <FormField control={form.control} name="patientGender" render={({ field }) => (<FormItem><FormLabel>Gender</FormLabel><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select gender" /></SelectTrigger></FormControl><SelectContent><SelectItem value="Male">Male</SelectItem><SelectItem value="Female">Female</SelectItem><SelectItem value="Other">Other</SelectItem></Select><FormMessage /></FormItem>)}/>
                             </>
                         )}
                         <div className="grid grid-cols-2 gap-4">
@@ -363,21 +362,14 @@ export default function AllergyBillPage() {
                                                             !field.value && "text-muted-foreground"
                                                         )}
                                                     >
-                                                        {field.value
-                                                            ? doctors.find(
-                                                                (doctor) => doctor.name === field.value
-                                                            )?.name || field.value
-                                                            : "Select or type doctor"}
+                                                        {field.value || "Select doctor"}
                                                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                     </Button>
                                                 </FormControl>
                                             </PopoverTrigger>
                                             <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                                 <Command>
-                                                    <CommandInput
-                                                        placeholder="Search doctor or type custom..."
-                                                        onInput={(e) => field.onChange(e.currentTarget.value)}
-                                                    />
+                                                    <CommandInput placeholder="Search doctor..." />
                                                     <CommandList>
                                                         <CommandEmpty>No doctor found.</CommandEmpty>
                                                         <CommandGroup>
@@ -394,14 +386,7 @@ export default function AllergyBillPage() {
                                                                         setReferralPopoverOpen(false)
                                                                     }}
                                                                 >
-                                                                    <Check
-                                                                        className={cn(
-                                                                            "mr-2 h-4 w-4",
-                                                                            doctor.name === field.value
-                                                                                ? "opacity-100"
-                                                                                : "opacity-0"
-                                                                        )}
-                                                                    />
+                                                                    <Check className={cn("mr-2 h-4 w-4", doctor.name === field.value ? "opacity-100" : "opacity-0")} />
                                                                     {doctor.name}
                                                                 </CommandItem>
                                                             ))}
@@ -414,7 +399,7 @@ export default function AllergyBillPage() {
                                     </FormItem>
                                 )}
                             />
-                            <FormField control={form.control} name="paymentMode" render={({ field }) => (<FormItem><FormLabel>Payment Mode</FormLabel><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select mode" /></SelectTrigger></FormControl><SelectContent><SelectItem value="UPI">UPI</SelectItem><SelectItem value="Cash">Cash</SelectItem><SelectItem value="Card">Card</SelectItem></SelectContent></Select><FormMessage /></FormItem>)}/>
+                            <FormField control={form.control} name="paymentMode" render={({ field }) => (<FormItem><FormLabel>Payment Mode</FormLabel><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select mode" /></SelectTrigger></FormControl><SelectContent><SelectItem value="UPI">UPI</SelectItem><SelectItem value="Cash">Cash</SelectItem><SelectItem value="Card">Card</SelectItem></Select><FormMessage /></FormItem>)}/>
                         </div>
                         
                         <div className="space-y-2 pt-4">
