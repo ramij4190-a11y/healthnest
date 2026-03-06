@@ -67,18 +67,12 @@ export default function FollowUpTrackingPage() {
                     const doctor = doctors.find(d => d.id === report.doctorId);
 
                     if (patient && doctor) {
-                        const isTargetDoctor = doctor.name.toUpperCase().includes('SOUMYADEEP GHOSH');
-                        const formattedDate = format(followUpDate, 'dd/MM');
-                        const isTargetDate = ['09/03', '10/03', '11/03'].includes(formattedDate);
-
-                        if (isTargetDoctor && isTargetDate) {
-                            filteredFollowUps.push({
-                                patient,
-                                doctor,
-                                report,
-                                followUpDate,
-                            });
-                        }
+                        filteredFollowUps.push({
+                            patient,
+                            doctor,
+                            report,
+                            followUpDate,
+                        });
                     }
                 }
             });
@@ -122,8 +116,7 @@ export default function FollowUpTrackingPage() {
         </div>
         
         <div style="margin-bottom: 20px; border-bottom: 2px solid #1e3a8a; padding-bottom: 10px;">
-          <p><strong>Doctor:</strong> DR. SOUMYADEEP GHOSH</p>
-          <p><strong>Follow-up Dates:</strong> 09/03, 10/03, 11/03</p>
+          <p><strong>Tracking All Follow-ups</strong></p>
         </div>
 
         <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
@@ -182,7 +175,7 @@ export default function FollowUpTrackingPage() {
           <div>
             <CardTitle>Follow-up Tracking</CardTitle>
             <CardDescription>
-              Patients assigned to Dr. Soumyadeep Ghosh with follow-up due on 09/03, 10/03, or 11/03.
+              A complete list of patients with upcoming follow-up dates based on their clinical reports.
             </CardDescription>
           </div>
           <Button onClick={handlePrint} disabled={loading || followUps.length === 0} variant="outline">
@@ -203,7 +196,7 @@ export default function FollowUpTrackingPage() {
             <CalendarCheck className="mx-auto h-12 w-12 text-muted-foreground" />
             <h3 className="mt-4 text-lg font-semibold">No Follow-ups Found</h3>
             <p className="mt-2 text-sm text-muted-foreground">
-              There are no follow-ups for Dr. Soumyadeep Ghosh on the selected dates.
+              There are no follow-ups scheduled at this time.
             </p>
           </div>
         ) : (
@@ -226,7 +219,7 @@ export default function FollowUpTrackingPage() {
                             Assigned by: <span className="font-medium text-foreground">{doctor.name}</span>
                         </div>
                         <Badge variant="default">
-                            Due {format(followUpDate, 'MMM d')}
+                            Due {format(followUpDate, 'MMM d, yyyy')}
                         </Badge>
                     </div>
                 </AccordionTrigger>
