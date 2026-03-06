@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -9,30 +8,22 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { collection, onSnapshot, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Patient, PatientReport, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { format, addDays, isToday, isTomorrow, parse, isValid } from 'date-fns';
+import { format, addDays, parse, isValid } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { AlertCircle, CalendarCheck } from 'lucide-react';
+import { CalendarCheck, Printer } from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion"
-
 
 type FollowUpInfo = {
   patient: Patient;
@@ -119,13 +110,85 @@ export default function FollowUpTrackingPage() {
     };
   }, [toast]);
 
+  const getPrintableHtml = () => {
+    const reportDate = format(new Date(), 'dd/MM/yyyy HH:mm');
+    return `
+      <div style="font-family: Arial, sans-serif; color: black; padding: 20px; background: white;">
+        <div style="text-align: center; margin-bottom: 20px;">
+          <h1 style="font-size: 24px; font-weight: bold; margin: 0; color: #1e3a8a;">Health Nest Bardhaman</h1>
+          <p style="font-size: 14px; margin: 5px 0;">Follow-up Tracking List</p>
+          <p style="font-size: 12px; color: #666;">Generated on: ${reportDate}</p>
+        </div>
+        
+        <div style="margin-bottom: 20px; border-bottom: 2px solid #1e3a8a; padding-bottom: 10px;">
+          <p><strong>Doctor:</strong> DR. SOUMYADEEP GHOSH</p>
+          <p><strong>Follow-up Dates:</strong> 09/03, 10/03, 11/03</p>
+        </div>
+
+        <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+          <thead>
+            <tr style="background-color: #f2f2f2;">
+              <th style="padding: 10px; border: 1px solid #ddd; text-align: left; width: 50px;">Sr. No.</th>
+              <th style="padding: 10px; border: 1px solid #ddd; text-align: left;">Patient Name</th>
+              <th style="padding: 10px; border: 1px solid #ddd; text-align: left;">Contact</th>
+              <th style="padding: 10px; border: 1px solid #ddd; text-align: center;">Due Date</th>
+              <th style="padding: 10px; border: 1px solid #ddd; text-align: left;">Last Complaint</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${followUps.map((item, index) => `
+              <tr>
+                <td style="padding: 10px; border: 1px solid #ddd; text-align: center;">${index + 1}</td>
+                <td style="padding: 10px; border: 1px solid #ddd;"><strong>${item.patient.name}</strong></td>
+                <td style="padding: 10px; border: 1px solid #ddd;">${item.patient.phone}</td>
+                <td style="padding: 10px; border: 1px solid #ddd; text-align: center;">${format(item.followUpDate, 'dd/MM/yyyy')}</td>
+                <td style="padding: 10px; border: 1px solid #ddd;">${item.report.chiefComplaint || 'N/A'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+        
+        <div style="margin-top: 30px; text-align: center; font-size: 10px; color: #999;">
+          This is an automatically generated patient tracking document.
+        </div>
+      </div>
+    `;
+  };
+
+  const handlePrint = () => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast({ title: 'Error', description: 'Please allow pop-ups to print.', variant: 'destructive' });
+      return;
+    }
+    printWindow.document.write('<html><head><title>Follow-up Tracking List</title>');
+    printWindow.document.write('<style>@media print { body { -webkit-print-color-adjust: exact; } @page { size: A4; margin: 10mm; } }</style>');
+    printWindow.document.write('</head><body>');
+    printWindow.document.write(getPrintableHtml());
+    printWindow.document.write('</body></html>');
+    printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => {
+      printWindow.print();
+      printWindow.close();
+    }, 250);
+  };
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Follow-up Tracking</CardTitle>
-        <CardDescription>
-          Patients assigned to Dr. Soumyadeep Ghosh with follow-up due on 09/03, 10/03, or 11/03.
-        </CardDescription>
+        <div className="flex justify-between items-center">
+          <div>
+            <CardTitle>Follow-up Tracking</CardTitle>
+            <CardDescription>
+              Patients assigned to Dr. Soumyadeep Ghosh with follow-up due on 09/03, 10/03, or 11/03.
+            </CardDescription>
+          </div>
+          <Button onClick={handlePrint} disabled={loading || followUps.length === 0} variant="outline">
+            <Printer className="mr-2 h-4 w-4" />
+            Print List
+          </Button>
+        </div>
       </CardHeader>
       <CardContent>
         {loading ? (
