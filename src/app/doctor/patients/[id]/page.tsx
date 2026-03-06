@@ -164,7 +164,7 @@ export default function PatientDetailPage() {
                   </td>
                   <td style="vertical-align: top; padding-left: 10px; width: 50%;">
                     <h3 style="color: #333; font-size: 12px; margin: 0 0 5px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">Patient Details</h3>
-                    <p style="margin: 4px 0; font-size: 11px;"><strong>Name:</strong> ${patient?.name || ''} (ID: ${patient?.uniqueId || 'N/A'})</p>
+                    <p style="margin: 4px 0; font-size: 11px;"><strong>Name:</strong> ${patient?.name || ''}</p>
                     <p style="margin: 4px 0; font-size: 11px;"><strong>Age:</strong> ${patient?.age || ''}</p>
                     <p style="margin: 4px 0; font-size: 11px;"><strong>Gender:</strong> ${patient?.gender || ''}</p>
                     <p style="margin: 4px 0; font-size: 11px;"><strong>Phone:</strong> ${patient?.phone || ''}</p>
@@ -322,7 +322,6 @@ export default function PatientDetailPage() {
             <div>
                  <CardTitle className="text-2xl">{patient.name}</CardTitle>
                  <CardDescription>{patient.age} years old, {patient.gender}</CardDescription>
-                 <p className="text-sm font-medium text-muted-foreground mt-1">ID: {patient.uniqueId}</p>
             </div>
           </CardHeader>
           <CardContent>
