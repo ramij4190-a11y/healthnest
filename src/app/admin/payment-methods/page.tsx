@@ -22,12 +22,13 @@ import { db } from '@/lib/firebase';
 import type { Appointment, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { format, parseISO, startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, isValid } from 'date-fns';
+import { format, parseISO, startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, isValid, isWithinInterval } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { IndianRupee } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 
-type TimeRangePreset = 'today' | 'week' | 'month';
+type TimeRangePreset = 'today' | 'week' | 'month' | 'custom';
 
 export default function PaymentMethodsPage() {
   const [paidAppointments, setPaidAppointments] = useState<Appointment[]>([]);
@@ -36,6 +37,8 @@ export default function PaymentMethodsPage() {
   const { toast } = useToast();
   
   const [timeRangePreset, setTimeRangePreset] = useState<TimeRangePreset>('today');
+  const [customStartDate, setCustomStartDate] = useState<string>('');
+  const [customEndDate, setCustomEndDate] = useState<string>('');
   const [dateRange, setDateRange] = useState<{ start: Date; end: Date } | null>(null);
 
   useEffect(() => {
@@ -79,19 +82,33 @@ export default function PaymentMethodsPage() {
         end = endOfWeek(now);
         break;
       case 'month':
-      default:
         start = startOfMonth(now);
         end = endOfMonth(now);
         break;
+      case 'custom':
+        const parsedStart = customStartDate ? startOfDay(parseISO(customStartDate)) : null;
+        const parsedEnd = customEndDate ? endOfDay(parseISO(customEndDate)) : null;
+        if (parsedStart && parsedEnd && isValid(parsedStart) && isValid(parsedEnd)) {
+            start = parsedStart;
+            end = parsedEnd;
+        } else {
+            setDateRange(null);
+            return;
+        }
+        break;
+      default:
+        start = startOfDay(now);
+        end = endOfDay(now);
+        break;
     }
     setDateRange({ start, end });
-  }, [timeRangePreset]);
+  }, [timeRangePreset, customStartDate, customEndDate]);
   
   const getFilteredAppointments = () => {
     if (!dateRange) return [];
     return paidAppointments.filter(a => {
         const appointmentDate = parseISO(a.appointmentDate);
-        return isValid(appointmentDate) && appointmentDate >= dateRange.start && appointmentDate <= dateRange.end;
+        return isValid(appointmentDate) && isWithinInterval(appointmentDate, { start: dateRange.start, end: dateRange.end });
     });
   }
   
@@ -107,8 +124,8 @@ export default function PaymentMethodsPage() {
 
     filteredAppointments.forEach(app => {
       const amount = app.amountPaid || 0;
-      if (app.paymentMethod && totals[app.paymentMethod] !== undefined) {
-        totals[app.paymentMethod] += amount;
+      if (app.paymentMethod && totals[app.paymentMethod as keyof typeof totals] !== undefined) {
+        totals[app.paymentMethod as keyof typeof totals] += amount;
       }
       totals.Total += amount;
     });
@@ -130,6 +147,7 @@ export default function PaymentMethodsPage() {
       case 'today': return 'Today\'s';
       case 'week': return 'This Week\'s';
       case 'month': return 'This Month\'s';
+      case 'custom': return 'Custom Range';
       default: return 'Total';
     }
   }
@@ -161,8 +179,26 @@ export default function PaymentMethodsPage() {
                             <SelectItem value="today">Today</SelectItem>
                             <SelectItem value="week">This Week</SelectItem>
                             <SelectItem value="month">This Month</SelectItem>
+                            <SelectItem value="custom">Custom Range</SelectItem>
                         </SelectContent>
                     </Select>
+                    {timeRangePreset === 'custom' && (
+                        <div className="flex items-center gap-2">
+                            <Input 
+                                type="date"
+                                value={customStartDate}
+                                onChange={(e) => setCustomStartDate(e.target.value)}
+                                className="w-full sm:w-[150px]"
+                            />
+                            <span className="text-muted-foreground">to</span>
+                            <Input 
+                                type="date"
+                                value={customEndDate}
+                                onChange={(e) => setCustomEndDate(e.target.value)}
+                                className="w-full sm:w-[150px]"
+                            />
+                        </div>
+                    )}
                 </div>
             </div>
         </CardHeader>
