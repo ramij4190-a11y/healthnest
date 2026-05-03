@@ -284,7 +284,7 @@ export default function PatientDetailPage() {
                 <Card>
                     <CardHeader><Skeleton className="h-8 w-1/2" /></CardHeader>
                     <CardContent><Skeleton className="h-32 w-full" /></CardContent>
-                </div>
+                </Card>
             </div>
             <div className="lg:col-span-2 flex flex-col gap-6">
                 <Card>
