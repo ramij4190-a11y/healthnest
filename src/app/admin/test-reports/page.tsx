@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -28,7 +27,7 @@ import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format, parseISO } from 'date-fns';
-import { Printer, Receipt, Save, ChevronsUpDown, Check } from 'lucide-react';
+import { Printer, Receipt, ChevronsUpDown, Check } from 'lucide-react';
 import type { TestReport, Patient } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -248,17 +247,17 @@ export default function TestReportsPage() {
       <div style="display: flex; justify-content: space-around; text-align: center; margin-bottom: 40px; font-size: 14px;">
           <div style="border: 1px solid #000; padding: 10px 15px;">
               <p style="margin: 0; font-weight: bold;">FeNO < 25ppb</p>
-              <p style="margin: 5px 0 0 0;">(<20ppb in children)</p>
+              <p style="margin: 5px 0; font-weight: bold;">(<20ppb in children)</p>
               <p style="margin: 10px 0 0 0; font-size: 16px; font-weight: bold;">${report.feno_lt_25}</p>
           </div>
           <div style="border: 1px solid #000; padding: 10px 15px;">
               <p style="margin: 0; font-weight: bold;">FeNO 25-50 ppb</p>
-              <p style="margin: 5px 0 0 0;">(20-35 ppb in children)</p>
+              <p style="margin: 5px 0; font-weight: bold;">(20-35 ppb in children)</p>
               <p style="margin: 10px 0 0 0; font-size: 16px; font-weight: bold;">${report.feno_25_50}</p>
           </div>
           <div style="border: 1px solid #000; padding: 10px 15px;">
               <p style="margin: 0; font-weight: bold;">FeNO > 50ppb</p>
-              <p style="margin: 5px 0 0 0;">(>35ppb in children)</p>
+              <p style="margin: 5px 0; font-weight: bold;">(>35ppb in children)</p>
               <p style="margin: 10px 0 0 0; font-size: 16px; font-weight: bold;">${report.feno_gt_50}</p>
           </div>
       </div>
@@ -432,10 +431,7 @@ export default function TestReportsPage() {
             </CardHeader>
             <CardContent>
                 {loading ? (
-                     <div className="space-y-4">
-                        <Skeleton className="h-12 w-full" />
-                        <Skeleton className="h-20 w-full" />
-                     </div>
+                     <div className="space-y-4"><Skeleton className="h-12 w-full" /><Skeleton className="h-20 w-full" /></div>
                 ) : (
                 <Table>
                     <TableHeader>
@@ -481,5 +477,3 @@ export default function TestReportsPage() {
     </>
   );
 }
-
-    

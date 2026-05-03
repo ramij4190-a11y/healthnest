@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -25,8 +24,6 @@ import {
   Calendar,
   IndianRupee,
   BarChart2,
-  Database,
-  Download,
 } from 'lucide-react';
 import {
   ChartContainer,
@@ -42,7 +39,7 @@ import type { Appointment, Patient, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { seedDatabase } from '@/lib/seed';
 import { useToast } from "@/hooks/use-toast"
-import { format, isWithinInterval, startOfMonth, endOfMonth, startOfWeek, endOfWeek, startOfDay, endOfDay, parseISO, isToday } from 'date-fns';
+import { format, isWithinInterval, startOfMonth, endOfMonth, startOfWeek, endOfWeek, startOfDay, endOfDay, parseISO, isToday, type Interval } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type ChartTimeRange = 'month' | 'week' | 'day';
@@ -220,6 +217,9 @@ export default function AdminDashboard() {
     <div className="flex flex-col gap-6">
        <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold tracking-tight">Admin Dashboard</h1>
+        <Button onClick={handleSeedDatabase} variant="outline" disabled={isSeeding}>
+            {isSeeding ? 'Seeding...' : 'Seed Database'}
+        </Button>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
