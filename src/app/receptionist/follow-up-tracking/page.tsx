@@ -14,7 +14,7 @@ import { db } from '@/lib/firebase';
 import type { Patient, PatientReport, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { format, addDays, parse, isValid, isToday, isTomorrow } from 'date-fns';
+import { format, addDays, parse, isValid } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { CalendarCheck } from 'lucide-react';
 import {
@@ -50,6 +50,7 @@ export default function FollowUpTrackingPage() {
     const processFollowUps = () => {
         if (reports.length > 0 && patients.length > 0 && doctors.length > 0) {
             const filteredFollowUps: FollowUpInfo[] = [];
+            const targetDateStr = '2026-06-27';
 
             reports.forEach(report => {
                 if (report.followUpDays && report.submittedDate) {
@@ -61,13 +62,13 @@ export default function FollowUpTrackingPage() {
 
                     const followUpDate = addDays(submittedDate, followUpDays);
                     
-                    // Filter: Only Today or Tomorrow
-                    if (!(isToday(followUpDate) || isTomorrow(followUpDate))) return;
+                    // Filter: Specific Date and Specific Doctor
+                    if (format(followUpDate, 'yyyy-MM-dd') !== targetDateStr) return;
 
                     const patient = patients.find(p => p.id === report.patientId);
                     const doctor = doctors.find(d => d.id === report.doctorId);
 
-                    if (patient && doctor) {
+                    if (patient && doctor && doctor.name === 'DR. SOUMYADEEP GHOSH') {
                         filteredFollowUps.push({
                             patient,
                             doctor,
@@ -77,7 +78,7 @@ export default function FollowUpTrackingPage() {
                     }
                 }
             });
-            setFollowUps(filteredFollowUps.sort((a,b) => a.followUpDate.getTime() - b.followUpDate.getTime()));
+            setFollowUps(filteredFollowUps);
             setLoading(false);
         } else if (patients.length > 0 && doctors.length > 0) {
             setLoading(false);
@@ -113,9 +114,9 @@ export default function FollowUpTrackingPage() {
       <CardHeader>
         <div className="flex justify-between items-center">
           <div>
-            <CardTitle>Follow-up Tracking (Today & Tomorrow)</CardTitle>
+            <CardTitle>Follow-up Tracking: Dr. Soumyadeep Ghosh</CardTitle>
             <CardDescription>
-              Patients with a doctor-assigned follow-up due today or tomorrow based on their clinical reports.
+              Patients with follow-up due on June 27, 2026.
             </CardDescription>
           </div>
         </div>
@@ -132,7 +133,7 @@ export default function FollowUpTrackingPage() {
             <CalendarCheck className="mx-auto h-12 w-12 text-muted-foreground" />
             <h3 className="mt-4 text-lg font-semibold">No Follow-ups Found</h3>
             <p className="mt-2 text-sm text-muted-foreground">
-              There are no follow-ups scheduled for today or tomorrow.
+              No patients found for Dr. Soumyadeep Ghosh on June 27, 2026.
             </p>
           </div>
         ) : (
@@ -151,11 +152,8 @@ export default function FollowUpTrackingPage() {
                                 <span className="text-sm text-muted-foreground">{patient.phone}</span>
                             </div>
                         </div>
-                        <div className="text-sm text-muted-foreground hidden md:block">
-                            Assigned by: <span className="font-medium text-foreground">{doctor.name}</span>
-                        </div>
-                        <Badge variant={isToday(followUpDate) ? "destructive" : "default"}>
-                            {isToday(followUpDate) ? "Due Today" : "Due Tomorrow"} ({format(followUpDate, 'MMM d')})
+                        <Badge variant="outline">
+                            Due: {format(followUpDate, 'PPP')}
                         </Badge>
                     </div>
                 </AccordionTrigger>
@@ -175,8 +173,8 @@ export default function FollowUpTrackingPage() {
                             </div>
                         )}
                          {report.investigation && <p><strong>Investigation:</strong> {report.investigation}</p>}
-                         <p className="font-bold text-primary">
-                           <strong>Follow-up assigned for {report.followUpDays} days after report date.</strong>
+                         <p className="font-bold text-primary mt-2">
+                           Follow-up assigned for {report.followUpDays} days after report date.
                          </p>
                     </div>
                   </div>
