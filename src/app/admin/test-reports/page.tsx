@@ -438,7 +438,7 @@ export default function TestReportsPage() {
                         <TableRow>
                             <TableHead>Sr. No.</TableHead>
                             <TableHead>Patient</TableHead>
-                            <TableHead>Test Name</TableHead>
+                             <TableHead>Test Name</TableHead>
                             <TableHead>Date</TableHead>
                             <TableHead className="text-right">Actions</TableHead>
                         </TableRow>

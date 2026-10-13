@@ -14,7 +14,7 @@ import { db } from '@/lib/firebase';
 import type { Patient, PatientReport, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { format, addDays, parse, isValid } from 'date-fns';
+import { format, addDays, parse, isValid, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { CalendarCheck } from 'lucide-react';
 import {
@@ -50,7 +50,11 @@ export default function FollowUpTrackingPage() {
     const processFollowUps = () => {
         if (reports.length > 0 && patients.length > 0 && doctors.length > 0) {
             const filteredFollowUps: FollowUpInfo[] = [];
-            const targetDateStr = '2026-06-27';
+            
+            // Define range: Today to Today + 5 Days
+            const now = new Date();
+            const start = startOfDay(now);
+            const end = endOfDay(addDays(now, 5));
 
             reports.forEach(report => {
                 if (report.followUpDays && report.submittedDate) {
@@ -62,13 +66,13 @@ export default function FollowUpTrackingPage() {
 
                     const followUpDate = addDays(submittedDate, followUpDays);
                     
-                    // Filter: Specific Date and Specific Doctor
-                    if (format(followUpDate, 'yyyy-MM-dd') !== targetDateStr) return;
+                    // Filter: Date within range (Today to next 5 days)
+                    if (!isWithinInterval(followUpDate, { start, end })) return;
 
                     const patient = patients.find(p => p.id === report.patientId);
                     const doctor = doctors.find(d => d.id === report.doctorId);
 
-                    if (patient && doctor && doctor.name === 'DR. SOUMYADEEP GHOSH') {
+                    if (patient && doctor) {
                         filteredFollowUps.push({
                             patient,
                             doctor,
@@ -78,9 +82,14 @@ export default function FollowUpTrackingPage() {
                     }
                 }
             });
+            
+            // Sort by date ascending
+            filteredFollowUps.sort((a, b) => a.followUpDate.getTime() - b.followUpDate.getTime());
+            
             setFollowUps(filteredFollowUps);
             setLoading(false);
         } else if (patients.length > 0 && doctors.length > 0) {
+            // If no reports but other data exists
             setLoading(false);
         }
     };
@@ -114,9 +123,9 @@ export default function FollowUpTrackingPage() {
       <CardHeader>
         <div className="flex justify-between items-center">
           <div>
-            <CardTitle>Follow-up Tracking: Dr. Soumyadeep Ghosh</CardTitle>
+            <CardTitle>Follow-up Tracking</CardTitle>
             <CardDescription>
-              Patients with follow-up due on June 27, 2026.
+              Patients with a doctor-assigned follow-up due within the next 5 days.
             </CardDescription>
           </div>
         </div>
@@ -133,7 +142,7 @@ export default function FollowUpTrackingPage() {
             <CalendarCheck className="mx-auto h-12 w-12 text-muted-foreground" />
             <h3 className="mt-4 text-lg font-semibold">No Follow-ups Found</h3>
             <p className="mt-2 text-sm text-muted-foreground">
-              No patients found for Dr. Soumyadeep Ghosh on June 27, 2026.
+              No patients are scheduled for follow-ups in the next 5 days.
             </p>
           </div>
         ) : (
@@ -149,10 +158,10 @@ export default function FollowUpTrackingPage() {
                             </Avatar>
                             <div className="flex flex-col">
                                 <span className="font-semibold">{patient.name}</span>
-                                <span className="text-sm text-muted-foreground">{patient.phone}</span>
+                                <span className="text-sm text-muted-foreground">{patient.phone} | Dr. {doctor.name.replace('Dr. ', '')}</span>
                             </div>
                         </div>
-                        <Badge variant="outline">
+                        <Badge variant={followUpDate < startOfDay(new Date()) ? "destructive" : "outline"}>
                             Due: {format(followUpDate, 'PPP')}
                         </Badge>
                     </div>
