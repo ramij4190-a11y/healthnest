@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -242,6 +243,9 @@ export default function ReceptionistDashboard() {
               </TableHeader>
               <TableBody>
                 {recentAppointments.length > 0 ? recentAppointments.map((appointment, index) => {
+                  const patient = patients.find(
+                    (p) => p.id === appointment.patientId
+                  );
                   const doctor = doctors.find(
                     (d) => d.id === appointment.doctorId
                   );
@@ -249,7 +253,7 @@ export default function ReceptionistDashboard() {
                     <TableRow key={appointment.id}>
                       <TableCell>{index + 1}</TableCell>
                       <TableCell>
-                        <div className="font-medium">{appointment.patientName}</div>
+                        <div className="font-medium">{patient?.name}</div>
                         <div className="text-sm text-muted-foreground">
                           {appointment.appointmentDate}
                         </div>
