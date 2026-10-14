@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -381,19 +380,28 @@ export default function TestReportsPage() {
                                         <FormItem><FormLabel>Age</FormLabel><FormControl><Input type="number" placeholder="e.g., 35" {...field} value={field.value ?? ''} onChange={e => field.onChange(e.target.valueAsNumber)} /></FormControl><FormMessage /></FormItem>
                                     )}/>
                                     <FormField control={form.control} name="patientGender" render={({ field }) => (
-                                        <FormItem><FormLabel>Gender</FormLabel>
-                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                            <FormControl><SelectTrigger><SelectValue placeholder="Select gender" /></SelectTrigger></FormControl>
-                                            <SelectContent><SelectItem value="Male">Male</SelectItem><SelectItem value="Female">Female</SelectItem><SelectItem value="Other">Other</SelectItem></SelectContent>
-                                        </Select><FormMessage /></FormItem>
+                                        <FormItem>
+                                            <FormLabel>Gender</FormLabel>
+                                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                                <FormControl><SelectTrigger><SelectValue placeholder="Select gender" /></SelectTrigger></FormControl>
+                                                <SelectContent>
+                                                    <SelectItem value="Male">Male</SelectItem>
+                                                    <SelectItem value="Female">Female</SelectItem>
+                                                    <SelectItem value="Other">Other</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
                                     )}/>
                                 </div>
                             </>
                         )}
                         <FormField control={form.control} name="testName" render={({ field }) => (
-                            <FormItem><FormLabel>Test Name</FormLabel><FormControl><Input placeholder="e.g., FeNO" {...field} /></FormControl><FormMessage /></FormItem>)}/>
+                            <FormItem><FormLabel>Test Name</FormLabel><FormControl><Input placeholder="e.g., FeNO" {...field} /></FormControl><FormMessage /></FormItem>
+                        )}/>
                         <FormField control={form.control} name="reportDate" render={({ field }) => (
-                            <FormItem><FormLabel>Report Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)}/>
+                            <FormItem><FormLabel>Report Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
+                        )}/>
                         
                         <div className="space-y-2 pt-4">
                             <h4 className="font-medium">FeNO Results</h4>
@@ -411,7 +419,8 @@ export default function TestReportsPage() {
                         </div>
 
                         <FormField control={form.control} name="testFee" render={({ field }) => (
-                            <FormItem><FormLabel>Test Fee</FormLabel><FormControl><Input type="number" placeholder="Enter fee amount" {...field} onChange={e => field.onChange(e.target.valueAsNumber)} /></FormControl><FormMessage /></FormItem>)}/>
+                            <FormItem><FormLabel>Test Fee</FormLabel><FormControl><Input type="number" placeholder="Enter fee amount" {...field} onChange={e => field.onChange(e.target.valueAsNumber)} /></FormControl><FormMessage /></FormItem>
+                        )}/>
 
                         <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
                             <Receipt className="mr-2 h-4 w-4" />

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -21,52 +20,70 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Patient } from '@/lib/types';
+import type { Patient, PatientReport } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { Search, User } from 'lucide-react';
+import { Search, User, Pill } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 
 export default function DiseaseSearchPage() {
   const [patients, setPatients] = useState<Patient[]>([]);
+  const [reports, setReports] = useState<PatientReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const { toast } = useToast();
 
   useEffect(() => {
     setLoading(true);
-    const q = query(collection(db, 'patient'), orderBy('name'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+    
+    const unsubPatients = onSnapshot(query(collection(db, 'patient'), orderBy('name')), (snapshot) => {
       setPatients(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient)));
-      setLoading(false);
     }, (error) => {
       console.error("Error fetching patients:", error);
       toast({ title: 'Error', description: 'Could not fetch patients.', variant: 'destructive' });
-      setLoading(false);
     });
 
-    return () => unsubscribe();
+    const unsubReports = onSnapshot(collection(db, 'patientreport'), (snapshot) => {
+        setReports(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PatientReport)));
+        setLoading(false);
+    });
+
+    return () => {
+        unsubPatients();
+        unsubReports();
+    };
   }, [toast]);
 
   const filteredPatients = patients.filter(patient => {
-    const history = (patient.medicalHistory || '').toLowerCase();
     const query = searchQuery.toLowerCase();
-    return history.includes(query) || patient.name.toLowerCase().includes(query);
+    if (!query) return true;
+
+    const nameMatch = patient.name.toLowerCase().includes(query);
+    const historyMatch = (patient.medicalHistory || '').toLowerCase().includes(query);
+    
+    // Search within prescriptions
+    const patientReports = reports.filter(r => r.patientId === patient.id);
+    const prescriptionMatch = patientReports.some(report => 
+      report.prescriptions?.some(p => p.medicine.toLowerCase().includes(query))
+    );
+
+    return nameMatch || historyMatch || prescriptionMatch;
   });
 
   return (
     <div className="flex flex-col gap-6">
       <Card>
         <CardHeader>
-          <CardTitle>Disease Search</CardTitle>
+          <CardTitle>Disease & Prescription Search</CardTitle>
           <CardDescription>
-            Search and filter patients by their disease or medical history.
+            Search patients by name, medical history, or specific medicines prescribed.
           </CardDescription>
           <div className="pt-4 relative">
             <Search className="absolute left-3 top-[1.6rem] h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search by disease (e.g. Asthma, Diabetes, Hypertension) or patient name..."
+              placeholder="Search by disease, medicine (e.g. Paracetamol), or patient name..."
               className="pl-9"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -86,43 +103,66 @@ export default function DiseaseSearchPage() {
                 <TableRow>
                   <TableHead>Patient</TableHead>
                   <TableHead>Age/Gender</TableHead>
-                  <TableHead>Medical History / Disease</TableHead>
+                  <TableHead>Medical History</TableHead>
+                  <TableHead>Recent Prescriptions</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredPatients.map((patient) => (
-                  <TableRow key={patient.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar>
-                          <AvatarImage src={patient.profile_image_url} alt={patient.name} />
-                          <AvatarFallback><User /></AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <p className="font-medium">{patient.name}</p>
-                          <p className="text-xs text-muted-foreground">{patient.phone}</p>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      {patient.age}Y / {patient.gender}
-                    </TableCell>
-                    <TableCell className="max-w-[400px]">
-                      <span className="text-sm">
-                        {patient.medicalHistory || <span className="text-muted-foreground italic">No history recorded</span>}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="sm" asChild>
-                        <Link href={`/admin/patients`}>View Records</Link>
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {filteredPatients.map((patient) => {
+                    const patientReports = reports
+                        .filter(r => r.patientId === patient.id)
+                        .sort((a, b) => new Date(b.submittedDate).getTime() - new Date(a.submittedDate).getTime());
+                    
+                    const allMedicines = Array.from(new Set(
+                        patientReports.flatMap(r => r.prescriptions?.map(p => p.medicine) || [])
+                    )).slice(0, 3);
+
+                    return (
+                        <TableRow key={patient.id}>
+                            <TableCell>
+                            <div className="flex items-center gap-3">
+                                <Avatar>
+                                <AvatarImage src={patient.profile_image_url} alt={patient.name} />
+                                <AvatarFallback><User className="h-4 w-4" /></AvatarFallback>
+                                </Avatar>
+                                <div>
+                                <p className="font-medium">{patient.name}</p>
+                                <p className="text-xs text-muted-foreground">{patient.phone}</p>
+                                </div>
+                            </div>
+                            </TableCell>
+                            <TableCell>
+                            {patient.age}Y / {patient.gender}
+                            </TableCell>
+                            <TableCell className="max-w-[250px]">
+                            <span className="text-sm line-clamp-2">
+                                {patient.medicalHistory || <span className="text-muted-foreground italic">No history</span>}
+                            </span>
+                            </TableCell>
+                            <TableCell>
+                                <div className="flex flex-wrap gap-1">
+                                    {allMedicines.length > 0 ? allMedicines.map((med, idx) => (
+                                        <Badge key={idx} variant="secondary" className="text-[10px] py-0">
+                                            <Pill className="h-2 w-2 mr-1" /> {med}
+                                        </Badge>
+                                    )) : <span className="text-xs text-muted-foreground italic">No prescriptions</span>}
+                                    {patientReports.flatMap(r => r.prescriptions || []).length > 3 && (
+                                        <span className="text-[10px] text-muted-foreground">...</span>
+                                    )}
+                                </div>
+                            </TableCell>
+                            <TableCell className="text-right">
+                            <Button variant="ghost" size="sm" asChild>
+                                <Link href={`/admin/patients`}>View Records</Link>
+                            </Button>
+                            </TableCell>
+                        </TableRow>
+                    );
+                })}
                 {filteredPatients.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={4} className="h-24 text-center">
+                    <TableCell colSpan={5} className="h-24 text-center">
                       No patients found matching "{searchQuery}"
                     </TableCell>
                   </TableRow>
