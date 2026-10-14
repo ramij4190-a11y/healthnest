@@ -27,6 +27,7 @@ import {
   TestTube,
   Receipt,
   Download,
+  Search,
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import Link from 'next/link';
@@ -35,6 +36,7 @@ const menuItems = [
   { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/admin/doctors', label: 'Doctors', icon: Stethoscope },
   { href: '/admin/patients', label: 'Patients', icon: Users },
+  { href: '/admin/disease-search', label: 'Disease Search', icon: Search },
   { href: '/admin/appointments', label: 'Appointments', icon: Calendar },
   { href: '/admin/reports', label: 'Patient Reports', icon: FileText },
   { href: '/admin/test-reports', label: 'Test Reports', icon: TestTube },
