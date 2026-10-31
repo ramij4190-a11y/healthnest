@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Fragment } from 'react';
 import {
   Table,
   TableBody,
@@ -10,11 +10,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
-  } from "@/components/ui/collapsible"
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -23,7 +18,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { collection, onSnapshot, query, writeBatch, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, onSnapshot, query, writeBatch, addDoc, serverTimestamp, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Doctor, Appointment, DoctorPayment, DoctorPaymentSummary } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -55,6 +50,8 @@ export default function PaymentsPage() {
   const [customEndDate, setCustomEndDate] = useState<string>('');
   const [dateRange, setDateRange] = useState<{ start: Date; end: Date } | null>(null);
   const [paymentDateForDialog, setPaymentDateForDialog] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
+
+  const [expandedDoctorId, setExpandedDoctorId] = useState<string | null>(null);
 
   useEffect(() => {
     setLoading(true);
@@ -303,10 +300,12 @@ export default function PaymentsPage() {
 
   if (loading) {
     return (
-        <Card>
-            <CardHeader><Skeleton className="h-8 w-1/4" /><Skeleton className="h-4 w-1/2" /></CardHeader>
-            <CardContent><div className="space-y-4"><Skeleton className="h-12 w-full" /><Skeleton className="h-20 w-full" /><Skeleton className="h-20 w-full" /></div></CardContent>
-        </Card>
+        <div className="flex flex-col gap-6">
+            <Card>
+                <CardHeader><Skeleton className="h-8 w-1/4" /><Skeleton className="h-4 w-1/2" /></CardHeader>
+                <CardContent><div className="space-y-4"><Skeleton className="h-12 w-full" /><Skeleton className="h-20 w-full" /><Skeleton className="h-20 w-full" /></div></CardContent>
+            </Card>
+        </div>
     );
   }
 
@@ -437,9 +436,10 @@ export default function PaymentsPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {paymentSummaries.map((summary, index) => (
-              <Collapsible asChild key={summary.doctor.id} className='group'>
-                <>
+            {paymentSummaries.map((summary, index) => {
+              const isExpanded = expandedDoctorId === summary.doctor.id;
+              return (
+                <Fragment key={summary.doctor.id}>
                   <TableRow>
                     <TableCell>{index + 1}</TableCell>
                     <TableCell className="font-medium">{summary.doctor.name}</TableCell>
@@ -455,17 +455,19 @@ export default function PaymentsPage() {
                             Record Payment
                         </Button>
                         {summary.paymentHistory.length > 0 && (
-                            <CollapsibleTrigger asChild>
-                                <Button variant="outline" size="icon" className="h-9 w-9">
-                                    <ChevronsUpDown className="h-4 w-4" />
-                                    <span className="sr-only">Toggle History</span>
-                                </Button>
-                            </CollapsibleTrigger>
+                            <Button 
+                                variant="outline" 
+                                size="icon" 
+                                className="h-9 w-9"
+                                onClick={() => setExpandedDoctorId(isExpanded ? null : summary.doctor.id)}
+                            >
+                                <ChevronsUpDown className="h-4 w-4" />
+                                <span className="sr-only">Toggle History</span>
+                            </Button>
                         )}
                     </TableCell>
                   </TableRow>
-                  {summary.paymentHistory.length > 0 && (
-                    <CollapsibleContent asChild>
+                  {isExpanded && summary.paymentHistory.length > 0 && (
                         <TableRow>
                             <TableCell colSpan={7} className="p-0">
                                 <div className="p-4 bg-muted/50">
@@ -496,11 +498,10 @@ export default function PaymentsPage() {
                                 </div>
                             </TableCell>
                         </TableRow>
-                    </CollapsibleContent>
                   )}
-                </>
-              </Collapsible>
-            ))}
+                </Fragment>
+              )
+            })}
             {paymentSummaries.length === 0 && (
                 <TableRow>
                     <TableCell colSpan={7} className="text-center h-24">No doctor data or payments for the selected period.</TableCell>
