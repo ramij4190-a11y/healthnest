@@ -429,8 +429,7 @@ export default function TestReportsPage() {
                         </div>
 
                         <FormField control={form.control} name="testFee" render={({ field }) => (
-                            <FormItem><FormLabel>Test Fee</FormLabel><FormControl><Input type="number" placeholder="Enter fee amount" {...field} onChange={e => field.onChange(e.target.valueAsNumber)} /></FormControl><FormMessage /></FormItem>
-                        )}/>
+                            <FormItem><FormLabel>Test Fee</FormLabel><FormControl><Input type="number" placeholder="Enter fee amount" {...field} onChange={e => field.onChange(e.target.valueAsNumber)} /></FormControl><FormMessage /></FormItem>)}/>
 
                         <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
                             <Receipt className="mr-2 h-4 w-4" />

@@ -41,13 +41,33 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 type ChartTimeRange = 'month' | 'week' | 'day';
 
+interface CachedDashboardData {
+  totalPatients: number;
+  totalDoctors: number;
+  upcomingAppointments: number;
+  chartData: any[];
+  recentAppointments: any[];
+  date: string;
+}
+
 export default function ReceptionistDashboard() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
   const [chartTimeRange, setChartTimeRange] = useState<ChartTimeRange>('month');
+  const [cachedStats, setCachedStats] = useState<CachedDashboardData | null>(null);
   const { toast } = useToast();
+
+  useEffect(() => {
+    const cache = localStorage.getItem('receptionist_dashboard_cache');
+    if (cache) {
+      const parsed = JSON.parse(cache) as CachedDashboardData;
+      if (parsed.date === format(new Date(), 'yyyy-MM-dd')) {
+        setCachedStats(parsed);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     setLoading(true);
@@ -82,18 +102,47 @@ export default function ReceptionistDashboard() {
     };
   }, [toast]);
 
+  useEffect(() => {
+    if (doctors.length > 0 && appointments.length > 0 && patients.length > 0) {
+      const now = new Date();
+      const recent = appointments
+          .sort((a,b) => new Date(b.appointmentDate).getTime() - new Date(a.appointmentDate).getTime())
+          .slice(0, 5);
 
-  const totalPatients = patients.length;
-  const totalDoctors = doctors.length;
-  const upcomingAppointmentsCount = appointments.filter(
+      const newCache: CachedDashboardData = {
+        totalPatients: patients.length,
+        totalDoctors: doctors.length,
+        upcomingAppointments: appointments.filter(a => a.status === 'Pending' && new Date(a.appointmentDate) >= new Date()).length,
+        chartData: doctors.map(d => ({
+          name: d.name.replace('Dr. ', ''),
+          appointments: appointments.filter(a => a.doctorId === d.id && a.status === 'Completed' && isWithinInterval(parseISO(a.appointmentDate), { start: startOfMonth(now), end: endOfMonth(now) })).length,
+        })),
+        recentAppointments: recent.map(r => ({
+          id: r.id,
+          patientName: r.patientName,
+          appointmentDate: r.appointmentDate,
+          doctorName: doctors.find(d => d.id === r.doctorId)?.name || 'N/A',
+          status: r.status
+        })),
+        date: format(now, 'yyyy-MM-dd')
+      };
+      localStorage.setItem('receptionist_dashboard_cache', JSON.stringify(newCache));
+    }
+  }, [appointments, doctors, patients]);
+
+  const totalPatients = patients.length || cachedStats?.totalPatients || 0;
+  const totalDoctors = doctors.length || cachedStats?.totalDoctors || 0;
+  const upcomingAppointmentsCount = appointments.length ? appointments.filter(
     (a) => a.status === 'Pending' && new Date(a.appointmentDate) >= new Date()
-  ).length;
+  ).length : (cachedStats?.upcomingAppointments || 0);
   
-  const recentAppointments = appointments
-    .sort((a,b) => new Date(b.appointmentDate).getTime() - new Date(a.appointmentDate).getTime())
-    .slice(0, 5);
+  const displayRecentAppointments = appointments.length > 0 
+    ? appointments.sort((a,b) => new Date(b.appointmentDate).getTime() - new Date(a.appointmentDate).getTime()).slice(0, 5)
+    : (cachedStats?.recentAppointments || []);
 
   const getChartData = () => {
+    if (doctors.length === 0 && cachedStats) return cachedStats.chartData;
+    
     const now = new Date();
     let interval: Interval;
 
@@ -127,7 +176,7 @@ export default function ReceptionistDashboard() {
     },
   };
 
-  if (loading) {
+  if (loading && !cachedStats) {
     return (
         <div className="flex flex-col gap-6">
             <div className="flex justify-between items-center">
@@ -242,23 +291,17 @@ export default function ReceptionistDashboard() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {recentAppointments.length > 0 ? recentAppointments.map((appointment, index) => {
-                  const patient = patients.find(
-                    (p) => p.id === appointment.patientId
-                  );
-                  const doctor = doctors.find(
-                    (d) => d.id === appointment.doctorId
-                  );
+                {displayRecentAppointments.length > 0 ? displayRecentAppointments.map((appointment: any, index: number) => {
                   return (
                     <TableRow key={appointment.id}>
                       <TableCell>{index + 1}</TableCell>
                       <TableCell>
-                        <div className="font-medium">{patient?.name}</div>
+                        <div className="font-medium">{appointment.patientName}</div>
                         <div className="text-sm text-muted-foreground">
                           {appointment.appointmentDate}
                         </div>
                       </TableCell>
-                      <TableCell>{doctor?.name}</TableCell>
+                      <TableCell>{appointment.doctorName || doctors.find(d => d.id === appointment.doctorId)?.name}</TableCell>
                       <TableCell>
                         <Badge
                           variant={
