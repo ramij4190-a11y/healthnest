@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import {
@@ -20,7 +20,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Download, FileText, Printer, Eye } from 'lucide-react';
+import { Download, FileText, Printer, Eye, ChevronLeft, ChevronRight } from 'lucide-react';
 import { collection, onSnapshot, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { PatientReport, Patient, Doctor } from '@/lib/types';
@@ -37,6 +37,9 @@ export default function ReceptionistReportsPage() {
   const [filterDate, setFilterDate] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const { toast } = useToast();
+  
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 50;
 
   useEffect(() => {
     const unsubReports = onSnapshot(query(collection(db, 'patientreport')), (snapshot) => {
@@ -228,6 +231,12 @@ export default function ReceptionistReportsPage() {
     return dateMatch && searchMatch;
   }).sort((a, b) => new Date(b.submittedDate).getTime() - new Date(a.submittedDate).getTime());
 
+  const totalPages = Math.ceil(filteredReports.length / itemsPerPage);
+  const paginatedReports = filteredReports.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
 
   if (loading) {
     return (
@@ -262,16 +271,16 @@ export default function ReceptionistReportsPage() {
                  <Input
                     placeholder="Search by patient name..."
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
                     className="w-[200px]"
                 />
                 <Input
                     type="date"
                     value={filterDate}
-                    onChange={(e) => setFilterDate(e.target.value)}
+                    onChange={(e) => { setFilterDate(e.target.value); setCurrentPage(1); }}
                     className="w-[180px]"
                 />
-                <Button variant="outline" onClick={() => { setFilterDate(''); setSearchQuery(''); }}>Clear Filters</Button>
+                <Button variant="outline" onClick={() => { setFilterDate(''); setSearchQuery(''); setCurrentPage(1); }}>Clear Filters</Button>
             </div>
           </div>
         </CardHeader>
@@ -288,12 +297,13 @@ export default function ReceptionistReportsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredReports.map((report, index) => {
+              {paginatedReports.map((report, index) => {
                 const patient = patients.find((p) => p.id === report.patientId);
                 const doctor = doctors.find((d) => d.id === report.doctorId);
+                const displayIndex = ((currentPage - 1) * itemsPerPage) + index + 1;
                 return (
                   <TableRow key={report.id}>
-                    <TableCell>{index + 1}</TableCell>
+                    <TableCell>{displayIndex}</TableCell>
                     <TableCell>{report.submittedDate}</TableCell>
                     <TableCell className="font-medium">{patient?.name}</TableCell>
                     <TableCell>{doctor?.name}</TableCell>
@@ -315,13 +325,39 @@ export default function ReceptionistReportsPage() {
                   </TableRow>
                 );
               })}
-               {filteredReports.length === 0 && (
+               {paginatedReports.length === 0 && (
                  <TableRow>
                     <TableCell colSpan={6} className="text-center h-24">No reports found for this filter.</TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
+
+          {/* Pagination UI */}
+          <div className="flex items-center justify-between space-x-2 py-4">
+              <div className="text-sm text-muted-foreground">
+                  Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredReports.length)} of {filteredReports.length} entries
+              </div>
+              <div className="flex items-center space-x-2">
+                  <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                      disabled={currentPage === 1}
+                  >
+                      <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+                  </Button>
+                  <div className="text-sm font-medium">Page {currentPage} of {totalPages || 1}</div>
+                  <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+                      disabled={currentPage === totalPages || totalPages === 0}
+                  >
+                      Next <ChevronRight className="h-4 w-4 ml-1" />
+                  </Button>
+              </div>
+          </div>
         </CardContent>
       </Card>
     </>

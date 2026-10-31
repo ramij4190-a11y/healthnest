@@ -25,7 +25,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { PlusCircle, MoreHorizontal, Search } from 'lucide-react';
+import { PlusCircle, MoreHorizontal, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { collection, onSnapshot, deleteDoc, doc, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Patient, Doctor } from '@/lib/types';
@@ -52,6 +52,10 @@ export default function ReceptionistPatientsPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 50;
+
   const { toast } = useToast();
 
   const fetchAllData = () => {
@@ -106,6 +110,12 @@ export default function ReceptionistPatientsPage() {
     patient.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const totalPages = Math.ceil(filteredPatients.length / itemsPerPage);
+  const paginatedPatients = filteredPatients.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
   if (loading) {
     return (
         <Card>
@@ -145,7 +155,10 @@ export default function ReceptionistPatientsPage() {
                 placeholder="Search by patient name..."
                 className="pl-8 w-full sm:w-1/3"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
             />
         </div>
       </CardHeader>
@@ -164,13 +177,13 @@ export default function ReceptionistPatientsPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredPatients.map((patient, index) => {
+            {paginatedPatients.map((patient, index) => {
               const doctor = doctors.find(
                 (d) => d.id === patient.assignedDoctorId
               );
               return (
                 <TableRow key={patient.id}>
-                  <TableCell>{patient.uniqueId || `HNB-P${index + 1}`}</TableCell>
+                  <TableCell>{patient.uniqueId || `HNB-P${((currentPage - 1) * itemsPerPage) + index + 1}`}</TableCell>
                   <TableCell className="font-medium">
                     <div className="flex items-center gap-3">
                       <Avatar>
@@ -221,7 +234,7 @@ export default function ReceptionistPatientsPage() {
                 </TableRow>
               );
             })}
-             {filteredPatients.length === 0 && (
+             {paginatedPatients.length === 0 && (
                 <TableRow>
                     <TableCell colSpan={6} className="h-24 text-center">
                         No patients found.
@@ -230,6 +243,32 @@ export default function ReceptionistPatientsPage() {
              )}
           </TableBody>
         </Table>
+
+        {/* Pagination UI */}
+        <div className="flex items-center justify-between space-x-2 py-4">
+            <div className="text-sm text-muted-foreground">
+                Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredPatients.length)} of {filteredPatients.length} entries
+            </div>
+            <div className="flex items-center space-x-2">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                    disabled={currentPage === 1}
+                >
+                    <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+                </Button>
+                <div className="text-sm font-medium">Page {currentPage} of {totalPages || 1}</div>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+                    disabled={currentPage === totalPages || totalPages === 0}
+                >
+                    Next <ChevronRight className="h-4 w-4 ml-1" />
+                </Button>
+            </div>
+        </div>
       </CardContent>
     </Card>
       <PatientFormDialog

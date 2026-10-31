@@ -19,7 +19,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Check, X, PlusCircle, Edit, Printer, IndianRupee, FileSignature, Star } from 'lucide-react';
+import { Check, X, PlusCircle, Edit, Printer, IndianRupee, FileSignature, Star, ChevronLeft, ChevronRight } from 'lucide-react';
 import { collection, doc, onSnapshot, query, updateDoc, orderBy, writeBatch, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Appointment, Doctor, Patient, AppointmentStatus, PaymentMethod } from '@/lib/types';
@@ -53,6 +53,9 @@ export default function ReceptionistAppointmentsPage() {
   const [isVitalsOpen, setIsVitalsOpen] = useState(false);
   const [isPaymentMethodOpen, setIsPaymentMethodOpen] = useState(false);
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
+  
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 50;
 
   useEffect(() => {
     setLoading(true);
@@ -181,6 +184,11 @@ export default function ReceptionistAppointmentsPage() {
   };
   
   const filteredAppointments = getFilteredAppointments();
+  const totalPages = Math.ceil(filteredAppointments.length / itemsPerPage);
+  const paginatedAppointments = filteredAppointments.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
   
   const getBillHtmlContent = (appointment: Appointment, patient: Patient | undefined, doctor: Doctor | undefined) => {
     const billDate = format(new Date(), 'dd-MM-yyyy HH:mm');
@@ -280,7 +288,7 @@ export default function ReceptionistAppointmentsPage() {
         </div>
         <div className="pt-4 flex flex-wrap items-center gap-4">
             <h3 className="text-sm font-medium">Filter by:</h3>
-            <Select value={filter} onValueChange={(value) => setFilter(value as AppointmentStatus | 'All')}>
+            <Select value={filter} onValueChange={(value) => { setFilter(value as AppointmentStatus | 'All'); setCurrentPage(1); }}>
                 <SelectTrigger className="w-[180px]">
                     <SelectValue placeholder="Select status" />
                 </SelectTrigger>
@@ -296,10 +304,10 @@ export default function ReceptionistAppointmentsPage() {
              <Input 
                 type="date"
                 value={filterDate}
-                onChange={(e) => setFilterDate(e.target.value)}
+                onChange={(e) => { setFilterDate(e.target.value); setCurrentPage(1); }}
                 className="w-[180px]"
             />
-            <Select value={filterDoctor} onValueChange={setFilterDoctor}>
+            <Select value={filterDoctor} onValueChange={(val) => { setFilterDoctor(val); setCurrentPage(1); }}>
                 <SelectTrigger className="w-[180px]">
                     <SelectValue placeholder="Select doctor" />
                 </SelectTrigger>
@@ -310,7 +318,7 @@ export default function ReceptionistAppointmentsPage() {
                     ))}
                 </SelectContent>
             </Select>
-            <Button variant="outline" onClick={() => { setFilterDate(''); setFilter('Pending'); setFilterDoctor('All'); }}>Clear Filters</Button>
+            <Button variant="outline" onClick={() => { setFilterDate(''); setFilter('Pending'); setFilterDoctor('All'); setCurrentPage(1); }}>Clear Filters</Button>
         </div>
       </CardHeader>
       <CardContent>
@@ -339,17 +347,18 @@ export default function ReceptionistAppointmentsPage() {
                             <TableCell className="text-right"><Skeleton className="h-8 w-24 ml-auto" /></TableCell>
                         </TableRow>
                     ))
-                ) : filteredAppointments.length === 0 ? (
+                ) : paginatedAppointments.length === 0 ? (
                     <TableRow>
                         <TableCell colSpan={7} className="text-center h-24">No appointments found for this filter.</TableCell>
                     </TableRow>
                 ) : (
-                    filteredAppointments.map((appointment, index) => {
+                    paginatedAppointments.map((appointment, index) => {
                     const doctor = doctors.find((d) => d.id === appointment.doctorId);
                     const patient = patients.find((p) => p.id === appointment.patientId);
+                    const displayIndex = ((currentPage - 1) * itemsPerPage) + index + 1;
                     return (
                         <TableRow key={appointment.id}>
-                        <TableCell>{index + 1}</TableCell>
+                        <TableCell>{displayIndex}</TableCell>
                         <TableCell className="font-medium">
                             <div>{appointment.patientName}</div>
                             <div className="text-sm text-muted-foreground">{appointment.patientContact}</div>
@@ -446,6 +455,32 @@ export default function ReceptionistAppointmentsPage() {
                 )}
             </TableBody>
             </Table>
+
+            {/* Pagination UI */}
+            <div className="flex items-center justify-between space-x-2 py-4">
+                <div className="text-sm text-muted-foreground">
+                    Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredAppointments.length)} of {filteredAppointments.length} entries
+                </div>
+                <div className="flex items-center space-x-2">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                        disabled={currentPage === 1}
+                    >
+                        <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+                    </Button>
+                    <div className="text-sm font-medium">Page {currentPage} of {totalPages || 1}</div>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+                        disabled={currentPage === totalPages || totalPages === 0}
+                    >
+                        Next <ChevronRight className="h-4 w-4 ml-1" />
+                    </Button>
+                </div>
+            </div>
       </CardContent>
     </Card>
      <AppointmentFormDialog 
@@ -473,5 +508,3 @@ export default function ReceptionistAppointmentsPage() {
     </>
   );
 }
-
-    

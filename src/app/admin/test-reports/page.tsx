@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -27,7 +28,7 @@ import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format, parseISO } from 'date-fns';
-import { Printer, Receipt, ChevronsUpDown, Check } from 'lucide-react';
+import { Printer, Receipt, ChevronsUpDown, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { TestReport, Patient } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -73,6 +74,9 @@ export default function TestReportsPage() {
   const [loading, setLoading] = useState(true);
   const [isExistingPatient, setIsExistingPatient] = useState(true);
   const [popoverOpen, setPopoverOpen] = useState(false);
+  
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 50;
 
   const { toast } = useToast();
 
@@ -284,6 +288,12 @@ export default function TestReportsPage() {
     }, 250);
   }
 
+  const totalPages = Math.ceil(testReports.length / itemsPerPage);
+  const paginatedReports = testReports.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
   return (
     <>
     <div className="grid gap-6 lg:grid-cols-3">
@@ -440,6 +450,7 @@ export default function TestReportsPage() {
                 {loading ? (
                      <div className="space-y-4"><Skeleton className="h-12 w-full" /><Skeleton className="h-20 w-full" /></div>
                 ) : (
+                <>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -451,32 +462,62 @@ export default function TestReportsPage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {testReports.map((report, index) => (
-                            <TableRow key={report.id}>
-                                <TableCell>{index + 1}</TableCell>
-                                <TableCell className="font-medium">
-                                    <div>{report.patientName}</div>
-                                    <div className="text-sm text-muted-foreground">{report.patientPhone}</div>
-                                </TableCell>
-                                <TableCell>{report.testName}</TableCell>
-                                <TableCell>{report.reportDate ? format(parseISO(report.reportDate), 'dd-MM-yyyy') : 'N/A'}</TableCell>
-                                <TableCell className="text-right space-x-2">
-                                     <Button variant="outline" size="sm" onClick={() => handlePrint(getBillHtmlContent(report, report.testFee || 0, report.billNumber || 'N/A'), 'Bill')}>
-                                        <Receipt className="mr-2 h-4 w-4" /> Bill
-                                    </Button>
-                                    <Button variant="outline" size="sm" onClick={() => handlePrint(getPdfContent(report), 'Report')}>
-                                        <Printer className="mr-2 h-4 w-4" /> Print
-                                    </Button>
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                         {testReports.length === 0 && (
+                        {paginatedReports.map((report, index) => {
+                            const displayIndex = ((currentPage - 1) * itemsPerPage) + index + 1;
+                            return (
+                                <TableRow key={report.id}>
+                                    <TableCell>{displayIndex}</TableCell>
+                                    <TableCell className="font-medium">
+                                        <div>{report.patientName}</div>
+                                        <div className="text-sm text-muted-foreground">{report.patientPhone}</div>
+                                    </TableCell>
+                                    <TableCell>{report.testName}</TableCell>
+                                    <TableCell>{report.reportDate ? format(parseISO(report.reportDate), 'dd-MM-yyyy') : 'N/A'}</TableCell>
+                                    <TableCell className="text-right space-x-2">
+                                         <Button variant="outline" size="sm" onClick={() => handlePrint(getBillHtmlContent(report, report.testFee || 0, report.billNumber || 'N/A'), 'Bill')}>
+                                            <Receipt className="mr-2 h-4 w-4" /> Bill
+                                        </Button>
+                                        <Button variant="outline" size="sm" onClick={() => handlePrint(getPdfContent(report), 'Report')}>
+                                            <Printer className="mr-2 h-4 w-4" /> Print
+                                        </Button>
+                                    </TableCell>
+                                </TableRow>
+                            );
+                        })}
+                         {paginatedReports.length === 0 && (
                             <TableRow>
                                 <TableCell colSpan={5} className="text-center h-24">No test reports found.</TableCell>
                             </TableRow>
                         )}
                     </TableBody>
                 </Table>
+
+                {/* Pagination UI */}
+                <div className="flex items-center justify-between space-x-2 py-4">
+                    <div className="text-sm text-muted-foreground">
+                        Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, testReports.length)} of {testReports.length} entries
+                    </div>
+                    <div className="flex items-center space-x-2">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                            disabled={currentPage === 1}
+                        >
+                            <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+                        </Button>
+                        <div className="text-sm font-medium">Page {currentPage} of {totalPages || 1}</div>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+                            disabled={currentPage === totalPages || totalPages === 0}
+                        >
+                            Next <ChevronRight className="h-4 w-4 ml-1" />
+                        </Button>
+                    </div>
+                </div>
+                </>
                 )}
             </CardContent>
         </Card>
