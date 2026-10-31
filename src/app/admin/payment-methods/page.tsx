@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -25,8 +24,9 @@ import { useToast } from '@/hooks/use-toast';
 import { format, parseISO, startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, isValid, isWithinInterval } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { IndianRupee } from 'lucide-react';
+import { IndianRupee, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 
 type TimeRangePreset = 'today' | 'week' | 'month' | 'custom';
 
@@ -40,6 +40,9 @@ export default function PaymentMethodsPage() {
   const [customStartDate, setCustomStartDate] = useState<string>('');
   const [customEndDate, setCustomEndDate] = useState<string>('');
   const [dateRange, setDateRange] = useState<{ start: Date; end: Date } | null>(null);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 50;
 
   useEffect(() => {
     setLoading(true);
@@ -102,6 +105,7 @@ export default function PaymentMethodsPage() {
         break;
     }
     setDateRange({ start, end });
+    setCurrentPage(1);
   }, [timeRangePreset, customStartDate, customEndDate]);
   
   const getFilteredAppointments = () => {
@@ -113,6 +117,11 @@ export default function PaymentMethodsPage() {
   }
   
   const filteredAppointments = getFilteredAppointments();
+  const totalPages = Math.ceil(filteredAppointments.length / itemsPerPage);
+  const paginatedAppointments = filteredAppointments.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
 
   const getPaymentTotals = () => {
     const totals = {
@@ -267,11 +276,12 @@ export default function PaymentMethodsPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredAppointments.map((appointment, index) => {
+            {paginatedAppointments.map((appointment, index) => {
               const doctor = doctors.find(d => d.id === appointment.doctorId);
+              const displayIndex = ((currentPage - 1) * itemsPerPage) + index + 1;
               return (
                 <TableRow key={appointment.id}>
-                    <TableCell>{index + 1}</TableCell>
+                    <TableCell>{displayIndex}</TableCell>
                     <TableCell className="font-medium">{appointment.patientName}</TableCell>
                     <TableCell>{doctor?.name || 'N/A'}</TableCell>
                     <TableCell>{appointment.appointmentDate}</TableCell>
@@ -287,13 +297,39 @@ export default function PaymentMethodsPage() {
                 </TableRow>
               )
             })}
-            {filteredAppointments.length === 0 && (
+            {paginatedAppointments.length === 0 && (
                 <TableRow>
                     <TableCell colSpan={7} className="text-center h-24">No payments recorded for the selected period.</TableCell>
                 </TableRow>
             )}
           </TableBody>
         </Table>
+
+        {/* Pagination UI */}
+        <div className="flex items-center justify-between space-x-2 py-4">
+            <div className="text-sm text-muted-foreground">
+                Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredAppointments.length)} of {filteredAppointments.length} entries
+            </div>
+            <div className="flex items-center space-x-2">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                    disabled={currentPage === 1}
+                >
+                    <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+                </Button>
+                <div className="text-sm font-medium">Page {currentPage} of {totalPages || 1}</div>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+                    disabled={currentPage === totalPages || totalPages === 0}
+                >
+                    Next <ChevronRight className="h-4 w-4 ml-1" />
+                </Button>
+            </div>
+        </div>
       </CardContent>
     </Card>
     </div>
