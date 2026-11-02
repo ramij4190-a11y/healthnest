@@ -23,7 +23,7 @@ import { db } from '@/lib/firebase';
 import type { Patient, PatientReport } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { Search, User, Pill } from 'lucide-react';
+import { Search, User, Pill, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
@@ -33,6 +33,10 @@ export default function DiseaseSearchPage() {
   const [reports, setReports] = useState<PatientReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 50;
+  
   const { toast } = useToast();
 
   useEffect(() => {
@@ -57,20 +61,31 @@ export default function DiseaseSearchPage() {
   }, [toast]);
 
   const filteredPatients = patients.filter(patient => {
-    const query = searchQuery.toLowerCase();
-    if (!query) return true;
+    const queryStr = searchQuery.toLowerCase();
+    if (!queryStr) return true;
 
-    const nameMatch = patient.name.toLowerCase().includes(query);
-    const historyMatch = (patient.medicalHistory || '').toLowerCase().includes(query);
+    const nameMatch = patient.name.toLowerCase().includes(queryStr);
+    const historyMatch = (patient.medicalHistory || '').toLowerCase().includes(queryStr);
     
     // Search within prescriptions
     const patientReports = reports.filter(r => r.patientId === patient.id);
     const prescriptionMatch = patientReports.some(report => 
-      report.prescriptions?.some(p => p.medicine.toLowerCase().includes(query))
+      report.prescriptions?.some(p => p.medicine.toLowerCase().includes(queryStr))
     );
 
     return nameMatch || historyMatch || prescriptionMatch;
   });
+
+  const totalPages = Math.ceil(filteredPatients.length / itemsPerPage);
+  const paginatedPatients = filteredPatients.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
+  const handleSearchChange = (val: string) => {
+      setSearchQuery(val);
+      setCurrentPage(1);
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -86,7 +101,7 @@ export default function DiseaseSearchPage() {
               placeholder="Search by disease, medicine (e.g. Paracetamol), or patient name..."
               className="pl-9"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => handleSearchChange(e.target.value)}
             />
           </div>
         </CardHeader>
@@ -98,6 +113,7 @@ export default function DiseaseSearchPage() {
               <Skeleton className="h-20 w-full" />
             </div>
           ) : (
+            <>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -109,7 +125,7 @@ export default function DiseaseSearchPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredPatients.map((patient) => {
+                {paginatedPatients.map((patient) => {
                     const patientReports = reports
                         .filter(r => r.patientId === patient.id)
                         .sort((a, b) => new Date(b.submittedDate).getTime() - new Date(a.submittedDate).getTime());
@@ -160,7 +176,7 @@ export default function DiseaseSearchPage() {
                         </TableRow>
                     );
                 })}
-                {filteredPatients.length === 0 && (
+                {paginatedPatients.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={5} className="h-24 text-center">
                       No patients found matching "{searchQuery}"
@@ -169,6 +185,33 @@ export default function DiseaseSearchPage() {
                 )}
               </TableBody>
             </Table>
+
+             {/* Pagination UI */}
+             <div className="flex items-center justify-between space-x-2 py-4">
+                <div className="text-sm text-muted-foreground">
+                    Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredPatients.length)} of {filteredPatients.length} entries
+                </div>
+                <div className="flex items-center space-x-2">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                        disabled={currentPage === 1}
+                    >
+                        <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+                    </Button>
+                    <div className="text-sm font-medium">Page {currentPage} of {totalPages || 1}</div>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+                        disabled={currentPage === totalPages || totalPages === 0}
+                    >
+                        Next <ChevronRight className="h-4 w-4 ml-1" />
+                    </Button>
+                </div>
+            </div>
+            </>
           )}
         </CardContent>
       </Card>
