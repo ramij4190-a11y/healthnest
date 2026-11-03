@@ -32,7 +32,8 @@ export default function DiseaseSearchPage() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [reports, setReports] = useState<PatientReport[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchInputValue, setSearchInputValue] = useState('');
+  const [appliedSearchQuery, setAppliedSearchQuery] = useState('');
   
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 50;
@@ -60,8 +61,13 @@ export default function DiseaseSearchPage() {
     };
   }, [toast]);
 
+  const handleSearchClick = () => {
+      setAppliedSearchQuery(searchInputValue);
+      setCurrentPage(1);
+  };
+
   const filteredPatients = patients.filter(patient => {
-    const queryStr = searchQuery.toLowerCase().trim();
+    const queryStr = appliedSearchQuery.toLowerCase().trim();
     if (!queryStr) return true;
 
     // 1. Search in patient profile
@@ -96,11 +102,6 @@ export default function DiseaseSearchPage() {
     currentPage * itemsPerPage
   );
 
-  const handleSearchChange = (val: string) => {
-      setSearchQuery(val);
-      setCurrentPage(1);
-  };
-
   return (
     <div className="flex flex-col gap-6">
       <Card>
@@ -109,14 +110,18 @@ export default function DiseaseSearchPage() {
           <CardDescription>
             Search through all patient reports for specific diseases (e.g., Post TB, COPD, Asthma) or medicines.
           </CardDescription>
-          <div className="pt-4 relative">
-            <Search className="absolute left-3 top-[1.6rem] h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search by disease (COPD, T2DM, Post TB...), medicine, or name..."
-              className="pl-9"
-              value={searchQuery}
-              onChange={(e) => handleSearchChange(e.target.value)}
-            />
+          <div className="pt-4 flex gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Type disease (COPD, T2DM...), medicine, or name..."
+                className="pl-9"
+                value={searchInputValue}
+                onChange={(e) => setSearchInputValue(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSearchClick()}
+              />
+            </div>
+            <Button onClick={handleSearchClick}>Search</Button>
           </div>
         </CardHeader>
         <CardContent>
