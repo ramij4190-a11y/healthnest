@@ -1,4 +1,3 @@
-
 'use client';
 
 import { usePathname } from 'next/navigation';
@@ -16,6 +15,7 @@ import {
   Calendar,
   DollarSign,
   Settings,
+  Search,
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import Link from 'next/link';
@@ -23,6 +23,7 @@ import Link from 'next/link';
 const menuItems = [
   { href: '/doctor/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/doctor/patients', label: 'My Patients', icon: Users },
+  { href: '/doctor/disease-search', label: 'Disease Search', icon: Search },
   { href: '/doctor/appointments', label: 'My Appointments', icon: Calendar },
   { href: '/doctor/earnings', label: 'My Earnings', icon: DollarSign },
 ];

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -242,7 +241,6 @@ export default function PatientsPage() {
           </TableBody>
         </Table>
 
-        {/* Pagination UI */}
         <div className="flex items-center justify-between space-x-2 py-4">
             <div className="text-sm text-muted-foreground">
                 Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredPatients.length)} of {filteredPatients.length} entries

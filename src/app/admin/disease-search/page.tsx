@@ -61,19 +61,33 @@ export default function DiseaseSearchPage() {
   }, [toast]);
 
   const filteredPatients = patients.filter(patient => {
-    const queryStr = searchQuery.toLowerCase();
+    const queryStr = searchQuery.toLowerCase().trim();
     if (!queryStr) return true;
 
+    // 1. Search in patient profile
     const nameMatch = patient.name.toLowerCase().includes(queryStr);
-    const historyMatch = (patient.medicalHistory || '').toLowerCase().includes(queryStr);
-    
-    // Search within prescriptions
-    const patientReports = reports.filter(r => r.patientId === patient.id);
-    const prescriptionMatch = patientReports.some(report => 
-      report.prescriptions?.some(p => p.medicine.toLowerCase().includes(queryStr))
-    );
+    const baseHistoryMatch = (patient.medicalHistory || '').toLowerCase().includes(queryStr);
+    const phoneMatch = (patient.phone || '').toLowerCase().includes(queryStr);
+    const uniqueIdMatch = (patient.uniqueId || '').toLowerCase().includes(queryStr);
 
-    return nameMatch || historyMatch || prescriptionMatch;
+    if (nameMatch || baseHistoryMatch || phoneMatch || uniqueIdMatch) return true;
+
+    // 2. Deep search in all reports for this patient
+    const patientReports = reports.filter(r => r.patientId === patient.id);
+    const reportMatch = patientReports.some(report => {
+        const titleMatch = (report.title || '').toLowerCase().includes(queryStr);
+        const complaintMatch = (report.chiefComplaint || '').toLowerCase().includes(queryStr);
+        const reportHistoryMatch = (report.complaintNextPastHistory || '').toLowerCase().includes(queryStr);
+        const investigationMatch = (report.investigation || '').toLowerCase().includes(queryStr);
+        const prescriptionMatch = report.prescriptions?.some(p => 
+            p.medicine.toLowerCase().includes(queryStr) || 
+            (p.note || '').toLowerCase().includes(queryStr)
+        );
+        
+        return titleMatch || complaintMatch || reportHistoryMatch || investigationMatch || prescriptionMatch;
+    });
+
+    return reportMatch;
   });
 
   const totalPages = Math.ceil(filteredPatients.length / itemsPerPage);
@@ -91,14 +105,14 @@ export default function DiseaseSearchPage() {
     <div className="flex flex-col gap-6">
       <Card>
         <CardHeader>
-          <CardTitle>Disease & Prescription Search</CardTitle>
+          <CardTitle>Disease & Prescription Deep Search</CardTitle>
           <CardDescription>
-            Search patients by name, medical history, or specific medicines prescribed.
+            Search through all patient reports for specific diseases (e.g., Post TB, COPD, Asthma) or medicines.
           </CardDescription>
           <div className="pt-4 relative">
             <Search className="absolute left-3 top-[1.6rem] h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search by disease, medicine (e.g. Paracetamol), or patient name..."
+              placeholder="Search by disease (COPD, T2DM, Post TB...), medicine, or name..."
               className="pl-9"
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
@@ -119,8 +133,8 @@ export default function DiseaseSearchPage() {
                 <TableRow>
                   <TableHead>Patient</TableHead>
                   <TableHead>Age/Gender</TableHead>
-                  <TableHead>Medical History</TableHead>
-                  <TableHead>Recent Prescriptions</TableHead>
+                  <TableHead>Medical History Summary</TableHead>
+                  <TableHead>Common Prescriptions</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -151,10 +165,22 @@ export default function DiseaseSearchPage() {
                             <TableCell>
                             {patient.age}Y / {patient.gender}
                             </TableCell>
-                            <TableCell className="max-w-[250px]">
-                            <span className="text-sm line-clamp-2">
-                                {patient.medicalHistory || <span className="text-muted-foreground italic">No history</span>}
-                            </span>
+                            <TableCell className="max-w-[300px]">
+                                <div className="space-y-1">
+                                    <span className="text-sm line-clamp-1 block">
+                                        <strong>Base:</strong> {patient.medicalHistory || 'None'}
+                                    </span>
+                                    {patientReports.length > 0 && (
+                                        <div className="flex flex-wrap gap-1">
+                                            {patientReports.slice(0, 2).map((r, i) => (
+                                                <Badge key={i} variant="outline" className="text-[10px] bg-primary/5">
+                                                    {r.title}
+                                                </Badge>
+                                            ))}
+                                            {patientReports.length > 2 && <span className="text-[10px] text-muted-foreground">...</span>}
+                                        </div>
+                                    )}
+                                </div>
                             </TableCell>
                             <TableCell>
                                 <div className="flex flex-wrap gap-1">
@@ -162,10 +188,7 @@ export default function DiseaseSearchPage() {
                                         <Badge key={idx} variant="secondary" className="text-[10px] py-0">
                                             <Pill className="h-2 w-2 mr-1" /> {med}
                                         </Badge>
-                                    )) : <span className="text-xs text-muted-foreground italic">No prescriptions</span>}
-                                    {patientReports.flatMap(r => r.prescriptions || []).length > 3 && (
-                                        <span className="text-[10px] text-muted-foreground">...</span>
-                                    )}
+                                    )) : <span className="text-xs text-muted-foreground italic">No medicines recorded</span>}
                                 </div>
                             </TableCell>
                             <TableCell className="text-right">
@@ -178,15 +201,14 @@ export default function DiseaseSearchPage() {
                 })}
                 {paginatedPatients.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
-                      No patients found matching "{searchQuery}"
+                    <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
+                      No patients found matching your search criteria.
                     </TableCell>
                   </TableRow>
                 )}
               </TableBody>
             </Table>
 
-             {/* Pagination UI */}
              <div className="flex items-center justify-between space-x-2 py-4">
                 <div className="text-sm text-muted-foreground">
                     Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredPatients.length)} of {filteredPatients.length} entries

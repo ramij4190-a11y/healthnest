@@ -1,4 +1,3 @@
-
 'use client';
 
 import { usePathname } from 'next/navigation';
@@ -25,6 +24,7 @@ import {
   Receipt,
   CalendarCheck,
   Download,
+  Search,
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import Link from 'next/link';
@@ -33,6 +33,7 @@ const menuItems = [
   { href: '/receptionist/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/receptionist/doctors', label: 'Doctors', icon: Stethoscope },
   { href: '/receptionist/patients', label: 'Patients', icon: Users },
+  { href: '/receptionist/disease-search', label: 'Disease Search', icon: Search },
   { href: '/receptionist/appointments', label: 'Appointments', icon: Calendar },
   { href: '/receptionist/reports', label: 'Patient Reports', icon: FileText },
   { href: '/receptionist/test-reports', label: 'Test Reports', icon: TestTube },
