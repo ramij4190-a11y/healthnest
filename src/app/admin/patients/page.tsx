@@ -265,8 +265,7 @@ export default function PatientsPage() {
                 </Button>
             </div>
         </div>
-      </CardHeader>
-      <CardContent />
+      </CardContent>
     </Card>
       <PatientFormDialog
         isOpen={isFormOpen}
