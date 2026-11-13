@@ -132,7 +132,7 @@ export default function PaymentMethodsPage() {
              transactions.push({
                 id: b.id,
                 name: b.patientName,
-                type: 'FeNO Bill',
+                type: b.serviceType ? `${b.serviceType} Bill` : 'FeNO Bill',
                 date: format(d, 'yyyy-MM-dd'),
                 method: b.paymentMode,
                 amount: b.amount || 0,
@@ -185,7 +185,7 @@ export default function PaymentMethodsPage() {
             <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
                 <div>
                     <CardTitle>Unified Transaction Summary</CardTitle>
-                    <CardDescription>Includes Appointments, FeNO, and Allergy Bills.</CardDescription>
+                    <CardDescription>Includes Appointments, FeNO, ECG, and Allergy Bills.</CardDescription>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <Select value={timeRangePreset} onValueChange={(value) => setTimeRangePreset(value as TimeRangePreset)}>

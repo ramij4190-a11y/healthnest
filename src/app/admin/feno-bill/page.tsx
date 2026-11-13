@@ -39,6 +39,7 @@ const fenoBillSchema = z.object({
   patientGender: z.enum(['Male', 'Female', 'Other']),
   paymentMode: z.enum(['Cash', 'UPI', 'Card']),
   amount: z.coerce.number().min(0, 'Amount must be positive.'),
+  serviceType: z.enum(['FeNO', 'ECG']),
 });
 
 type FenoBillFormValues = z.infer<typeof fenoBillSchema>;
@@ -61,6 +62,7 @@ export default function FenoBillPage() {
       patientGender: 'Male',
       paymentMode: 'UPI',
       amount: 0,
+      serviceType: 'FeNO',
     },
   });
 
@@ -93,6 +95,9 @@ export default function FenoBillPage() {
     const billDate = format(new Date(), 'dd/MM/yy, hh:mm a');
     const amountFormatted = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(billData.amount);
     
+    const serviceName = billData.serviceType === 'ECG' ? 'ECG' : 'FeNO';
+    const serviceDescription = billData.serviceType === 'ECG' ? 'ECG (Electrocardiogram) Test' : 'FeNO (Fractional exhaled Nitric Oxide) Test';
+
     return `
       <div style="font-family: Arial, sans-serif; color: black; width: 210mm; min-height: 297mm; margin: auto; padding: 20px; background: white;">
         <div style="text-align: center; margin-bottom: 20px;">
@@ -100,7 +105,7 @@ export default function FenoBillPage() {
           <p style="font-size: 11px; margin: 5px 0;">123 Clinic Road, Bardhaman, West Bengal - 713101</p>
           <p style="font-size: 11px; margin: 0;">Contact: +91 8927026960 | Email: info@healthnest.com</p>
         </div>
-        <h2 style="text-align: center; font-size: 18px; font-weight: bold; margin-bottom: 20px; text-decoration: underline;">FE NO TEST RECEIPT</h2>
+        <h2 style="text-align: center; font-size: 18px; font-weight: bold; margin-bottom: 20px; text-decoration: underline;">${serviceName} TEST RECEIPT</h2>
         
         <table style="width: 100%; font-size: 13px; margin-bottom: 20px; border-collapse: collapse;">
           <tr>
@@ -126,7 +131,7 @@ export default function FenoBillPage() {
           </thead>
           <tbody>
             <tr>
-              <td style="padding: 15px 10px; border: 1px solid #ddd;">FeNO (Fractional exhaled Nitric Oxide) Test</td>
+              <td style="padding: 15px 10px; border: 1px solid #ddd;">${serviceDescription}</td>
               <td style="padding: 15px 10px; border: 1px solid #ddd; text-align: right; font-weight: bold;">${amountFormatted}</td>
             </tr>
           </tbody>
@@ -152,7 +157,8 @@ export default function FenoBillPage() {
         const billRef = doc(collection(db, 'feno_bills'));
 
         const allDocs = await getDocs(collection(db, 'feno_bills'));
-        const receiptNo = `HNB-FENO-${new Date().getFullYear()}-${(allDocs.size + 1).toString().padStart(4, '0')}`;
+        const prefix = data.serviceType === 'ECG' ? 'ECG' : 'FENO';
+        const receiptNo = `HNB-${prefix}-${new Date().getFullYear()}-${(allDocs.size + 1).toString().padStart(4, '0')}`;
         
         const dbData = {
           ...data,
@@ -166,7 +172,7 @@ export default function FenoBillPage() {
 
         handlePrint(getBillHtmlContent(dbData as any));
 
-        toast({ title: 'Success!', description: 'FeNO bill has been saved.' });
+        toast({ title: 'Success!', description: `${data.serviceType} bill has been saved.` });
         form.reset({
              patientName: '',
              patientPhone: '',
@@ -174,6 +180,7 @@ export default function FenoBillPage() {
              patientGender: 'Male',
              paymentMode: 'UPI',
              amount: 0,
+             serviceType: data.serviceType,
         });
 
     } catch (error) {
@@ -188,7 +195,7 @@ export default function FenoBillPage() {
         toast({ title: 'Error', description: 'Please allow pop-ups to print.', variant: 'destructive' });
         return;
     }
-    printWindow.document.write(`<html><head><title>Print FeNO Bill</title>`);
+    printWindow.document.write(`<html><head><title>Print Receipt</title>`);
     printWindow.document.write('<style>@media print { body { -webkit-print-color-adjust: exact; } @page { size: A4; margin: 0; } }</style>');
     printWindow.document.write('</head><body>');
     printWindow.document.write(content);
@@ -206,12 +213,25 @@ export default function FenoBillPage() {
     <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-1">
             <CardHeader>
-                <CardTitle>Create FeNO Bill</CardTitle>
-                <CardDescription>Generate a quick bill for FeNO testing.</CardDescription>
+                <CardTitle>Create Test Bill</CardTitle>
+                <CardDescription>Generate a quick bill for FeNO or ECG testing.</CardDescription>
             </CardHeader>
             <CardContent>
                  <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmitAndPrint)} className="space-y-4">
+                         <FormField control={form.control} name="serviceType" render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Service Type</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <FormControl><SelectTrigger><SelectValue placeholder="Select service" /></SelectTrigger></FormControl>
+                                    <SelectContent>
+                                        <SelectItem value="FeNO">FeNO Report</SelectItem>
+                                        <SelectItem value="ECG">ECG Report</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                            </FormItem>
+                        )}/>
                         <FormField control={form.control} name="patientName" render={({ field }) => (
                             <FormItem><FormLabel>Patient Name</FormLabel><FormControl><Input placeholder="e.g., John Doe" {...field} /></FormControl><FormMessage /></FormItem>
                         )}/>
@@ -268,7 +288,7 @@ export default function FenoBillPage() {
             <CardHeader>
                 <div className="flex justify-between items-center">
                     <div>
-                        <CardTitle>FeNO Bill Log</CardTitle>
+                        <CardTitle>Bill Log</CardTitle>
                         <CardDescription>Recent test payments.</CardDescription>
                     </div>
                     <div className="flex items-center gap-2">
@@ -292,6 +312,7 @@ export default function FenoBillPage() {
                         <TableRow>
                             <TableHead>Receipt No.</TableHead>
                             <TableHead>Patient</TableHead>
+                            <TableHead>Service</TableHead>
                             <TableHead>Date</TableHead>
                              <TableHead>Method</TableHead>
                             <TableHead className="text-right">Amount</TableHead>
@@ -301,14 +322,19 @@ export default function FenoBillPage() {
                     <TableBody>
                         {paginatedBills.map((bill) => (
                             <TableRow key={bill.id}>
-                                <TableCell className="font-medium">{bill.receiptNo}</TableCell>
+                                <TableCell className="font-medium text-xs">{bill.receiptNo}</TableCell>
                                 <TableCell>
-                                    <div>{bill.patientName}</div>
+                                    <div className="text-sm">{bill.patientName}</div>
                                     <div className="text-xs text-muted-foreground">{bill.patientPhone}</div>
                                 </TableCell>
-                                <TableCell>{bill.billDate ? format(bill.billDate.toDate(), 'dd-MM-yyyy') : 'N/A'}</TableCell>
-                                <TableCell>{bill.paymentMode}</TableCell>
-                                <TableCell className="text-right">{bill.amount.toFixed(2)}</TableCell>
+                                <TableCell>
+                                     <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+                                        {bill.serviceType || 'FeNO'}
+                                     </span>
+                                </TableCell>
+                                <TableCell className="text-xs">{bill.billDate ? format(bill.billDate.toDate(), 'dd-MM-yyyy') : 'N/A'}</TableCell>
+                                <TableCell className="text-xs">{bill.paymentMode}</TableCell>
+                                <TableCell className="text-right font-semibold">{bill.amount.toFixed(2)}</TableCell>
                                 <TableCell className="text-right space-x-2">
                                     <Button variant="outline" size="sm" onClick={() => handlePrint(getBillHtmlContent(bill))}>
                                         <Printer className="mr-2 h-4 w-4" /> Print
@@ -317,7 +343,7 @@ export default function FenoBillPage() {
                             </TableRow>
                         ))}
                          {paginatedBills.length === 0 && (
-                            <TableRow><TableCell colSpan={6} className="text-center h-24">No bills found for this date.</TableCell></TableRow>
+                            <TableRow><TableCell colSpan={7} className="text-center h-24">No bills found for this date.</TableCell></TableRow>
                         )}
                     </TableBody>
                 </Table>

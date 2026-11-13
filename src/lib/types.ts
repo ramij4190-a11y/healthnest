@@ -123,6 +123,7 @@ export type FenoBill = {
   amount: number;
   billDate: any; // serverTimestamp
   createdAt: any;
+  serviceType: 'FeNO' | 'ECG';
 };
 
 export type DoctorPayment = {
