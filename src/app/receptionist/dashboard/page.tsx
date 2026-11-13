@@ -62,9 +62,13 @@ export default function ReceptionistDashboard() {
   useEffect(() => {
     const cache = localStorage.getItem('receptionist_dashboard_cache');
     if (cache) {
-      const parsed = JSON.parse(cache) as CachedDashboardData;
-      if (parsed.date === format(new Date(), 'yyyy-MM-dd')) {
-        setCachedStats(parsed);
+      try {
+        const parsed = JSON.parse(cache) as CachedDashboardData;
+        if (parsed.date === format(new Date(), 'yyyy-MM-dd')) {
+          setCachedStats(parsed);
+        }
+      } catch (e) {
+        console.error("Cache parsing error", e);
       }
     }
   }, []);
@@ -74,16 +78,10 @@ export default function ReceptionistDashboard() {
 
     const unsubAppointments = onSnapshot(query(collection(db, 'appointment')), (snapshot) => {
         setAppointments(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment)));
-    }, (error) => {
-        console.error("Error fetching appointments:", error);
-        toast({ title: "Error", description: "Could not fetch appointments.", variant: "destructive" });
     });
 
     const unsubPatients = onSnapshot(query(collection(db, 'patient')), (snapshot) => {
         setPatients(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient)));
-    }, (error) => {
-        console.error("Error fetching patients:", error);
-        toast({ title: "Error", description: "Could not fetch patients.", variant: "destructive" });
     });
 
     const unsubDoctors = onSnapshot(query(collection(db, 'doctor')), (snapshot) => {
@@ -91,7 +89,6 @@ export default function ReceptionistDashboard() {
         setLoading(false);
     }, (error) => {
         console.error("Error fetching doctors:", error);
-        toast({ title: "Error", description: "Could not fetch doctors.", variant: "destructive" });
         setLoading(false);
     });
 
@@ -100,7 +97,7 @@ export default function ReceptionistDashboard() {
       unsubPatients();
       unsubDoctors();
     };
-  }, [toast]);
+  }, []);
 
   useEffect(() => {
     if (doctors.length > 0 && appointments.length > 0 && patients.length > 0) {
@@ -188,8 +185,14 @@ export default function ReceptionistDashboard() {
                 <Card><CardHeader><Skeleton className="h-5 w-3/4" /></CardHeader><CardContent><Skeleton className="h-8 w-1/2" /></CardContent></Card>
             </div>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-                <Card className="lg:col-span-4"><CardHeader><Skeleton className="h-8 w-1/3" /></CardHeader><CardContent><Skeleton className="h-[300px] w-full" /></CardContent></Card>
-                <Card className="lg:col-span-3"><CardHeader><Skeleton className="h-8 w-1/3" /></CardHeader><CardContent><Skeleton className="h-[300px] w-full" /></CardContent></Card>
+                <Card className="lg:col-span-4">
+                  <CardHeader><Skeleton className="h-8 w-1/3" /></CardHeader>
+                  <CardContent><Skeleton className="h-[300px] w-full" /></CardContent>
+                </Card>
+                <Card className="lg:col-span-3">
+                  <CardHeader><Skeleton className="h-8 w-1/3" /></CardHeader>
+                  <CardContent><Skeleton className="h-[300px] w-full" /></CardContent>
+                </Card>
             </div>
         </div>
     )
@@ -209,7 +212,6 @@ export default function ReceptionistDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{totalPatients}</div>
-            <p className="text-xs text-muted-foreground">{totalPatients > 0 ? '+2 from last month' : 'No data'}</p>
           </CardContent>
         </Card>
         <Card>
@@ -219,21 +221,15 @@ export default function ReceptionistDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{totalDoctors}</div>
-            <p className="text-xs text-muted-foreground">
-              {totalDoctors > 0 ? '+1 from last quarter' : 'No data'}
-            </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Upcoming Appointments
-            </CardTitle>
+            <CardTitle className="text-sm font-medium">Upcoming Appointments</CardTitle>
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{upcomingAppointmentsCount}</div>
-            <p className="text-xs text-muted-foreground">{upcomingAppointmentsCount > 0 ? '+5 this week' : 'No upcoming'}</p>
           </CardContent>
         </Card>
       </div>
@@ -276,43 +272,27 @@ export default function ReceptionistDashboard() {
         <Card className="lg:col-span-3">
           <CardHeader>
             <CardTitle>Recent Appointments</CardTitle>
-            <CardDescription>
-              A quick look at the most recent appointments.
-            </CardDescription>
           </CardHeader>
           <CardContent>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Sr. No.</TableHead>
                   <TableHead>Patient</TableHead>
                   <TableHead>Doctor</TableHead>
                   <TableHead>Status</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {displayRecentAppointments.length > 0 ? displayRecentAppointments.map((appointment: any, index: number) => {
+                {displayRecentAppointments.length > 0 ? displayRecentAppointments.map((appointment: any) => {
                   return (
                     <TableRow key={appointment.id}>
-                      <TableCell>{index + 1}</TableCell>
                       <TableCell>
                         <div className="font-medium">{appointment.patientName}</div>
-                        <div className="text-sm text-muted-foreground">
-                          {appointment.appointmentDate}
-                        </div>
+                        <div className="text-xs text-muted-foreground">{appointment.appointmentDate}</div>
                       </TableCell>
-                      <TableCell>{appointment.doctorName || doctors.find(d => d.id === appointment.doctorId)?.name}</TableCell>
+                      <TableCell>{appointment.doctorName || 'N/A'}</TableCell>
                       <TableCell>
-                        <Badge
-                          variant={
-                            appointment.status === 'Completed'
-                              ? 'default'
-                              : appointment.status === 'Pending'
-                              ? 'secondary'
-                              : 'destructive'
-                          }
-                          className={appointment.status === 'Completed' ? 'bg-green-500/80 text-white' : ''}
-                        >
+                        <Badge variant={appointment.status === 'Completed' ? 'default' : 'secondary'}>
                           {appointment.status}
                         </Badge>
                       </TableCell>
@@ -320,7 +300,7 @@ export default function ReceptionistDashboard() {
                   );
                 }) : (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-center">No recent appointments.</TableCell>
+                    <TableCell colSpan={3} className="text-center">No recent appointments.</TableCell>
                   </TableRow>
                 )}
               </TableBody>

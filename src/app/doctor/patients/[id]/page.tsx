@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -81,11 +82,6 @@ export default function PatientDetailPage() {
       }
     } catch (error) {
       console.error("Error fetching patient data:", error);
-      toast({
-        title: 'Error',
-        description: 'Failed to fetch patient data.',
-        variant: 'destructive',
-      });
       notFound();
     } finally {
       setLoading(false);
@@ -95,7 +91,7 @@ export default function PatientDetailPage() {
 
   useEffect(() => {
     fetchPatientData();
-  }, [patientId, toast]);
+  }, [patientId]);
 
   const handleCreateReportClick = () => {
     setSelectedReport(null);
