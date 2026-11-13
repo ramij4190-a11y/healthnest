@@ -1,5 +1,4 @@
 
-
 export type Prescription = {
   medicine: string;
   dose: string;
@@ -111,6 +110,19 @@ export type TestReport = {
     createdAt: any;
     billNumber?: string;
     testFee?: number;
+};
+
+export type FenoBill = {
+  id: string;
+  receiptNo: string;
+  patientName: string;
+  patientPhone: string;
+  patientAge: number;
+  patientGender: 'Male' | 'Female' | 'Other';
+  paymentMode: 'Cash' | 'UPI' | 'Card';
+  amount: number;
+  billDate: any; // serverTimestamp
+  createdAt: any;
 };
 
 export type DoctorPayment = {

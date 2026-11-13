@@ -41,6 +41,7 @@ const menuItems = [
   { href: '/admin/reports', label: 'Patient Reports', icon: FileText },
   { href: '/admin/test-reports', label: 'Test Reports', icon: TestTube },
   { href: '/admin/allergy-bill', label: 'Allergy Bill', icon: Receipt },
+  { href: '/admin/feno-bill', label: 'FeNO Bill', icon: Receipt },
   { href: '/admin/payments', label: 'Payments', icon: DollarSign },
   { href: '/admin/payment-methods', label: 'Payment Methods', icon: CreditCard },
   { href: '/admin/clinic-performance', label: 'Clinic Performance', icon: LineChart },

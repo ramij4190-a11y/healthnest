@@ -1,3 +1,4 @@
+
 'use client';
 
 import { usePathname } from 'next/navigation';
@@ -38,6 +39,7 @@ const menuItems = [
   { href: '/receptionist/reports', label: 'Patient Reports', icon: FileText },
   { href: '/receptionist/test-reports', label: 'Test Reports', icon: TestTube },
   { href: '/receptionist/allergy-bill', label: 'Allergy Bill', icon: Receipt },
+  { href: '/receptionist/feno-bill', label: 'FeNO Bill', icon: Receipt },
   { href: '/receptionist/payments', label: 'Payments', icon: DollarSign },
   { href: '/receptionist/payment-methods', label: 'Payment Methods', icon: CreditCard },
   { href: '/receptionist/datastore', label: 'Data Store', icon: Database },
