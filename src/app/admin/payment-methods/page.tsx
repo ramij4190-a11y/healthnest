@@ -197,6 +197,23 @@ export default function PaymentMethodsPage() {
                             <SelectItem value="custom">Custom</SelectItem>
                         </SelectContent>
                     </Select>
+                    {timeRangePreset === 'custom' && (
+                        <>
+                            <Input 
+                                type="date"
+                                value={customStartDate}
+                                onChange={(e) => setCustomStartDate(e.target.value)}
+                                className="w-full sm:w-[150px]"
+                            />
+                            <span className="text-muted-foreground">to</span>
+                            <Input 
+                                type="date"
+                                value={customEndDate}
+                                onChange={(e) => setCustomEndDate(e.target.value)}
+                                className="w-full sm:w-[150px]"
+                            />
+                        </>
+                    )}
                 </div>
             </div>
         </CardHeader>
@@ -231,13 +248,18 @@ export default function PaymentMethodsPage() {
                     <TableCell className="text-right font-bold text-green-600">{formatCurrency(t.amount)}</TableCell>
                 </TableRow>
             ))}
+            {paginatedTransactions.length === 0 && (
+                <TableRow>
+                    <TableCell colSpan={5} className="text-center h-24">No transactions found for the selected range.</TableCell>
+                </TableRow>
+            )}
           </TableBody>
         </Table>
         <div className="flex items-center justify-between py-4">
-            <div className="text-sm text-muted-foreground">Page {currentPage} of {totalPages}</div>
+            <div className="text-sm text-muted-foreground">Page {currentPage} of {totalPages || 1}</div>
             <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}><ChevronLeft /></Button>
-                <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}><ChevronRight /></Button>
+                <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight /></Button>
             </div>
         </div>
       </CardContent>
