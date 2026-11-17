@@ -14,7 +14,7 @@ import { db } from '@/lib/firebase';
 import type { Patient, PatientReport, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { format, addDays, parse, isValid } from 'date-fns';
+import { format, addDays, parse, isValid, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { CalendarCheck } from 'lucide-react';
 import {
@@ -22,7 +22,9 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "@/components/ui/accordion"
+} from "@/components/ui/accordion";
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 type FollowUpInfo = {
   patient: Patient;
@@ -31,75 +33,34 @@ type FollowUpInfo = {
   followUpDate: Date;
 };
 
-export default function FollowUpTrackingPage() {
+export default function AdminFollowUpTrackingPage() {
   const [followUps, setFollowUps] = useState<FollowUpInfo[]>([]);
   const [loading, setLoading] = useState(true);
+  const [daysRange, setDaysRange] = useState<number>(7);
   const { toast } = useToast();
+
+  const [allData, setAllData] = useState<{
+    reports: PatientReport[];
+    patients: Patient[];
+    doctors: Doctor[];
+  }>({ reports: [], patients: [], doctors: [] });
 
   useEffect(() => {
     setLoading(true);
 
-    const qReports = query(collection(db, 'patientreport'));
-    const qPatients = query(collection(db, 'patient'));
-    const qDoctors = query(collection(db, 'doctor'));
-
-    let reports: PatientReport[] = [];
-    let patients: Patient[] = [];
-    let doctors: Doctor[] = [];
-
-    const processFollowUps = () => {
-        if (reports.length > 0 && patients.length > 0 && doctors.length > 0) {
-            const filteredFollowUps: FollowUpInfo[] = [];
-            const targetDateStr = '2026-06-27';
-
-            reports.forEach(report => {
-                if (report.followUpDays && report.submittedDate) {
-                    const submittedDate = parse(report.submittedDate, 'yyyy-MM-dd', new Date());
-                    if (!isValid(submittedDate)) return;
-
-                    const followUpDays = parseInt(report.followUpDays, 10);
-                    if (isNaN(followUpDays)) return;
-
-                    const followUpDate = addDays(submittedDate, followUpDays);
-                    
-                    // Filter: Specific Date and Specific Doctor
-                    if (format(followUpDate, 'yyyy-MM-dd') !== targetDateStr) return;
-
-                    const patient = patients.find(p => p.id === report.patientId);
-                    const doctor = doctors.find(d => d.id === report.doctorId);
-
-                    if (patient && doctor && doctor.name === 'DR. SOUMYADEEP GHOSH') {
-                        filteredFollowUps.push({
-                            patient,
-                            doctor,
-                            report,
-                            followUpDate,
-                        });
-                    }
-                }
-            });
-            setFollowUps(filteredFollowUps);
-            setLoading(false);
-        } else if (patients.length > 0 && doctors.length > 0) {
-            setLoading(false);
-        }
-    };
-
-    const unsubReports = onSnapshot(qReports, snapshot => {
-      reports = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PatientReport));
-      processFollowUps();
-    }, (error) => {
-        toast({ title: 'Error', description: 'Could not fetch reports.', variant: 'destructive' });
+    const unsubReports = onSnapshot(query(collection(db, 'patientreport')), snapshot => {
+      const reports = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PatientReport));
+      setAllData(prev => ({ ...prev, reports }));
     });
 
-    const unsubPatients = onSnapshot(qPatients, snapshot => {
-      patients = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient));
-      processFollowUps();
+    const unsubPatients = onSnapshot(query(collection(db, 'patient')), snapshot => {
+      const patients = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient));
+      setAllData(prev => ({ ...prev, patients }));
     });
 
-    const unsubDoctors = onSnapshot(qDoctors, snapshot => {
-      doctors = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor));
-      processFollowUps();
+    const unsubDoctors = onSnapshot(query(collection(db, 'doctor')), snapshot => {
+      const doctors = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor));
+      setAllData(prev => ({ ...prev, doctors }));
     });
 
     return () => {
@@ -107,17 +68,73 @@ export default function FollowUpTrackingPage() {
       unsubPatients();
       unsubDoctors();
     };
-  }, [toast]);
+  }, []);
+
+  useEffect(() => {
+    const { reports, patients, doctors } = allData;
+    if (reports.length > 0 || patients.length > 0 || doctors.length > 0) {
+        const filteredFollowUps: FollowUpInfo[] = [];
+        
+        const now = new Date();
+        const start = startOfDay(now);
+        const end = endOfDay(addDays(now, daysRange));
+
+        reports.forEach(report => {
+            if (report.followUpDays && report.submittedDate) {
+                const submittedDate = parse(report.submittedDate, 'yyyy-MM-dd', new Date());
+                if (!isValid(submittedDate)) return;
+
+                const followUpDaysNum = parseInt(report.followUpDays, 10);
+                if (isNaN(followUpDaysNum)) return;
+
+                const followUpDate = addDays(submittedDate, followUpDaysNum);
+                
+                if (!isWithinInterval(followUpDate, { start, end })) return;
+
+                const patient = patients.find(p => p.id === report.patientId);
+                const doctor = doctors.find(d => d.id === report.doctorId);
+
+                if (patient && doctor) {
+                    filteredFollowUps.push({
+                        patient,
+                        doctor,
+                        report,
+                        followUpDate,
+                    });
+                }
+            }
+        });
+        
+        filteredFollowUps.sort((a, b) => a.followUpDate.getTime() - b.followUpDate.getTime());
+        setFollowUps(filteredFollowUps);
+        setLoading(false);
+    }
+  }, [allData, daysRange]);
 
   return (
     <Card>
       <CardHeader>
-        <div className="flex justify-between items-center">
+         <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
           <div>
-            <CardTitle>Follow-up Tracking: Dr. Soumyadeep Ghosh</CardTitle>
+            <CardTitle>Global Follow-up Tracking</CardTitle>
             <CardDescription>
-              Patients with follow-up due on June 27, 2026.
+              View all patients due for follow-up across all doctors.
             </CardDescription>
+          </div>
+          <div className="flex items-center gap-3 bg-muted/50 p-2 rounded-lg border">
+            <Label htmlFor="days-range-admin" className="text-sm font-medium whitespace-nowrap">Show for next:</Label>
+            <div className="flex items-center gap-2">
+                <Input
+                    id="days-range-admin"
+                    type="number"
+                    min={1}
+                    max={365}
+                    value={daysRange}
+                    onChange={(e) => setDaysRange(parseInt(e.target.value) || 1)}
+                    className="w-20 h-9"
+                />
+                <span className="text-sm text-muted-foreground">days</span>
+            </div>
           </div>
         </div>
       </CardHeader>
@@ -133,7 +150,7 @@ export default function FollowUpTrackingPage() {
             <CalendarCheck className="mx-auto h-12 w-12 text-muted-foreground" />
             <h3 className="mt-4 text-lg font-semibold">No Follow-ups Found</h3>
             <p className="mt-2 text-sm text-muted-foreground">
-              No patients found for Dr. Soumyadeep Ghosh on June 27, 2026.
+              No patients found requiring follow-up in the next {daysRange} days.
             </p>
           </div>
         ) : (
@@ -149,32 +166,32 @@ export default function FollowUpTrackingPage() {
                             </Avatar>
                             <div className="flex flex-col">
                                 <span className="font-semibold">{patient.name}</span>
-                                <span className="text-sm text-muted-foreground">{patient.phone}</span>
+                                <span className="text-sm text-muted-foreground">{patient.phone} | Assigned to Dr. {doctor.name}</span>
                             </div>
                         </div>
-                        <Badge variant="outline">
+                        <Badge variant={followUpDate < startOfDay(new Date()) ? "destructive" : "outline"}>
                             Due: {format(followUpDate, 'PPP')}
                         </Badge>
                     </div>
                 </AccordionTrigger>
                 <AccordionContent>
-                  <div className="p-4 bg-muted/50 rounded-md">
-                    <h4 className="font-semibold mb-2">Report Details from {report.submittedDate}</h4>
+                  <div className="p-4 bg-muted/50 rounded-md border mt-2">
+                    <h4 className="font-semibold mb-2">Original Report: {report.title} ({report.submittedDate})</h4>
                     <div className="space-y-2 text-sm">
                         {report.chiefComplaint && <p><strong>Complaint:</strong> {report.chiefComplaint}</p>}
                         {report.prescriptions && report.prescriptions.length > 0 && (
                             <div>
-                                <strong>Prescriptions:</strong>
-                                <ul className="list-disc pl-5">
-                                    {report.prescriptions.map((p, i) => (
+                                <strong>Key Prescriptions:</strong>
+                                <ul className="list-disc pl-5 mt-1">
+                                    {report.prescriptions.slice(0, 3).map((p, i) => (
                                         <li key={i}>{p.medicine}</li>
                                     ))}
+                                    {report.prescriptions.length > 3 && <li>...and {report.prescriptions.length - 3} more</li>}
                                 </ul>
                             </div>
                         )}
-                         {report.investigation && <p><strong>Investigation:</strong> {report.investigation}</p>}
                          <p className="font-bold text-primary mt-2">
-                           Follow-up assigned for {report.followUpDays} days after report date.
+                           Follow-up instructions given for {report.followUpDays} days later.
                          </p>
                     </div>
                   </div>
