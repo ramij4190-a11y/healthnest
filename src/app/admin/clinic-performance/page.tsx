@@ -23,11 +23,11 @@ import { db } from '@/lib/firebase';
 import type { Appointment, Doctor, FenoBill, AllergyBill } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { format, parseISO, isValid, subDays, eachDayOfInterval } from 'date-fns';
+import { format, parseISO, isValid, subDays, eachDayOfInterval, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
 import { Input } from '@/components/ui/input';
-import { Printer, IndianRupee, Eye } from 'lucide-react';
+import { Printer, IndianRupee, Users, TrendingUp, Wallet, Stethoscope } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-
+import { Badge } from '@/components/ui/badge';
 
 interface PerformanceData {
   paidAppointments: number;
@@ -53,16 +53,6 @@ interface PaymentMethodSummary {
     Free: number;
 }
 
-interface DailyDoctorSummary {
-    doctorName: string;
-    totalPatients: number;
-    paidPatients: number;
-    unpaidPatients: number;
-    doctorPayment: number;
-    clinicEarning: number;
-    totalRevenue: number;
-}
-
 interface DailySummary {
     date: string;
     totalPatients: number;
@@ -74,7 +64,6 @@ interface DailySummary {
     upi: number;
     card: number;
     total: number;
-    doctorBreakdown: { [doctorId: string]: DailyDoctorSummary };
 }
 
 export default function ClinicPerformancePage() {
@@ -91,6 +80,7 @@ export default function ClinicPerformancePage() {
     totalClinicEarnings: 0,
   });
   const [doctorPerformance, setDoctorPerformance] = useState<DoctorPerformance[]>([]);
+  const [dailySummaries, setDailySummaries] = useState<DailySummary[]>([]);
   const [paymentMethodSummary, setPaymentMethodSummary] = useState<PaymentMethodSummary>({
     Cash: 0,
     UPI: 0,
@@ -138,8 +128,8 @@ export default function ClinicPerformancePage() {
   useEffect(() => {
     if (loading || allDoctors.length === 0 || !startDate || !endDate) return;
 
-    const start = parseISO(startDate);
-    const end = parseISO(endDate);
+    const start = startOfDay(parseISO(startDate));
+    const end = endOfDay(parseISO(endDate));
 
     if (!isValid(start) || !isValid(end)) return;
 
@@ -160,112 +150,114 @@ export default function ClinicPerformancePage() {
         return d >= start && d <= end;
     });
     
-    let paidCount = 0;
-    let unpaidCount = 0;
-    let revenue = 0;
-    let doctorEarningsTotal = 0;
-    let clinicEarningsTotal = 0;
-    
-    const paymentSummary: PaymentMethodSummary = { Cash: 0, UPI: 0, Card: 0, Free: 0 };
-    
+    // 1. Calculate Doctor Breakdown
     const docPerformance: DoctorPerformance[] = allDoctors.map(doctor => {
         const doctorAppointments = filteredAppointments.filter(app => app.doctorId === doctor.id);
-        const doctorPaidAppointments = doctorAppointments.filter(app => app.paymentStatus === 'Paid' && app.paymentMethod !== 'Free');
-        const doctorUnpaidAppointments = doctorAppointments.filter(app => app.paymentStatus !== 'Paid' && app.paymentMethod !== 'Free');
+        const doctorPaid = doctorAppointments.filter(app => app.paymentStatus === 'Paid' && app.paymentMethod !== 'Free');
+        const doctorUnpaid = doctorAppointments.filter(app => app.paymentStatus !== 'Paid' && app.paymentMethod !== 'Free');
         
-        const paidAppointmentsCount = doctorPaidAppointments.length;
-        const unpaidAppointmentsCount = doctorUnpaidAppointments.length;
-
-        const docRevenue = doctorPaidAppointments.reduce((acc, app) => acc + (app.amountPaid || 0), 0);
+        const docRevenue = doctorPaid.reduce((acc, app) => acc + (app.amountPaid || 0), 0);
+        const docClinicShare = doctorPaid.reduce((acc, app) => acc + (doctor.clinicShare || 0), 0);
         
-        const docEarnings = doctorPaidAppointments.reduce((acc, app) => {
+        const docEarnings = doctorPaid.reduce((acc, app) => {
             const hasManualFee = app.manualFee !== null && app.manualFee !== undefined;
-            const doctorEarning = hasManualFee
-                ? app.manualFee - (doctor.clinicShare || 0)
-                : (doctor.fees || 0);
-            return acc + doctorEarning;
-        }, 0);
-        
-        const docClinicShare = doctorPaidAppointments.reduce((acc, app) => {
-            if (app.paymentMethod === 'Free') return acc;
-            return acc + (doctor.clinicShare || 0)
+            return acc + (hasManualFee ? (app.manualFee! - (doctor.clinicShare || 0)) : (doctor.fees || 0));
         }, 0);
 
         return {
             doctor,
-            paidAppointments: paidAppointmentsCount,
-            unpaidAppointments: unpaidAppointmentsCount,
+            paidAppointments: doctorPaid.length,
+            unpaidAppointments: doctorUnpaid.length,
             totalRevenue: docRevenue,
             clinicEarnings: docClinicShare,
             doctorEarnings: docEarnings,
         };
     });
-
-
     setDoctorPerformance(docPerformance);
 
-    // Process Appointments
-    filteredAppointments.forEach(app => {
-      if (app.paymentStatus === 'Paid') {
-        paidCount++;
-        const doctor = allDoctors.find(d => d.id === app.doctorId);
-        const amount = app.amountPaid || 0;
+    // 2. Calculate Daily Summary
+    const interval = eachDayOfInterval({ start, end });
+    const dailyData: DailySummary[] = interval.map(day => {
+        const dateStr = format(day, 'yyyy-MM-dd');
+        const dayStart = startOfDay(day);
+        const dayEnd = endOfDay(day);
 
-        if (app.paymentMethod && paymentSummary.hasOwnProperty(app.paymentMethod)) {
-            paymentSummary[app.paymentMethod as keyof typeof paymentSummary] += amount;
-        }
+        const dayApps = filteredAppointments.filter(a => a.appointmentDate === dateStr);
+        const dayPaidApps = dayApps.filter(a => a.paymentStatus === 'Paid');
+        
+        const dayFeno = filteredFeno.filter(b => format(b.billDate.toDate(), 'yyyy-MM-dd') === dateStr);
+        const dayAllergy = filteredAllergy.filter(b => format(b.billDate.toDate(), 'yyyy-MM-dd') === dateStr);
 
-        if (doctor) {
-            const appointmentRevenue = app.amountPaid || 0;
-            const hasManualFee = app.manualFee !== null && app.manualFee !== undefined;
-            const doctorShare = hasManualFee
-                ? app.manualFee - (doctor.clinicShare || 0)
-                : (doctor.fees || 0);
+        let cash = 0, upi = 0, card = 0, total = 0, clinic = 0, docPay = 0;
 
-            let clinicShare = 0;
-            if (app.paymentMethod !== 'Free') {
-                clinicShare = doctor.clinicShare || 0;
+        dayPaidApps.forEach(a => {
+            const doc = allDoctors.find(d => d.id === a.doctorId);
+            const amt = a.amountPaid || 0;
+            if (a.paymentMethod === 'Cash') cash += amt;
+            if (a.paymentMethod === 'UPI') upi += amt;
+            if (a.paymentMethod === 'Card') card += amt;
+            total += amt;
+            
+            if (doc) {
+                const cShare = a.paymentMethod === 'Free' ? 0 : (doc.clinicShare || 0);
+                clinic += cShare;
+                docPay += (amt - cShare);
             }
+        });
 
-            revenue += appointmentRevenue;
-            doctorEarningsTotal += doctorShare;
-            clinicEarningsTotal += clinicShare;
-        }
-      } else {
-        if(app.paymentMethod !== 'Free') {
-            unpaidCount++;
-        }
-      }
-    });
+        dayFeno.forEach(b => {
+            const amt = b.amount || 0;
+            if (b.paymentMode === 'Cash') cash += amt;
+            if (b.paymentMode === 'UPI') upi += amt;
+            if (b.paymentMode === 'Card') card += amt;
+            total += amt;
+            clinic += amt;
+        });
 
-    // Process FeNO Bills (100% Clinic)
-    filteredFeno.forEach(bill => {
-        const amt = bill.amount || 0;
-        revenue += amt;
-        clinicEarningsTotal += amt;
-        if (bill.paymentMode && paymentSummary.hasOwnProperty(bill.paymentMode)) {
-             paymentSummary[bill.paymentMode as keyof typeof paymentSummary] += amt;
-        }
-    });
+        dayAllergy.forEach(b => {
+            const amt = b.payableAmount || 0;
+            if (b.paymentMode === 'Cash') cash += amt;
+            if (b.paymentMode === 'UPI') upi += amt;
+            if (b.paymentMode === 'Card') card += amt;
+            total += amt;
+            clinic += amt;
+        });
 
-    // Process Allergy Bills (100% Clinic)
-    filteredAllergy.forEach(bill => {
-        const amt = bill.payableAmount || 0;
-        revenue += amt;
-        clinicEarningsTotal += amt;
-        if (bill.paymentMode && paymentSummary.hasOwnProperty(bill.paymentMode)) {
-             paymentSummary[bill.paymentMode as keyof typeof paymentSummary] += amt;
-        }
-    });
+        return {
+            date: dateStr,
+            totalPatients: dayApps.length,
+            paidPatients: dayPaidApps.length,
+            unpaidPatients: dayApps.length - dayPaidApps.length,
+            doctorPayment: docPay,
+            clinicEarning: clinic,
+            cash, upi, card, total
+        };
+    }).filter(d => d.total > 0 || d.totalPatients > 0).sort((a,b) => b.date.localeCompare(a.date));
+    
+    setDailySummaries(dailyData);
+
+    // 3. Overall Totals
+    const overallRevenue = dailyData.reduce((acc, d) => acc + d.total, 0);
+    const overallClinic = dailyData.reduce((acc, d) => acc + d.clinicEarning, 0);
+    const overallDoc = dailyData.reduce((acc, d) => acc + d.doctorPayment, 0);
+    const overallPaid = dailyData.reduce((acc, d) => acc + d.paidPatients, 0);
+    const overallUnpaid = dailyData.reduce((acc, d) => acc + d.unpaidPatients, 0);
 
     setPerformanceData({
-      paidAppointments: paidCount,
-      unpaidAppointments: unpaidCount,
-      totalRevenue: revenue,
-      totalDoctorEarnings: doctorEarningsTotal,
-      totalClinicEarnings: clinicEarningsTotal,
+        paidAppointments: overallPaid,
+        unpaidAppointments: overallUnpaid,
+        totalRevenue: overallRevenue,
+        totalClinicEarnings: overallClinic,
+        totalDoctorEarnings: overallDoc
     });
-    setPaymentMethodSummary(paymentSummary);
+
+    const paymentSum: PaymentMethodSummary = {
+        Cash: dailyData.reduce((acc, d) => acc + d.cash, 0),
+        UPI: dailyData.reduce((acc, d) => acc + d.upi, 0),
+        Card: dailyData.reduce((acc, d) => acc + d.card, 0),
+        Free: 0
+    };
+    setPaymentMethodSummary(paymentSum);
 
   }, [allAppointments, allFenoBills, allAllergyBills, allDoctors, startDate, endDate, loading]);
 
@@ -273,217 +265,228 @@ export default function ClinicPerformancePage() {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: 'INR',
+      minimumFractionDigits: 0,
     }).format(amount || 0);
   };
 
-  const getDailySummaryData = () => {
-    const start = parseISO(startDate);
-    const end = parseISO(endDate);
-    
-    const dailyData: { [key: string]: DailySummary } = {};
-    if (isValid(start) && isValid(end)) {
-        const interval = eachDayOfInterval({ start, end });
-        interval.forEach(day => {
-            const formattedDate = format(day, 'yyyy-MM-dd');
-            dailyData[formattedDate] = {
-                date: formattedDate,
-                totalPatients: 0,
-                paidPatients: 0,
-                unpaidPatients: 0,
-                doctorPayment: 0,
-                clinicEarning: 0,
-                cash: 0,
-                upi: 0,
-                card: 0,
-                total: 0,
-                doctorBreakdown: {},
-            };
-        });
-    }
-
-    // Include Appointments in Daily
-    allAppointments.forEach(app => {
-        if (dailyData[app.appointmentDate]) {
-            const daySummary = dailyData[app.appointmentDate];
-            const doctor = allDoctors.find(d => d.id === app.doctorId);
-            if (!doctor) return;
-
-            daySummary.totalPatients++;
-
-            if (!daySummary.doctorBreakdown[doctor.id]) {
-                daySummary.doctorBreakdown[doctor.id] = {
-                    doctorName: doctor.name,
-                    totalPatients: 0,
-                    paidPatients: 0,
-                    unpaidPatients: 0,
-                    doctorPayment: 0,
-                    clinicEarning: 0,
-                    totalRevenue: 0,
-                };
-            }
-            const doctorSummary = daySummary.doctorBreakdown[doctor.id];
-            doctorSummary.totalPatients++;
-
-            if (app.paymentStatus === 'Paid') {
-                daySummary.paidPatients++;
-                doctorSummary.paidPatients++;
-                const amount = app.amountPaid || 0;
-                
-                const hasManualFee = app.manualFee !== null && app.manualFee !== undefined;
-                const doctorEarning = hasManualFee
-                    ? app.manualFee - (doctor.clinicShare || 0)
-                    : (doctor.fees || 0);
-
-                const clinicShare = app.paymentMethod === 'Free' ? 0 : (doctor.clinicShare || 0);
-                
-                daySummary.clinicEarning += clinicShare;
-                daySummary.doctorPayment += doctorEarning;
-                doctorSummary.clinicEarning += clinicShare;
-                doctorSummary.doctorPayment += doctorEarning;
-                doctorSummary.totalRevenue += amount;
-                
-                if(app.paymentMethod === 'Cash') daySummary.cash += amount;
-                if(app.paymentMethod === 'UPI') daySummary.upi += amount;
-                if(app.paymentMethod === 'Card') daySummary.card += amount;
-                daySummary.total += amount;
-            } else {
-                 if (app.paymentMethod !== 'Free') {
-                    daySummary.unpaidPatients++;
-                    doctorSummary.unpaidPatients++;
-                 }
-            }
-        }
-    });
-
-    // Include FeNO in Daily
-    allFenoBills.forEach(bill => {
-        const dStr = bill.billDate ? format(bill.billDate.toDate(), 'yyyy-MM-dd') : '';
-        if (dailyData[dStr]) {
-            const day = dailyData[dStr];
-            const amt = bill.amount || 0;
-            day.clinicEarning += amt;
-            day.total += amt;
-            if(bill.paymentMode === 'Cash') day.cash += amt;
-            if(bill.paymentMode === 'UPI') day.upi += amt;
-            if(bill.paymentMode === 'Card') day.card += amt;
-        }
-    });
-
-    // Include Allergy in Daily
-    allAllergyBills.forEach(bill => {
-        const dStr = bill.billDate ? format(bill.billDate.toDate(), 'yyyy-MM-dd') : '';
-        if (dailyData[dStr]) {
-            const day = dailyData[dStr];
-            const amt = bill.payableAmount || 0;
-            day.clinicEarning += amt;
-            day.total += amt;
-            if(bill.paymentMode === 'Cash') day.cash += amt;
-            if(bill.paymentMode === 'UPI') day.upi += amt;
-            if(bill.paymentMode === 'Card') day.card += amt;
-        }
-    });
-
-    return dailyData;
-  }
-  
-  const handlePrintOrView = (type: 'daily' | 'doctor' | 'checkup', viewOnly: boolean) => {
-    // Logic for printable content would follow same pattern as simple/detailed
-    // Omitting full HTML generation for brevity, assuming standard pattern exists
+  const handlePrintReport = () => {
     const reportWindow = window.open('', '_blank');
-    if (reportWindow) {
-      reportWindow.document.write('<html><head><title>Performance Report</title></head><body>Rendering...</body></html>');
-      // ... actual content logic ...
-    }
+    if (!reportWindow) return;
+
+    const content = `
+        <div style="font-family: Arial, sans-serif; padding: 20px;">
+            <h1 style="text-align: center;">Health Nest Clinic Performance Report</h1>
+            <p style="text-align: center;">Range: ${startDate} to ${endDate}</p>
+            <hr/>
+            <h3>Summary</h3>
+            <table style="width: 100%; border-collapse: collapse;">
+                <tr><td>Total Revenue:</td><td>${formatCurrency(performanceData.totalRevenue)}</td></tr>
+                <tr><td>Clinic Earnings:</td><td>${formatCurrency(performanceData.totalClinicEarnings)}</td></tr>
+                <tr><td>Doctor Earnings:</td><td>${formatCurrency(performanceData.totalDoctorEarnings)}</td></tr>
+            </table>
+            <br/>
+            <h3>Daily Summary</h3>
+            <table style="width: 100%; border-collapse: collapse; font-size: 12px;" border="1">
+                <thead>
+                    <tr><th>Date</th><th>Patients</th><th>Cash</th><th>UPI</th><th>Total</th></tr>
+                </thead>
+                <tbody>
+                    ${dailySummaries.map(d => `
+                        <tr>
+                            <td>${d.date}</td>
+                            <td>${d.totalPatients}</td>
+                            <td>${d.cash}</td>
+                            <td>${d.upi}</td>
+                            <td>${d.total}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        </div>
+    `;
+
+    reportWindow.document.write(content);
+    reportWindow.document.close();
+    reportWindow.print();
   };
 
 
   return (
     <div className="space-y-6">
-    <Card>
-      <CardHeader>
-        <div className="flex justify-between items-center">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
-                <CardTitle>Clinic Performance</CardTitle>
-                <CardDescription>
-                    Report includes Appointments, FeNO Bills, and Allergy Bills.
-                </CardDescription>
+                <h1 className="text-2xl font-bold tracking-tight">Clinic Performance</h1>
+                <p className="text-muted-foreground">Detailed revenue and activity breakdown for all services.</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
                 <Input
                     type="date"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
-                    className="w-[180px]"
+                    className="w-[160px]"
                 />
                 <span className="text-muted-foreground">to</span>
                  <Input
                     type="date"
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
-                    className="w-[180px]"
+                    className="w-[160px]"
                 />
-                <Button onClick={() => handlePrintOrView('daily', false)} disabled={loading}>
+                <Button onClick={handlePrintReport} disabled={loading} variant="outline">
                     <Printer className="mr-2 h-4 w-4" />
-                    Daily Report
+                    Print Report
                 </Button>
             </div>
         </div>
-      </CardHeader>
-      <CardContent>
-         <Table>
-            <TableHeader>
-                <TableRow>
-                    <TableHead>Total Revenue</TableHead>
-                    <TableHead className="text-right">Clinic Earnings</TableHead>
-                    <TableHead className="text-right">Doctor Earnings</TableHead>
-                    <TableHead className="text-right">Paid Appt.</TableHead>
-                </TableRow>
-            </TableHeader>
-            <TableBody>
-                {loading ? (
-                    <TableRow><TableCell colSpan={4}><Skeleton className="h-6 w-full" /></TableCell></TableRow>
-                ) : (
-                    <TableRow>
-                        <TableCell className="text-xl font-bold">{formatCurrency(performanceData.totalRevenue)}</TableCell>
-                        <TableCell className="text-right text-xl font-bold text-green-600">{formatCurrency(performanceData.totalClinicEarnings)}</TableCell>
-                        <TableCell className="text-right text-xl font-medium">{formatCurrency(performanceData.totalDoctorEarnings)}</TableCell>
-                        <TableCell className="text-right">{performanceData.paidAppointments}</TableCell>
-                    </TableRow>
-                )}
-            </TableBody>
-            </Table>
-      </CardContent>
-    </Card>
-    
+
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+            <TrendingUp className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{formatCurrency(performanceData.totalRevenue)}</div>
+            <p className="text-xs text-muted-foreground">All appointments & tests</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Clinic Net</CardTitle>
+            <Wallet className="h-4 w-4 text-green-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-green-600">{formatCurrency(performanceData.totalClinicEarnings)}</div>
+            <p className="text-xs text-muted-foreground">Clinic's actual earning</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Doctor Net</CardTitle>
+            <Stethoscope className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{formatCurrency(performanceData.totalDoctorEarnings)}</div>
+            <p className="text-xs text-muted-foreground">Total payout to doctors</p>
+          </CardContent>
+        </Card>
+         <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Patients</CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{performanceData.paidAppointments}</div>
+            <p className="text-xs text-muted-foreground">{performanceData.unpaidAppointments} unpaid/pending</p>
+          </CardContent>
+        </Card>
+      </div>
+
     <Card>
         <CardHeader>
-            <CardTitle>Payment Method Summary</CardTitle>
-            <CardDescription>Revenue breakdown across all bill types.</CardDescription>
+            <CardTitle>Doctor Performance Breakdown</CardTitle>
+            <CardDescription>Individual earnings and patient load per doctor.</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Cash</CardTitle>
-                    <IndianRupee className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent><div className="text-2xl font-bold">{formatCurrency(paymentMethodSummary.Cash)}</div></CardContent>
-            </Card>
-            <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">UPI</CardTitle>
-                    <IndianRupee className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent><div className="text-2xl font-bold">{formatCurrency(paymentMethodSummary.UPI)}</div></CardContent>
-            </Card>
-            <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Card</CardTitle>
-                    <IndianRupee className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent><div className="text-2xl font-bold">{formatCurrency(paymentMethodSummary.Card)}</div></CardContent>
-            </Card>
+        <CardContent>
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Doctor</TableHead>
+                        <TableHead className="text-center">Paid Appt.</TableHead>
+                        <TableHead className="text-center">Unpaid Appt.</TableHead>
+                        <TableHead className="text-right">Gross Fees</TableHead>
+                        <TableHead className="text-right">Clinic Share</TableHead>
+                        <TableHead className="text-right">Doctor Net</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {loading ? (
+                        <TableRow><TableCell colSpan={6}><Skeleton className="h-10 w-full" /></TableCell></TableRow>
+                    ) : doctorPerformance.map(dp => (
+                        <TableRow key={dp.doctor.id}>
+                            <TableCell>
+                                <div className="flex items-center gap-2">
+                                    <Avatar className="h-8 w-8">
+                                        <AvatarImage src={dp.doctor.profile_image_url} />
+                                        <AvatarFallback>{dp.doctor.name[0]}</AvatarFallback>
+                                    </Avatar>
+                                    <span className="font-medium">{dp.doctor.name}</span>
+                                </div>
+                            </TableCell>
+                            <TableCell className="text-center font-bold">{dp.paidAppointments}</TableCell>
+                            <TableCell className="text-center text-muted-foreground">{dp.unpaidAppointments}</TableCell>
+                            <TableCell className="text-right">{formatCurrency(dp.totalRevenue)}</TableCell>
+                            <TableCell className="text-right text-green-600 font-medium">{formatCurrency(dp.clinicEarnings)}</TableCell>
+                            <TableCell className="text-right font-bold">{formatCurrency(dp.doctorEarnings)}</TableCell>
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
         </CardContent>
     </Card>
+
+    <div className="grid gap-6 md:grid-cols-3">
+        <Card className="md:col-span-1">
+            <CardHeader>
+                <CardTitle>Payment Mode Totals</CardTitle>
+                <CardDescription>Collection breakdown across methods.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                <div className="flex justify-between items-center p-3 border rounded-lg bg-green-50/50">
+                    <span className="font-medium">Cash</span>
+                    <span className="text-xl font-bold">{formatCurrency(paymentMethodSummary.Cash)}</span>
+                </div>
+                <div className="flex justify-between items-center p-3 border rounded-lg bg-blue-50/50">
+                    <span className="font-medium">UPI</span>
+                    <span className="text-xl font-bold">{formatCurrency(paymentMethodSummary.UPI)}</span>
+                </div>
+                <div className="flex justify-between items-center p-3 border rounded-lg bg-purple-50/50">
+                    <span className="font-medium">Card</span>
+                    <span className="text-xl font-bold">{formatCurrency(paymentMethodSummary.Card)}</span>
+                </div>
+            </CardContent>
+        </Card>
+
+        <Card className="md:col-span-2">
+            <CardHeader>
+                <CardTitle>Daily Summary Log</CardTitle>
+                <CardDescription>Financial summary for each day in the selected range.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Date</TableHead>
+                            <TableHead className="text-center">Pts.</TableHead>
+                            <TableHead className="text-right">Cash</TableHead>
+                            <TableHead className="text-right">UPI</TableHead>
+                            <TableHead className="text-right">Total Collection</TableHead>
+                            <TableHead className="text-right">Clinic Net</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {loading ? (
+                             <TableRow><TableCell colSpan={6}><Skeleton className="h-20 w-full" /></TableCell></TableRow>
+                        ) : dailySummaries.map(d => (
+                            <TableRow key={d.date}>
+                                <TableCell className="font-medium">{format(parseISO(d.date), 'dd MMM yy')}</TableCell>
+                                <TableCell className="text-center">
+                                    <Badge variant="outline">{d.totalPatients}</Badge>
+                                </TableCell>
+                                <TableCell className="text-right text-xs">{formatCurrency(d.cash)}</TableCell>
+                                <TableCell className="text-right text-xs">{formatCurrency(d.upi)}</TableCell>
+                                <TableCell className="text-right font-bold">{formatCurrency(d.total)}</TableCell>
+                                <TableCell className="text-right text-green-600 font-bold">{formatCurrency(d.clinicEarning)}</TableCell>
+                            </TableRow>
+                        ))}
+                        {dailySummaries.length === 0 && !loading && (
+                            <TableRow><TableCell colSpan={6} className="text-center h-24">No financial activity found for this range.</TableCell></TableRow>
+                        )}
+                    </TableBody>
+                </Table>
+            </CardContent>
+        </Card>
+    </div>
     </div>
   );
 }
