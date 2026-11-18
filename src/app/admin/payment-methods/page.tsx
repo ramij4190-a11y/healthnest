@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/card';
 import { collection, onSnapshot, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Appointment, FenoBill, AllergyBill } from '@/lib/types';
+import type { Appointment, FenoBill, AllergyBill, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { format, parseISO, startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, isValid, isWithinInterval } from 'date-fns';
@@ -35,6 +35,7 @@ export default function PaymentMethodsPage() {
   const [paidAppointments, setPaidAppointments] = useState<Appointment[]>([]);
   const [fenoBills, setFenoBills] = useState<FenoBill[]>([]);
   const [allergyBills, setAllergyBills] = useState<AllergyBill[]>([]);
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
   
@@ -48,6 +49,10 @@ export default function PaymentMethodsPage() {
 
   useEffect(() => {
     setLoading(true);
+
+    const unsubDoctors = onSnapshot(query(collection(db, 'doctor')), (snapshot) => {
+        setDoctors(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor)));
+    });
 
     const unsubAppointments = onSnapshot(query(collection(db, 'appointment')), (snapshot) => {
         setPaidAppointments(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment)).filter(a => a.paymentStatus === 'Paid'));
@@ -66,6 +71,7 @@ export default function PaymentMethodsPage() {
     });
 
     return () => {
+      unsubDoctors();
       unsubAppointments();
       unsubFeno();
       unsubAllergy();
@@ -113,10 +119,12 @@ export default function PaymentMethodsPage() {
     paidAppointments.forEach(a => {
         const d = parseISO(a.appointmentDate);
         if (isValid(d) && isWithinInterval(d, { start: dateRange.start, end: dateRange.end })) {
+            const doctor = doctors.find(doc => doc.id === a.doctorId);
             transactions.push({
                 id: a.id,
                 name: a.patientName,
                 type: 'Appointment',
+                doctorName: doctor ? doctor.name : 'N/A',
                 date: a.appointmentDate,
                 method: a.paymentMethod,
                 amount: a.amountPaid || 0,
@@ -133,6 +141,7 @@ export default function PaymentMethodsPage() {
                 id: b.id,
                 name: b.patientName,
                 type: b.serviceType ? `${b.serviceType} Bill` : 'FeNO Bill',
+                doctorName: 'Clinic',
                 date: format(d, 'yyyy-MM-dd'),
                 method: b.paymentMode,
                 amount: b.amount || 0,
@@ -149,6 +158,7 @@ export default function PaymentMethodsPage() {
                 id: b.id,
                 name: b.patientName,
                 type: 'Allergy Bill',
+                doctorName: b.referralDoctor || 'Clinic',
                 date: format(d, 'yyyy-MM-dd'),
                 method: b.paymentMode,
                 amount: b.payableAmount || 0,
@@ -233,6 +243,7 @@ export default function PaymentMethodsPage() {
             <TableRow>
               <TableHead>Patient</TableHead>
               <TableHead>Type</TableHead>
+              <TableHead>Doctor</TableHead>
               <TableHead>Date</TableHead>
               <TableHead>Method</TableHead>
               <TableHead className="text-right">Amount</TableHead>
@@ -243,6 +254,7 @@ export default function PaymentMethodsPage() {
                 <TableRow key={`${t.type}-${t.id}`}>
                     <TableCell className="font-medium">{t.name}</TableCell>
                     <TableCell><Badge variant="outline">{t.type}</Badge></TableCell>
+                    <TableCell>{t.doctorName}</TableCell>
                     <TableCell>{t.date}</TableCell>
                     <TableCell>{t.method}</TableCell>
                     <TableCell className="text-right font-bold text-green-600">{formatCurrency(t.amount)}</TableCell>
@@ -250,7 +262,7 @@ export default function PaymentMethodsPage() {
             ))}
             {paginatedTransactions.length === 0 && (
                 <TableRow>
-                    <TableCell colSpan={5} className="text-center h-24">No transactions found for the selected range.</TableCell>
+                    <TableCell colSpan={6} className="text-center h-24">No transactions found for the selected range.</TableCell>
                 </TableRow>
             )}
           </TableBody>
