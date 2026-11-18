@@ -87,14 +87,10 @@ export default function AdminDashboard() {
     
     const unsubAppointments = onSnapshot(query(collection(db, 'appointment')), (snapshot) => {
         setAppointments(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment)));
-    }, (error) => {
-        console.error("Error fetching appointments:", error);
     });
 
     const unsubPatients = onSnapshot(query(collection(db, 'patient')), (snapshot) => {
         setPatients(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient)));
-    }, (error) => {
-        console.error("Error fetching patients:", error);
     });
 
     const unsubDoctors = onSnapshot(query(collection(db, 'doctor')), (snapshot) => {
@@ -123,25 +119,25 @@ export default function AdminDashboard() {
         
         const completedToday = completedAppointments.filter(app => isToday(parseISO(app.appointmentDate)));
 
-        let monthIncome = 0;
+        let monthInc = 0;
         completedThisMonth.forEach(app => {
             const doctor = doctors.find(d => d.id === app.doctorId);
             if (doctor) {
               const hasManualFee = app.manualFee !== null && app.manualFee !== undefined;
-              monthIncome += hasManualFee ? (app.manualFee - doctor.fees) : (doctor.clinicShare || 0);
+              monthInc += hasManualFee ? (app.manualFee - (doctor.clinicShare || 0)) : (doctor.clinicShare || 0);
             }
         });
-        setMonthlyIncome(monthIncome);
+        setMonthlyIncome(monthInc);
 
-        let todayIncome = 0;
+        let todayInc = 0;
         completedToday.forEach(app => {
             const doctor = doctors.find(d => d.id === app.doctorId);
             if(doctor) {
                 const hasManualFee = app.manualFee !== null && app.manualFee !== undefined;
-                todayIncome += hasManualFee ? (app.manualFee - doctor.fees) : (doctor.clinicShare || 0);
+                todayInc += hasManualFee ? (app.manualFee - (doctor.clinicShare || 0)) : (doctor.clinicShare || 0);
             }
         });
-        setTodaysIncome(todayIncome);
+        setTodaysIncome(todayInc);
 
         const now = new Date();
         const recent = appointments
@@ -152,8 +148,8 @@ export default function AdminDashboard() {
           totalPatients: patients.length,
           totalDoctors: doctors.length,
           upcomingAppointments: appointments.filter(a => a.status === 'Pending' && new Date(a.appointmentDate) >= new Date()).length,
-          todaysIncome: todayIncome,
-          monthlyIncome: monthIncome,
+          todaysIncome: todayInc,
+          monthlyIncome: monthInc,
           chartData: doctors.map(d => ({
             name: d.name.replace('Dr. ', ''),
             appointments: appointments.filter(a => a.doctorId === d.id && a.status === 'Completed' && isWithinInterval(parseISO(a.appointmentDate), { start: startOfMonth(now), end: endOfMonth(now) })).length,
@@ -192,9 +188,9 @@ export default function AdminDashboard() {
     }
   };
 
-  const totalPatients = patients.length || cachedStats?.totalPatients || 0;
-  const totalDoctors = doctors.length || cachedStats?.totalDoctors || 0;
-  const upcomingAppointmentsCount = appointments.length ? appointments.filter(
+  const totalPatientsCount = patients.length || cachedStats?.totalPatients || 0;
+  const totalDoctorsCount = doctors.length || cachedStats?.totalDoctors || 0;
+  const upcomingCount = appointments.length ? appointments.filter(
     (a) => a.status === 'Pending' && new Date(a.appointmentDate) >= new Date()
   ).length : (cachedStats?.upcomingAppointments || 0);
   
@@ -261,8 +257,14 @@ export default function AdminDashboard() {
                 <Card><CardHeader><Skeleton className="h-5 w-3/4" /></CardHeader><CardContent><Skeleton className="h-8 w-1/2" /></CardContent></Card>
             </div>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-                <Card className="lg:col-span-4"><CardHeader><Skeleton className="h-8 w-1/3" /></CardHeader><CardContent><Skeleton className="h-[300px] w-full" /></CardContent></Card>
-                <Card className="lg:col-span-3"><CardHeader><Skeleton className="h-8 w-1/3" /></CardHeader><CardContent><Skeleton className="h-[300px] w-full" /></CardContent></Card>
+                <Card className="lg:col-span-4">
+                  <CardHeader><Skeleton className="h-8 w-1/3" /></CardHeader>
+                  <CardContent><Skeleton className="h-[300px] w-full" /></CardContent>
+                </Card>
+                <Card className="lg:col-span-3">
+                  <CardHeader><Skeleton className="h-8 w-1/3" /></CardHeader>
+                  <CardContent><Skeleton className="h-[300px] w-full" /></CardContent>
+                </Card>
             </div>
         </div>
     )
@@ -284,7 +286,7 @@ export default function AdminDashboard() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalPatients}</div>
+            <div className="text-2xl font-bold">{totalPatientsCount}</div>
           </CardContent>
         </Card>
         <Card>
@@ -293,7 +295,7 @@ export default function AdminDashboard() {
             <Stethoscope className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalDoctors}</div>
+            <div className="text-2xl font-bold">{totalDoctorsCount}</div>
           </CardContent>
         </Card>
         <Card>
@@ -302,7 +304,7 @@ export default function AdminDashboard() {
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{upcomingAppointmentsCount}</div>
+            <div className="text-2xl font-bold">{upcomingCount}</div>
           </CardContent>
         </Card>
          <Card>
