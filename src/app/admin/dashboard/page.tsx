@@ -40,7 +40,7 @@ import type { Appointment, Patient, Doctor } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { seedDatabase } from '@/lib/seed';
 import { useToast } from "@/hooks/use-toast"
-import { format, isWithinInterval, startOfMonth, endOfMonth, startOfWeek, endOfWeek, startOfDay, endOfDay, parseISO, isToday, type Interval } from 'date-fns';
+import { format, isWithinInterval, startOfMonth, endOfMonth, startOfWeek, endOfWeek, startOfDay, parseISO, isToday, type Interval } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type ChartTimeRange = 'month' | 'week' | 'day';

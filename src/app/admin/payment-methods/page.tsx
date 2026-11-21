@@ -135,7 +135,7 @@ export default function PaymentMethodsPage() {
 
     fenoBills.forEach(b => {
         if (!b.billDate) return;
-        const d = b.billDate.toDate();
+        const d = b.billDate?.toDate?.() || new Date(0);
         if (isWithinInterval(d, { start: dateRange.start, end: dateRange.end })) {
              transactions.push({
                 id: b.id,
@@ -152,7 +152,7 @@ export default function PaymentMethodsPage() {
 
     allergyBills.forEach(b => {
         if (!b.billDate) return;
-        const d = b.billDate.toDate();
+        const d = b.billDate?.toDate?.() || new Date(0);
         if (isWithinInterval(d, { start: dateRange.start, end: dateRange.end })) {
              transactions.push({
                 id: b.id,
@@ -270,8 +270,8 @@ export default function PaymentMethodsPage() {
         <div className="flex items-center justify-between py-4">
             <div className="text-sm text-muted-foreground">Page {currentPage} of {totalPages || 1}</div>
             <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}><ChevronLeft /></Button>
-                <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight /></Button>
+                <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
+                <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages || totalPages === 0}><ChevronRight className="h-4 w-4" /></Button>
             </div>
         </div>
       </CardContent>
